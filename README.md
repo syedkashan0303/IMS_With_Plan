@@ -1,0 +1,122 @@
+# Button Company IMS
+
+Inventory Management System for a button manufacturing company. This repository currently contains
+**Phase 1**: the application shell, authentication, user management, roles/permissions and module
+placeholders. Business modules (items, stock, purchase, sales, production, reports) follow in later phases.
+
+The design follows `Claude_Plan.md` (the source of truth), using a nopCommerce-style layered layout
+instead of Clean Architecture.
+
+## Technology
+
+- .NET 8 (ASP.NET Core MVC + Razor views)
+- ASP.NET Core Identity with custom `User` / `Role` entities (integer keys), cookie authentication
+- PostgreSQL 16 with EF Core 8 / Npgsql
+- AdminLTE 4 + Bootstrap 5, DataTables (server-side), Select2, SweetAlert2, Bootstrap Icons
+- Serilog (console + rolling file)
+- xUnit tests
+
+## Solution structure
+
+```
+IMS.sln
+global.json                     .NET SDK pin (8.0.414, rollForward latestFeature)
+Directory.Build.props           shared build settings (nullable, implicit usings, warnings)
+src/
+  IMS.Core/                     entities, enums, constants, interfaces, no dependencies
+  IMS.Service/                  EF Core DbContext, configurations, migrations, data seeder, services
+  IMS.Web/                      MVC controllers, views, view models, filters, tag helpers, menu
+tests/
+  IMS.Tests/                    xUnit tests for permissions, authorization and seeding
+```
+
+Dependency direction: `IMS.Web` → `IMS.Service` → `IMS.Core`. The web project never touches
+`AppDbContext` directly; controllers call services only.
+
+## Prerequisites
+
+- .NET SDK 8.0 (or newer patch of .NET 8)
+- PostgreSQL 16 (or 14/15) reachable from the machine
+- `dotnet-ef` tool (a local tool manifest is included: `dotnet tool restore`)
+
+## Setup
+
+1. **Restore packages and tools**
+
+   ```bash
+   dotnet restore
+   dotnet tool restore
+   ```
+
+2. **Configure the database connection and seed administrator**
+
+   Development defaults are in `src/IMS.Web/appsettings.Development.json`. For anything other than local
+   development, keep secrets out of source control using user-secrets:
+
+   ```bash
+   dotnet user-secrets --project src/IMS.Web set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=ims_dev;Username=postgres;Password=postgres"
+   dotnet user-secrets --project src/IMS.Web set "SeedAdmin:Email" "admin@yourcompany.com"
+   dotnet user-secrets --project src/IMS.Web set "SeedAdmin:UserName" "admin"
+   dotnet user-secrets --project src/IMS.Web set "SeedAdmin:Password" "ChangeMe@12345"
+   ```
+
+   If `SeedAdmin:Password` is not configured the administrator is not created (a warning is logged).
+
+3. **Create the database schema**
+
+   ```bash
+   dotnet ef database update --project src/IMS.Service --startup-project src/IMS.Web --context AppDbContext
+   ```
+
+   The migration `InitialCreate` is already in `src/IMS.Service/Data/Migrations`. Alternatively let the
+   application apply migrations on start (`Database:ApplyMigrationsOnStartup`, default `true`).
+
+4. **Run**
+
+   ```bash
+   dotnet run --project src/IMS.Web
+   ```
+
+   The development profile listens on `http://127.0.0.1:5210`.
+
+5. **Sign in**
+
+   The seeder creates the administrator from configuration and forces a password change on first sign-in.
+   With the development defaults: user `admin` (or `admin@buttoncompany.local`), password `Admin@12345`.
+
+## What Phase 1 includes
+
+- AdminLTE 4 application shell: collapsible sidebar built from a menu service, top bar with user menu,
+  page header with breadcrumb, toast container.
+- Cookie authentication with lockout (5 failures → 15 minutes), password policy, forced password change.
+- Permission-based authorization (`[HasPermission("Users.Manage")]`) backed by role claims stored in the
+  database and checked by a custom policy provider/authorization handler. Menu items are hidden when the
+  user lacks the permission, and every URL is also protected on the server.
+- User management: list (server-side DataTable, search/filter), create, edit, activate/deactivate,
+  assign roles, reset password.
+- Role management: list, create, edit with a permission checkbox tree grouped by module, delete (system
+  roles are protected, the Admin role always keeps user/role management).
+- Login history and audit log (read-only, filterable). The audit trail is written automatically by the
+  `AppDbContext` save override with old/new JSON values.
+- Dashboard with four KPI placeholders and placeholder pages for every future module, each protected by
+  its permission.
+- Seed data: 8 roles, the permission catalog and role matrix from `Claude_Plan.md` §8.1, application
+  settings, and the initial administrator.
+- Tests covering the policy provider, authorization handler, permission service/cache and the seeder.
+
+## Tests
+
+```bash
+dotnet test
+```
+
+## Notes and limitations
+
+- `dotnet ef database update` was **not** executed in the development environment used to build this
+  phase: a PostgreSQL server answers on `127.0.0.1:5432`, but it rejected the development credentials
+  (`postgres` / `postgres`) and no other credentials were available. The migration compiles and
+  `dotnet ef migrations script --idempotent` produces valid PostgreSQL DDL; set real credentials in
+  step 2 and run step 3 before using the application.
+- AdminLTE 4 and the front-end libraries were downloaded with npm (see `docs/assumptions.md`) and copied
+  into `src/IMS.Web/wwwroot/lib`. The AdminLTE ASP.NET sample repository was not used.
+- See `docs/assumptions.md` for decisions taken where the plan was ambiguous.
