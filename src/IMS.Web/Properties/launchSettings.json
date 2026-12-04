@@ -4,7 +4,8 @@
     "IMS.Web": {
       "commandName": "Project",
       "dotnetRunMessages": true,
-      "launchBrowser": false,
+      "launchBrowser": true,
+      "launchUrl": "Account/Login",
       "applicationUrl": "http://127.0.0.1:5210",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
