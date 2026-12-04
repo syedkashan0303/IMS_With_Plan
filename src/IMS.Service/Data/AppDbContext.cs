@@ -3,6 +3,7 @@ using System.Text.Json;
 using IMS.Core.Domain.Auditing;
 using IMS.Core.Domain.Common;
 using IMS.Core.Domain.Configuration;
+using IMS.Core.Domain.Masters;
 using IMS.Core.Domain.Security;
 using IMS.Core.Domain.Users;
 using IMS.Core.Enums;
@@ -52,6 +53,16 @@ public class AppDbContext : IdentityDbContext<User, Role, int>
     public DbSet<LoginHistory> LoginHistories => Set<LoginHistory>();
 
     public DbSet<Setting> Settings => Set<Setting>();
+
+    public DbSet<Item> Items => Set<Item>();
+
+    public DbSet<ItemUom> ItemUoms => Set<ItemUom>();
+
+    public DbSet<UnitOfMeasure> UnitsOfMeasure => Set<UnitOfMeasure>();
+
+    public DbSet<ItemCategory> ItemCategories => Set<ItemCategory>();
+
+    public DbSet<Warehouse> Warehouses => Set<Warehouse>();
 
     public override int SaveChanges()
     {

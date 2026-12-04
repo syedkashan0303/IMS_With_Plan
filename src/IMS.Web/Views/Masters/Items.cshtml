@@ -1,0 +1,39 @@
+@model ItemListViewModel
+@{
+    var table = new DataTableModel
+    {
+        Id = "items-table",
+        AjaxUrl = Url.Action("ItemList", "Masters")!,
+        OrderColumn = "code",
+        EmptyMessage = "No items match the current filters.",
+        Columns = new DataTableColumn[]
+        {
+            new("Code", "code", Width: "170px"),
+            new("Name", "name"),
+            new("Type", "itemType", Width: "140px"),
+            new("Base UoM", "baseUom", Orderable: false, Width: "120px"),
+            new("Category", "category", Width: "160px"),
+            new("Status", "isActive", Orderable: false, Width: "120px"),
+            new("Actions", "itemActions", "text-end", false, "90px")
+        }
+    };
+}
+
+<partial name="_FilterBar" model="Model.Filter" />
+
+<div class="card">
+    <div class="card-header d-flex align-items-center">
+        <h3 class="card-title mb-0"><i class="bi bi-box-seam me-2"></i>Items</h3>
+        <div class="ms-auto">
+            <a asp-action="ItemCreate" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i>New item
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <partial name="_DataTable" model="table" />
+    </div>
+</div>
+
+<div id="ims-urls" hidden
+     data-item-edit-url="@Url.Action("ItemEdit", "Masters")"></div>

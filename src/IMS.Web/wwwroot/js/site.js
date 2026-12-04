@@ -142,6 +142,38 @@
 
             return html;
         },
+        itemActions: function (data, type, row) {
+            var u = urls();
+            return '<a class="btn btn-sm btn-outline-primary" href="' + escapeHtml(u.itemEditUrl) + '/' + row.id +
+                '" title="Edit"><i class="bi bi-pencil"></i></a>';
+        },
+        uomActions: function (data, type, row) {
+            var u = urls();
+            var html = '<a class="btn btn-sm btn-outline-primary" href="' + escapeHtml(u.uomEditUrl) + '/' + row.id +
+                '" title="Edit"><i class="bi bi-pencil"></i></a> ';
+            html += postForm(u.uomDeleteUrl, { id: row.id },
+                'Delete unit "' + (row.name || '') + '"? Items that use it keep their conversions.',
+                '<button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>');
+            return html;
+        },
+        categoryActions: function (data, type, row) {
+            var u = urls();
+            var html = '<a class="btn btn-sm btn-outline-primary" href="' + escapeHtml(u.categoryEditUrl) + '/' + row.id +
+                '" title="Edit"><i class="bi bi-pencil"></i></a> ';
+            html += postForm(u.categoryDeleteUrl, { id: row.id },
+                'Delete category "' + (row.name || '') + '"? Categories with items or sub-categories cannot be deleted.',
+                '<button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>');
+            return html;
+        },
+        warehouseActions: function (data, type, row) {
+            var u = urls();
+            var html = '<a class="btn btn-sm btn-outline-primary" href="' + escapeHtml(u.warehouseEditUrl) + '/' + row.id +
+                '" title="Edit"><i class="bi bi-pencil"></i></a> ';
+            html += postForm(u.warehouseDeleteUrl, { id: row.id },
+                'Delete warehouse "' + (row.name || '') + '"?',
+                '<button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>');
+            return html;
+        },
         roleActions: function (data, type, row) {
             var u = urls();
             var html = '<a class="btn btn-sm btn-outline-primary" href="' + escapeHtml(u.roleEditUrl) + '/' + row.id +
@@ -419,6 +451,70 @@
         });
     }
 
+    function initItemUomRows() {
+        var container = document.getElementById('ims-item-uoms');
+        if (!container) {
+            return;
+        }
+
+        var template = document.getElementById('ims-item-uom-template');
+        var rows = container.querySelector('tbody');
+        var addButton = document.getElementById('ims-item-uom-add');
+        if (!template || !rows) {
+            return;
+        }
+
+        function reindex() {
+            var rowList = Array.prototype.slice.call(rows.querySelectorAll('tr[data-item-uom-row]'));
+            rowList.forEach(function (row, index) {
+                Array.prototype.forEach.call(row.querySelectorAll('[data-field]'), function (field) {
+                    field.name = 'UomConversions[' + index + '].' + field.getAttribute('data-field');
+                });
+            });
+        }
+
+        function initSelects(row) {
+            if (!window.jQuery || !window.jQuery.fn.select2) {
+                return;
+            }
+
+            Array.prototype.forEach.call(row.querySelectorAll('select.ims-uom-select'), function (select) {
+                window.jQuery(select).select2({ width: '100%' });
+            });
+        }
+
+        Array.prototype.forEach.call(rows.querySelectorAll('tr[data-item-uom-row]'), initSelects);
+        reindex();
+
+        if (addButton) {
+            addButton.addEventListener('click', function () {
+                var wrapper = document.createElement('tbody');
+                wrapper.innerHTML = template.innerHTML.trim();
+                var row = wrapper.firstElementChild;
+                if (!row) {
+                    return;
+                }
+
+                rows.appendChild(row);
+                initSelects(row);
+                reindex();
+            });
+        }
+
+        rows.addEventListener('click', function (event) {
+            var button = event.target.closest('.ims-item-uom-remove');
+            if (!button) {
+                return;
+            }
+
+            var row = button.closest('tr[data-item-uom-row]');
+            if (row) {
+                row.remove();
+                reindex();
+            }
+        });
+    }
+
     function init() {
         initToasts();
         initConfirmations();
@@ -426,6 +522,7 @@
         initPermissionTree();
         initDataTables();
         initAuditDetails();
+        initItemUomRows();
     }
 
     if (document.readyState === 'loading') {

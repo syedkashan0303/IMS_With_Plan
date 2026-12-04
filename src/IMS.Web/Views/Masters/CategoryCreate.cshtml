@@ -1,0 +1,40 @@
+@model CategorySaveViewModel
+
+<form asp-action="CategoryCreate" method="post" novalidate>
+    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+    <div class="row">
+        <div class="col-lg-6">
+            <div class="card card-primary card-outline">
+                <div class="card-header">
+                    <h3 class="card-title mb-0"><i class="bi bi-diagram-3 me-2"></i>Category details</h3>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label asp-for="Name" class="form-label"></label>
+                        <input asp-for="Name" class="form-control" autocomplete="off" />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-0">
+                        <label asp-for="ParentId" class="form-label"></label>
+                        <select asp-for="ParentId" class="form-select select2">
+                            <option value="">-- Top level category --</option>
+                            @foreach (var category in Model.AvailableCategories)
+                            {
+                                <option value="@category.Id" selected="@(Model.ParentId == category.Id ? "selected" : null)">@category.Name</option>
+                            }
+                        </select>
+                        <span asp-validation-for="ParentId" class="text-danger small"></span>
+                        <div class="form-text">Leave empty for a top level category (for example Buttons).</div>
+                    </div>
+                </div>
+                <div class="card-footer d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg me-1"></i>Save category
+                    </button>
+                    <a asp-action="Categories" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>

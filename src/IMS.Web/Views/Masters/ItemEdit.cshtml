@@ -1,0 +1,9 @@
+@model ItemSaveViewModel
+
+<form asp-action="ItemEdit" method="post" novalidate>
+    <input type="hidden" asp-for="Id" />
+
+    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+    <partial name="_ItemForm" model="Model" />
+</form>

@@ -1,0 +1,37 @@
+@model CategoryListViewModel
+@{
+    var table = new DataTableModel
+    {
+        Id = "categories-table",
+        AjaxUrl = Url.Action("CategoryList", "Masters")!,
+        OrderColumn = "name",
+        EmptyMessage = "No item categories found.",
+        Columns = new DataTableColumn[]
+        {
+            new("Category", "name"),
+            new("Parent", "parentName"),
+            new("Items", "itemsCount", Width: "110px"),
+            new("Actions", "categoryActions", "text-end", false, "120px")
+        }
+    };
+}
+
+<partial name="_FilterBar" model="Model.Filter" />
+
+<div class="card">
+    <div class="card-header d-flex align-items-center">
+        <h3 class="card-title mb-0"><i class="bi bi-diagram-3 me-2"></i>Item Categories</h3>
+        <div class="ms-auto">
+            <a asp-action="CategoryCreate" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i>New category
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <partial name="_DataTable" model="table" />
+    </div>
+</div>
+
+<div id="ims-urls" hidden
+     data-category-edit-url="@Url.Action("CategoryEdit", "Masters")"
+     data-category-delete-url="@Url.Action("CategoryDelete", "Masters")"></div>

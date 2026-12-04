@@ -3,6 +3,7 @@ using IMS.Core.Interfaces;
 using IMS.Service.Configuration;
 using IMS.Service.Data;
 using IMS.Service.Logging;
+using IMS.Service.Masters;
 using IMS.Service.Security;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -63,6 +64,10 @@ public static class DependencyRegistrar
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<ISettingService, SettingService>();
+        services.AddScoped<IUomService, UomService>();
+        services.AddScoped<IItemCategoryService, ItemCategoryService>();
+        services.AddScoped<IWarehouseService, WarehouseService>();
+        services.AddScoped<IItemService, ItemService>();
 
         services.AddScoped<DataSeeder>();
         services.Configure<SeedAdminOptions>(configuration.GetSection(SeedAdminOptions.SectionName));

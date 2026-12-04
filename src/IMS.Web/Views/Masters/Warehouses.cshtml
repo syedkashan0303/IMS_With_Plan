@@ -1,0 +1,36 @@
+@model WarehouseListViewModel
+@{
+    var table = new DataTableModel
+    {
+        Id = "warehouses-table",
+        AjaxUrl = Url.Action("WarehouseList", "Masters")!,
+        OrderColumn = "name",
+        EmptyMessage = "No warehouses match the current filters.",
+        Columns = new DataTableColumn[]
+        {
+            new("Warehouse", "name"),
+            new("Type", "type", Width: "220px"),
+            new("Actions", "warehouseActions", "text-end", false, "120px")
+        }
+    };
+}
+
+<partial name="_FilterBar" model="Model.Filter" />
+
+<div class="card">
+    <div class="card-header d-flex align-items-center">
+        <h3 class="card-title mb-0"><i class="bi bi-building me-2"></i>Warehouses</h3>
+        <div class="ms-auto">
+            <a asp-action="WarehouseCreate" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i>New warehouse
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <partial name="_DataTable" model="table" />
+    </div>
+</div>
+
+<div id="ims-urls" hidden
+     data-warehouse-edit-url="@Url.Action("WarehouseEdit", "Masters")"
+     data-warehouse-delete-url="@Url.Action("WarehouseDelete", "Masters")"></div>

@@ -1,0 +1,248 @@
+@model ItemSaveViewModel
+@using IMS.Core.Enums
+@{
+    var rowOptionsFor = new Func<ItemUomRowViewModel, string>(row => string.Concat(
+        Model.AvailableUoms.Select(u =>
+            $"<option value=\"{u.Id}\"{(u.Id == row.UomId ? " selected" : string.Empty)}>{System.Net.WebUtility.HtmlEncode(u.Name)}</option>")));
+
+    var emptyOptions = string.Concat(Model.AvailableUoms.Select(u =>
+        $"<option value=\"{u.Id}\">{System.Net.WebUtility.HtmlEncode(u.Name)}</option>"));
+
+    var baseUomName = Model.AvailableUoms.FirstOrDefault(u => u.Id == Model.BaseUomId)?.Name ?? "stock unit";
+}
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card card-primary card-outline">
+            <div class="card-header">
+                <h3 class="card-title mb-0"><i class="bi bi-box me-2"></i>Item details</h3>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label asp-for="Code" class="form-label"></label>
+                        <input asp-for="Code" class="form-control" autocomplete="off" />
+                        <span asp-validation-for="Code" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-8 mb-3">
+                        <label asp-for="Name" class="form-label"></label>
+                        <input asp-for="Name" class="form-control" autocomplete="off" />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label asp-for="ItemType" class="form-label"></label>
+                        <select asp-for="ItemType" class="form-select">
+                            @foreach (var type in Enum.GetValues<ItemType>())
+                            {
+                                <option value="@type" selected="@(Model.ItemType == type ? "selected" : null)">@type.ToDisplayName()</option>
+                            }
+                        </select>
+                        <span asp-validation-for="ItemType" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label asp-for="CategoryId" class="form-label"></label>
+                        <select asp-for="CategoryId" class="form-select">
+                            <option value="">-- No category --</option>
+                            @foreach (var category in Model.AvailableCategories)
+                            {
+                                <option value="@category.Id" selected="@(Model.CategoryId == category.Id ? "selected" : null)">@category.Name</option>
+                            }
+                        </select>
+                        <span asp-validation-for="CategoryId" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label asp-for="BaseUomId" class="form-label"></label>
+                        <select asp-for="BaseUomId" class="form-select select2">
+                            <option value="">-- Select unit --</option>
+                            @foreach (var uom in Model.AvailableUoms)
+                            {
+                                <option value="@uom.Id" selected="@(Model.BaseUomId == uom.Id ? "selected" : null)">@uom.Name</option>
+                            }
+                        </select>
+                        <span asp-validation-for="BaseUomId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label asp-for="PurchaseUomId" class="form-label"></label>
+                        <select asp-for="PurchaseUomId" class="form-select select2">
+                            <option value="">-- Same as base --</option>
+                            @foreach (var uom in Model.AvailableUoms)
+                            {
+                                <option value="@uom.Id" selected="@(Model.PurchaseUomId == uom.Id ? "selected" : null)">@uom.Name</option>
+                            }
+                        </select>
+                        <span asp-validation-for="PurchaseUomId" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label asp-for="SalesUomId" class="form-label"></label>
+                        <select asp-for="SalesUomId" class="form-select select2">
+                            <option value="">-- Same as base --</option>
+                            @foreach (var uom in Model.AvailableUoms)
+                            {
+                                <option value="@uom.Id" selected="@(Model.SalesUomId == uom.Id ? "selected" : null)">@uom.Name</option>
+                            }
+                        </select>
+                        <span asp-validation-for="SalesUomId" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-center">
+                        <div class="form-check form-switch mt-3">
+                            <input asp-for="IsActive" class="form-check-input" role="switch" />
+                            <label asp-for="IsActive" class="form-check-label"></label>
+                        </div>
+                    </div>
+
+                    <div class="col-md-3 mb-3">
+                        <label asp-for="Size" class="form-label"></label>
+                        <input asp-for="Size" class="form-control" autocomplete="off" />
+                        <span asp-validation-for="Size" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label asp-for="Color" class="form-label"></label>
+                        <input asp-for="Color" class="form-control" autocomplete="off" />
+                        <span asp-validation-for="Color" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label asp-for="Material" class="form-label"></label>
+                        <input asp-for="Material" class="form-control" autocomplete="off" />
+                        <span asp-validation-for="Material" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label asp-for="Holes" class="form-label"></label>
+                        <input asp-for="Holes" class="form-control text-end" min="0" step="1" />
+                        <span asp-validation-for="Holes" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-3 mb-3">
+                        <label asp-for="ReorderLevel" class="form-label"></label>
+                        <input asp-for="ReorderLevel" class="form-control text-end" step="0.0001" />
+                        <span asp-validation-for="ReorderLevel" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label asp-for="ReorderQty" class="form-label"></label>
+                        <input asp-for="ReorderQty" class="form-control text-end" step="0.0001" />
+                        <span asp-validation-for="ReorderQty" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label asp-for="StandardCost" class="form-label"></label>
+                        <input asp-for="StandardCost" class="form-control text-end" step="0.0001" />
+                        <span asp-validation-for="StandardCost" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label asp-for="SalePrice" class="form-label"></label>
+                        <input asp-for="SalePrice" class="form-control text-end" step="0.0001" />
+                        <span asp-validation-for="SalePrice" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <p class="form-text mb-0">
+                    Stock is always kept in the base unit; the purchase and sales units are only defaults for documents.
+                </p>
+            </div>
+            <div class="card-footer d-flex gap-2">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-lg me-1"></i>Save item
+                </button>
+                <a asp-action="Items" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </div>
+
+        <div class="card card-outline card-secondary"
+             id="ims-item-uoms"
+             data-next-index="@Model.UomConversions.Count">
+            <div class="card-header d-flex align-items-center">
+                <h3 class="card-title mb-0"><i class="bi bi-arrow-left-right me-2"></i>Unit conversions</h3>
+                <div class="ms-auto">
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="ims-item-uom-add">
+                        <i class="bi bi-plus-lg me-1"></i>Add unit
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <p class="text-body-secondary small">
+                    Add Dozen, Gross or Carton for this item. The base unit (<strong>@baseUomName</strong>)
+                    always converts with factor <strong>1</strong> and is added automatically.
+                </p>
+
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                    <tr>
+                        <th style="min-width:220px">Unit</th>
+                        <th style="width:210px" class="text-end">Base units per 1 unit</th>
+                        <th style="width:60px"></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var row in Model.UomConversions)
+                    {
+                        <tr data-item-uom-row>
+                            <td>
+                                <select class="form-select ims-uom-select" data-field="UomId">
+                                    <option value="0">-- Select unit --</option>
+                                    @Html.Raw(rowOptionsFor(row))
+                                </select>
+                            </td>
+                            <td>
+                                <input type="number" class="form-control text-end" data-field="FactorToBase"
+                                       value="@row.FactorToBase.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                       min="0.0001" step="0.0001" />
+                            </td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-danger ims-item-uom-remove" title="Remove">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card card-outline card-info">
+            <div class="card-header">
+                <h3 class="card-title mb-0"><i class="bi bi-info-circle me-2"></i>How conversions work</h3>
+            </div>
+            <div class="card-body small text-body-secondary">
+                <p>The factor is how many base units one unit contains.</p>
+                <ul class="ps-3 mb-2">
+                    <li>Pcs = 1</li>
+                    <li>Dozen = 12</li>
+                    <li>Gross = 144</li>
+                    <li>Carton = 14,400</li>
+                </ul>
+                <p class="mb-0">Example: 1 Gross of a button is 144 Pcs, so its factor is 144.</p>
+            </div>
+        </div>
+
+        <div class="card card-outline card-secondary">
+            <div class="card-header">
+                <h3 class="card-title mb-0"><i class="bi bi-tag me-2"></i>Button attributes</h3>
+            </div>
+            <div class="card-body small text-body-secondary mb-0">
+                Size (ligne), colour, material and holes are only used for buttons; leave them empty for resin and packaging.
+            </div>
+        </div>
+    </div>
+</div>
+
+<template id="ims-item-uom-template">
+    <tr data-item-uom-row>
+        <td>
+            <select class="form-select ims-uom-select" data-field="UomId">
+                <option value="0">-- Select unit --</option>
+                @Html.Raw(emptyOptions)
+            </select>
+        </td>
+        <td>
+            <input type="number" class="form-control text-end" data-field="FactorToBase" value="1" min="0.0001" step="0.0001" />
+        </td>
+        <td class="text-end">
+            <button type="button" class="btn btn-sm btn-outline-danger ims-item-uom-remove" title="Remove">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </td>
+    </tr>
+</template>

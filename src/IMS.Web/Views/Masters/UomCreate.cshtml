@@ -1,0 +1,29 @@
+@model UomSaveViewModel
+
+<form asp-action="UomCreate" method="post" novalidate>
+    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+    <div class="row">
+        <div class="col-lg-6">
+            <div class="card card-primary card-outline">
+                <div class="card-header">
+                    <h3 class="card-title mb-0"><i class="bi bi-circle-square me-2"></i>Unit details</h3>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label asp-for="Name" class="form-label"></label>
+                        <input asp-for="Name" class="form-control" autocomplete="off" />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                        <div class="form-text">Examples: Pcs, Dozen, Gross, Kg, Carton.</div>
+                    </div>
+                </div>
+                <div class="card-footer d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg me-1"></i>Save unit
+                    </button>
+                    <a asp-action="Uoms" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>

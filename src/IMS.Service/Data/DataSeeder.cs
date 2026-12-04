@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using IMS.Core.Constants;
 using IMS.Core.Domain.Configuration;
+using IMS.Core.Domain.Masters;
 using IMS.Core.Domain.Security;
 using IMS.Core.Domain.Users;
 using IMS.Core.Exceptions;
@@ -32,6 +33,11 @@ public class DataSeeder
             [SettingNames.LowStockEmail] = (string.Empty, "Email address that receives low stock notifications.")
         };
 
+    private static readonly string[] DefaultUnitsOfMeasure =
+    {
+        "Pcs", "Dozen", "Gross", "Kg", "Gram", "Carton", "Box", "Roll", "Meter"
+    };
+
     private readonly AppDbContext _dbContext;
     private readonly UserManager<User> _userManager;
     private readonly RoleManager<Role> _roleManager;
@@ -59,6 +65,7 @@ public class DataSeeder
     {
         await SeedPermissionsAsync(cancellationToken);
         await SeedRolesAsync();
+        await SeedUnitsOfMeasureAsync(cancellationToken);
         await SeedSettingsAsync(cancellationToken);
         await SeedAdminUserAsync();
         _permissionService.InvalidateCache();
@@ -183,6 +190,27 @@ public class DataSeeder
         {
             await _roleManager.AddClaimAsync(role, new Claim(ImsClaimTypes.Permission, permission));
         }
+    }
+
+    private async Task SeedUnitsOfMeasureAsync(CancellationToken cancellationToken)
+    {
+        var existing = await _dbContext.Set<UnitOfMeasure>()
+            .IgnoreQueryFilters()
+            .Select(u => u.Name)
+            .ToListAsync(cancellationToken);
+
+        var missing = DefaultUnitsOfMeasure
+            .Where(name => !existing.Contains(name, StringComparer.OrdinalIgnoreCase))
+            .Select(name => new UnitOfMeasure { Name = name })
+            .ToList();
+
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        _dbContext.Set<UnitOfMeasure>().AddRange(missing);
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
     private async Task SeedSettingsAsync(CancellationToken cancellationToken)

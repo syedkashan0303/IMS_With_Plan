@@ -79,11 +79,28 @@ where the plan was ambiguous or a referenced document was not available.
 
 ## Placeholder modules
 
-Every module that is not part of Phase 1 has a real controller/route with its own `[HasPermission]`
-attribute and renders a shared "coming in a later phase" page:
-`/Masters/Items`, `/Masters/Suppliers`, `/Masters/Customers`, `/Inventory/StockOnHand`,
-`/Purchase/Orders`, `/Sales/Orders`, `/Production/Orders`, `/Reports/Index`, `/Admin/Settings`.
-This keeps the menu, routes and permission checks real, so Phase 2 only replaces the action bodies.
+Every module that is not part of the current deliverable has a real controller/route with its own
+`[HasPermission]` attribute and renders a shared "coming in a later phase" page:
+`/Masters/Suppliers`, `/Masters/Customers`, `/Inventory/StockOnHand`, `/Purchase/Orders`,
+`/Sales/Orders`, `/Production/Orders`, `/Reports/Index`, `/Admin/Settings`.
+This keeps the menu, routes and permission checks real, so later deliverables only replace the action
+bodies.
+
+## Master data (D3)
+
+- Units of measure are a flat list (Pcs, Dozen, Gross, Kg, Gram, Carton, Box, Roll, Meter) seeded on
+  startup. Conversions are per item (`ItemUoms.FactorToBase`), as in §5.2 of the plan.
+- The base unit always converts with factor 1: the item service forces that row (adding it when the form
+  leaves it out), so stock math never depends on the form. A different factor entered for the base unit
+  is ignored instead of failing the save.
+- An item stores its base, purchase and sales units; purchase and sales are optional and only defaults
+  for documents (stock stays in the base unit).
+- `Items.Code`, unit, category and warehouse names have filtered unique indexes
+  (`"IsDeleted" = false`), so a soft deleted record does not block re-use of its code or name.
+- Deleting a unit that is used as a default unit or in a conversion is rejected; deleting a category
+  with items or sub-categories is rejected.
+- The item code uniqueness is also checked in the service, so users see a friendly message instead of a
+  database exception.
 
 ## Development configuration
 

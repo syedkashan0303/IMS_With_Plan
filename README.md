@@ -98,11 +98,15 @@ Dependency direction: `IMS.Web` → `IMS.Service` → `IMS.Core`. The web projec
   roles are protected, the Admin role always keeps user/role management).
 - Login history and audit log (read-only, filterable). The audit trail is written automatically by the
   `AppDbContext` save override with old/new JSON values.
-- Dashboard with four KPI placeholders and placeholder pages for every future module, each protected by
-  its permission.
+- Dashboard with four KPI placeholders and placeholder pages for every module not delivered yet, each
+  protected by its permission.
+- Master data (D3): units of measure, item categories (optional parent), warehouses and items with a
+  per-item unit conversion grid (Pcs = 1, Dozen = 12, Gross = 144). Stock is always kept in the item
+  base unit; the purchase and sales units are only defaults for documents.
 - Seed data: 8 roles, the permission catalog and role matrix from `Claude_Plan.md` §8.1, application
-  settings, and the initial administrator.
-- Tests covering the policy provider, authorization handler, permission service/cache and the seeder.
+  settings, the default units of measure and the initial administrator.
+- Tests covering the policy provider, authorization handler, permission service/cache, the seeder and the
+  unit conversion rules (including 1 Gross = 144 Pcs).
 
 ## Tests
 
@@ -112,11 +116,8 @@ dotnet test
 
 ## Notes and limitations
 
-- `dotnet ef database update` was **not** executed in the development environment used to build this
-  phase: a PostgreSQL server answers on `127.0.0.1:5432`, but it rejected the development credentials
-  (`postgres` / `postgres`) and no other credentials were available. The migration compiles and
-  `dotnet ef migrations script --idempotent` produces valid PostgreSQL DDL; set real credentials in
-  step 2 and run step 3 before using the application.
+- Both migrations (`InitialCreate` and `AddMasters`) were applied to the local `IMSDB` database during
+  development; run step 3 on any other database before using the application.
 - AdminLTE 4 and the front-end libraries were downloaded with npm (see `docs/assumptions.md`) and copied
   into `src/IMS.Web/wwwroot/lib`. The AdminLTE ASP.NET sample repository was not used.
 - See `docs/assumptions.md` for decisions taken where the plan was ambiguous.
