@@ -13,7 +13,7 @@ public class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
     {
         var connectionString =
             Environment.GetEnvironmentVariable("IMS_CONNECTION")
-            ?? "Host=localhost;Port=5432;Database=ims;Username=postgres;Password=postgres";
+            ?? "Host=127.0.0.1;Port=5432;Database=IMSDB;Username=postgres;Password=sa";
 
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName))

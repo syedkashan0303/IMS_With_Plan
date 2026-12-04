@@ -13,11 +13,10 @@ where the plan was ambiguous or a referenced document was not available.
 
 - The machine has .NET SDK 8.0.414 and 9.0.315, but no .NET 10. The solution targets `net8.0` (LTS) and
   `global.json` pins `8.0.414` with `rollForward: latestFeature`.
-- A PostgreSQL server is listening on `127.0.0.1:5432`, but it rejected the configured development
-  credentials (`postgres` / `postgres`) with SQLSTATE 28P01 and `psql` is not installed, so
-  `dotnet ef database update` could not be executed. `InitialCreate` was generated successfully and
-  `dotnet ef migrations script --idempotent` produces valid PostgreSQL DDL (12 tables). Running the
-  migration against a real database remains a manual step once working credentials are configured.
+- A PostgreSQL server is listening on `127.0.0.1:5432`. The local development database is `IMSDB`
+  (user `postgres`, password `sa`); `dotnet ef database update --project src/IMS.Service --context
+  AppDbContext` created the database and applied `InitialCreate` (12 tables). `psql` is not installed, so
+  schema checks are run through Npgsql from the application.
 - `gh` CLI was not available. AdminLTE 4.10.4, Bootstrap 5.3.9, Bootstrap Icons, DataTables 2.3.8,
   Select2 4.2.0, SweetAlert2 11 and jQuery 3.7.1 were downloaded with npm into a temporary folder
   (outside the solution) and the required files were copied to `src/IMS.Web/wwwroot/lib`. The
@@ -89,6 +88,6 @@ This keeps the menu, routes and permission checks real, so Phase 2 only replaces
 ## Development configuration
 
 `src/IMS.Web/appsettings.Development.json` contains local development defaults
-(`Host=127.0.0.1;Port=5432;Database=ims_dev;Username=postgres;Password=postgres`, admin
+(`Host=127.0.0.1;Port=5432;Database=IMSDB;Username=postgres;Password=sa`, admin
 `admin` / `Admin@12345`). These are development-only values; the base `appsettings.json` contains empty
 placeholders and production secrets must come from user-secrets or environment variables.

@@ -54,7 +54,7 @@ Dependency direction: `IMS.Web` → `IMS.Service` → `IMS.Core`. The web projec
    development, keep secrets out of source control using user-secrets:
 
    ```bash
-   dotnet user-secrets --project src/IMS.Web set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=ims_dev;Username=postgres;Password=postgres"
+   dotnet user-secrets --project src/IMS.Web set "ConnectionStrings:DefaultConnection" "Host=127.0.0.1;Port=5432;Database=IMSDB;Username=postgres;Password=sa"
    dotnet user-secrets --project src/IMS.Web set "SeedAdmin:Email" "admin@yourcompany.com"
    dotnet user-secrets --project src/IMS.Web set "SeedAdmin:UserName" "admin"
    dotnet user-secrets --project src/IMS.Web set "SeedAdmin:Password" "ChangeMe@12345"
