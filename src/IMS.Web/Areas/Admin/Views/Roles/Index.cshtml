@@ -1,0 +1,44 @@
+@model RoleListViewModel
+@{
+    var table = new DataTableModel
+    {
+        Id = "roles-table",
+        AjaxUrl = Url.Action("List", "Roles", new { area = "Admin" })!,
+        OrderColumn = "name",
+        EmptyMessage = "No roles match the current filters.",
+        Columns = new DataTableColumn[]
+        {
+            new("Role", "name"),
+            new("Description", "description", Orderable: false),
+            new("Type", "isSystemRole", Orderable: false, Width: "100px"),
+            new("Users", "userCount", Orderable: false, Width: "90px"),
+            new("Permissions", "permissionCount", Orderable: false, Width: "110px"),
+            new("Created", "createdAtUtc", Orderable: false, Width: "160px"),
+            new("Actions", "roleActions", "text-end", false, "150px")
+        }
+    };
+}
+
+<partial name="_FilterBar" model="Model.Filter" />
+
+<div class="card">
+    <div class="card-header d-flex align-items-center">
+        <h3 class="card-title mb-0"><i class="bi bi-shield-lock me-2"></i>Roles</h3>
+        <div class="ms-auto">
+            <a asp-action="Create" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i>New role
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <partial name="_DataTable" model="table" />
+        <p class="text-body-secondary small mb-0 mt-3">
+            System roles are created by the application and cannot be deleted. The Administrator role always keeps
+            <code>@PermissionNames.UsersManage</code> and <code>@PermissionNames.RolesManage</code>.
+        </p>
+    </div>
+</div>
+
+<div id="ims-urls" hidden
+     data-role-edit-url="@Url.Action("Edit", "Roles", new { area = "Admin" })"
+     data-role-delete-url="@Url.Action("Delete", "Roles", new { area = "Admin" })"></div>

@@ -1,0 +1,17 @@
+@model PlaceholderViewModel
+
+<div class="card">
+    <div class="card-body text-center py-5">
+        <i class="bi bi-tools text-body-secondary" style="font-size:3rem;"></i>
+        <h3 class="mt-3">@Model.Title</h3>
+        <p class="text-body-secondary mb-1">
+            The <strong>@Model.Module</strong> module is scheduled for a later phase.
+        </p>
+        <p class="text-body-secondary small mb-3">
+            This page is already protected by the <code>@Model.RequiredPermission</code> permission.
+        </p>
+        <a asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>Back to dashboard
+        </a>
+    </div>
+</div>

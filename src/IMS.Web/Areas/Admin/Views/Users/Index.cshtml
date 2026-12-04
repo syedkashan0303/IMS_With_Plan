@@ -1,0 +1,41 @@
+@model UserListViewModel
+@{
+    var table = new DataTableModel
+    {
+        Id = "users-table",
+        AjaxUrl = Url.Action("List", "Users", new { area = "Admin" })!,
+        OrderColumn = "fullName",
+        EmptyMessage = "No users match the current filters.",
+        Columns = new DataTableColumn[]
+        {
+            new("Full name", "fullName"),
+            new("User name", "userName"),
+            new("Email", "email"),
+            new("Roles", "roles", Orderable: false),
+            new("Status", "isActive", Orderable: false, Width: "120px"),
+            new("Last sign-in", "lastLoginAtUtc", Orderable: false, Width: "170px"),
+            new("Actions", "userActions", "text-end", false, "150px")
+        }
+    };
+}
+
+<partial name="_FilterBar" model="Model.Filter" />
+
+<div class="card">
+    <div class="card-header d-flex align-items-center">
+        <h3 class="card-title mb-0"><i class="bi bi-people me-2"></i>Users</h3>
+        <div class="ms-auto">
+            <a asp-action="Create" class="btn btn-primary btn-sm">
+                <i class="bi bi-person-plus me-1"></i>New user
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <partial name="_DataTable" model="table" />
+    </div>
+</div>
+
+<div id="ims-urls" hidden
+     data-user-edit-url="@Url.Action("Edit", "Users", new { area = "Admin" })"
+     data-user-reset-url="@Url.Action("ResetPassword", "Users", new { area = "Admin" })"
+     data-user-set-active-url="@Url.Action("SetActive", "Users", new { area = "Admin" })"></div>

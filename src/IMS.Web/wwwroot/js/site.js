@@ -1,0 +1,436 @@
+/* Button IMS - client helpers. */
+(function () {
+    'use strict';
+
+    var ims = window.ims = window.ims || {};
+
+    ims.antiForgeryToken = function () {
+        var input = document.querySelector('input[name="__RequestVerificationToken"]');
+        return input ? input.value : '';
+    };
+
+    function escapeHtml(value) {
+        if (value === null || value === undefined) {
+            return '';
+        }
+
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function badge(text, variant, icon) {
+        var content = icon
+            ? '<i class="bi ' + icon + ' me-1"></i>' + escapeHtml(text)
+            : escapeHtml(text);
+        return '<span class="badge text-bg-' + variant + '">' + content + '</span>';
+    }
+
+    function formatDateTime(value) {
+        if (!value) {
+            return '<span class="text-body-secondary">Never</span>';
+        }
+
+        var date = new Date(value);
+        if (isNaN(date.getTime())) {
+            return escapeHtml(value);
+        }
+
+        return '<span title="' + escapeHtml(date.toISOString()) + '">' +
+            escapeHtml(date.toLocaleString('en-GB', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            })) +
+            '</span>';
+    }
+
+    function urls() {
+        var element = document.getElementById('ims-urls');
+        return element ? element.dataset : {};
+    }
+
+    function postForm(action, fields, confirmText, buttonHtml) {
+        var html = '<form method="post" action="' + escapeHtml(action) + '" class="d-inline"' +
+            (confirmText ? ' data-confirm="' + escapeHtml(confirmText) + '"' : '') + '>' +
+            '<input type="hidden" name="__RequestVerificationToken" value="' + escapeHtml(ims.antiForgeryToken()) + '" />';
+
+        Object.keys(fields).forEach(function (key) {
+            html += '<input type="hidden" name="' + escapeHtml(key) + '" value="' + escapeHtml(fields[key]) + '" />';
+        });
+
+        return html + buttonHtml + '</form>';
+    }
+
+    var renderers = {
+        fullName: function (data) {
+            return '<span class="fw-semibold">' + escapeHtml(data) + '</span>';
+        },
+        userName: function (data) {
+            return escapeHtml(data);
+        },
+        email: function (data) {
+            return data ? '<a href="mailto:' + escapeHtml(data) + '">' + escapeHtml(data) + '</a>' : '';
+        },
+        roles: function (data) {
+            if (!data) {
+                return '<span class="text-body-secondary">No roles</span>';
+            }
+
+            return String(data).split(',').map(function (role) {
+                return badge(role.trim(), 'secondary');
+            }).join(' ');
+        },
+        isActive: function (data, type, row) {
+            var html = data ? badge('Active', 'success') : badge('Inactive', 'secondary');
+            if (row && row.isLockedOut) {
+                html += ' ' + badge('Locked', 'warning', 'bi-lock');
+            }
+            return html;
+        },
+        isSystemRole: function (data) {
+            return data ? badge('System', 'info') : badge('Custom', 'secondary');
+        },
+        succeeded: function (data, type, row) {
+            if (data) {
+                return badge('Success', 'success');
+            }
+
+            var html = badge('Failed', 'danger');
+            if (row && row.failureReason) {
+                html += '<div class="small text-body-secondary">' + escapeHtml(row.failureReason) + '</div>';
+            }
+            return html;
+        },
+        action: function (data) {
+            var variant = data === 'Added' ? 'success' : data === 'Modified' ? 'warning' : 'danger';
+            return badge(data, variant);
+        },
+        userAgent: function (data) {
+            if (!data) {
+                return '';
+            }
+            return '<span class="ims-user-agent" title="' + escapeHtml(data) + '">' + escapeHtml(data) + '</span>';
+        },
+        lastLoginAtUtc: formatDateTime,
+        createdAtUtc: formatDateTime,
+        timestampUtc: formatDateTime,
+        userActions: function (data, type, row) {
+            var u = urls();
+            var name = row.fullName || row.userName;
+            var html = '';
+
+            html += '<a class="btn btn-sm btn-outline-primary" href="' + escapeHtml(u.userEditUrl) + '/' + row.id +
+                '" title="Edit"><i class="bi bi-pencil"></i></a> ';
+            html += '<a class="btn btn-sm btn-outline-secondary" href="' + escapeHtml(u.userResetUrl) + '/' + row.id +
+                '" title="Reset password"><i class="bi bi-key"></i></a> ';
+
+            if (row.isActive) {
+                html += postForm(u.userSetActiveUrl, { id: row.id, isActive: 'false' },
+                    'Deactivate "' + name + '"? The user will no longer be able to sign in.',
+                    '<button type="submit" class="btn btn-sm btn-outline-warning" title="Deactivate"><i class="bi bi-pause-circle"></i></button>');
+            } else {
+                html += postForm(u.userSetActiveUrl, { id: row.id, isActive: 'true' }, null,
+                    '<button type="submit" class="btn btn-sm btn-outline-success" title="Activate"><i class="bi bi-play-circle"></i></button>');
+            }
+
+            return html;
+        },
+        roleActions: function (data, type, row) {
+            var u = urls();
+            var html = '<a class="btn btn-sm btn-outline-primary" href="' + escapeHtml(u.roleEditUrl) + '/' + row.id +
+                '" title="Edit"><i class="bi bi-pencil"></i> Edit</a> ';
+
+            if (row.isSystemRole) {
+                html += '<button type="button" class="btn btn-sm btn-outline-secondary" disabled title="System roles cannot be deleted">' +
+                    '<i class="bi bi-lock"></i></button>';
+            } else {
+                html += postForm(u.roleDeleteUrl, { id: row.id },
+                    'Delete role "' + (row.name || '') + '"? Users that only had this role will lose access.',
+                    '<button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>');
+            }
+
+            return html;
+        },
+        auditActions: function () {
+            return '<button type="button" class="btn btn-sm btn-outline-secondary js-audit-details">' +
+                '<i class="bi bi-eye me-1"></i>Details</button>';
+        }
+    };
+
+    function initDataTables() {
+        if (!window.jQuery || !window.jQuery.fn.dataTable) {
+            return;
+        }
+
+        var $ = window.jQuery;
+
+        $('table[data-dt-server]').each(function () {
+            var table = this;
+            var columns = [];
+
+            $(table).find('thead th').each(function () {
+                var th = this;
+                var data = th.getAttribute('data-data') || '';
+                var orderable = th.getAttribute('data-orderable') !== 'false';
+
+                columns.push({
+                    data: data,
+                    orderable: orderable,
+                    className: th.getAttribute('data-class') || '',
+                    defaultContent: '',
+                    render: function (cellData, type, row) {
+                        var renderer = renderers[data];
+                        if (cellData === null || cellData === undefined) {
+                            return '';
+                        }
+                        if (type !== 'display') {
+                            return cellData;
+                        }
+                        return renderer ? renderer(cellData, type, row) : escapeHtml(cellData);
+                        return renderer(cellData, type, row);
+                    }
+                });
+            });
+
+            var orderIndex = 0;
+            var orderColumn = table.getAttribute('data-order-column');
+            if (orderColumn) {
+                columns.forEach(function (column, index) {
+                    if (column.data === orderColumn) {
+                        orderIndex = index;
+                    }
+                });
+            }
+
+            var orderDirection = table.getAttribute('data-order-dir') === 'desc' ? 'desc' : 'asc';
+            var ordering = !!orderColumn;
+
+            var dataTable = $(table).DataTable({
+                processing: true,
+                serverSide: true,
+                autoWidth: false,
+                ajax: {
+                    url: table.getAttribute('data-ajax-url'),
+                    type: 'POST',
+                    data: function (request) {
+                        request.__RequestVerificationToken = ims.antiForgeryToken();
+
+                        document.querySelectorAll('[data-dt-filter]').forEach(function (element) {
+                            request[element.getAttribute('data-dt-filter')] = element.value;
+                        });
+                    }
+                },
+                columns: columns,
+                ordering: ordering,
+                order: ordering ? [[orderIndex, orderDirection]] : [],
+                pageLength: parseInt(table.getAttribute('data-page-length') || '10', 10),
+                lengthMenu: [10, 25, 50, 100],
+                layout: {
+                    topStart: null,
+                    topEnd: null,
+                    bottomStart: 'info',
+                    bottomEnd: 'paging'
+                },
+                language: {
+                    emptyTable: table.getAttribute('data-empty') || 'No records found.',
+                    zeroRecords: table.getAttribute('data-empty') || 'No records found.',
+                    processing: '<span class="spinner-border spinner-border-sm me-2"></span>Loading...',
+                    info: '_START_ to _END_ of _TOTAL_ entries',
+                    infoEmpty: 'No entries',
+                    infoFiltered: '(filtered from _MAX_ entries)',
+                    lengthMenu: '_MENU_ per page',
+                    paginate: { first: '&laquo;', previous: '&lsaquo;', next: '&rsaquo;', last: '&raquo;' }
+                }
+            });
+
+            table.imsDataTable = dataTable;
+
+            var applyButton = document.getElementById('ims-filter-apply');
+            if (applyButton) {
+                applyButton.addEventListener('click', function () {
+                    dataTable.ajax.reload();
+                });
+            }
+
+            var searchInput = document.getElementById('ims-filter-search');
+            if (searchInput) {
+                searchInput.addEventListener('keydown', function (event) {
+                    if (event.key === 'Enter') {
+                        event.preventDefault();
+                        dataTable.ajax.reload();
+                    }
+                });
+            }
+
+            document.querySelectorAll('[data-dt-filter]:not([data-dt-filter="search"])').forEach(function (element) {
+                element.addEventListener('change', function () {
+                    dataTable.ajax.reload();
+                });
+            });
+        });
+    }
+
+    function initToasts() {
+        if (!window.bootstrap || !Array.isArray(window.imsToasts)) {
+            return;
+        }
+
+        var container = document.getElementById('ims-toast-container');
+        if (!container) {
+            return;
+        }
+
+        window.imsToasts.forEach(function (toast) {
+            var element = document.createElement('div');
+            element.className = 'toast align-items-center text-bg-' + (toast.type || 'secondary') + ' border-0';
+            element.setAttribute('role', 'alert');
+            element.setAttribute('aria-live', 'assertive');
+            element.setAttribute('aria-atomic', 'true');
+            element.innerHTML =
+                '<div class="d-flex">' +
+                '<div class="toast-body"></div>' +
+                '<button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>' +
+                '</div>';
+            element.querySelector('.toast-body').textContent = toast.message;
+            container.appendChild(element);
+
+            new window.bootstrap.Toast(element, { delay: 5000 }).show();
+        });
+    }
+
+    function initConfirmations() {
+        document.addEventListener('submit', function (event) {
+            var form = event.target;
+            if (!form.matches('form[data-confirm]') || form.dataset.confirmed === 'true') {
+                return;
+            }
+
+            event.preventDefault();
+
+            if (!window.Swal) {
+                if (window.confirm(form.getAttribute('data-confirm'))) {
+                    form.dataset.confirmed = 'true';
+                    form.requestSubmit();
+                }
+                return;
+            }
+
+            window.Swal.fire({
+                title: 'Please confirm',
+                text: form.getAttribute('data-confirm'),
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, continue',
+                cancelButtonText: 'Cancel',
+                confirmButtonColor: '#dc3545'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    form.dataset.confirmed = 'true';
+                    form.requestSubmit();
+                }
+            });
+        });
+    }
+
+    function initSelect2() {
+        if (!window.jQuery || !window.jQuery.fn.select2) {
+            return;
+        }
+
+        window.jQuery('select.select2').select2({ width: '100%' });
+    }
+
+    function initPermissionTree() {
+        document.querySelectorAll('[data-permission-group]').forEach(function (group) {
+            var key = group.getAttribute('data-permission-group');
+            var items = Array.prototype.slice.call(
+                document.querySelectorAll('[data-permission-item="' + key + '"]'));
+
+            function sync() {
+                var checked = items.filter(function (item) { return item.checked; }).length;
+                group.checked = items.length > 0 && checked === items.length;
+                group.indeterminate = checked > 0 && checked < items.length;
+            }
+
+            group.addEventListener('change', function () {
+                items.forEach(function (item) { item.checked = group.checked; });
+                sync();
+            });
+
+            items.forEach(function (item) {
+                item.addEventListener('change', sync);
+            });
+
+            sync();
+        });
+    }
+
+    function initAuditDetails() {
+        document.addEventListener('click', function (event) {
+            var button = event.target.closest('.js-audit-details');
+            if (!button) {
+                return;
+            }
+
+            var table = button.closest('table');
+            if (!table || !table.imsDataTable) {
+                return;
+            }
+
+            var row = table.imsDataTable.row(button.closest('tr')).data();
+            if (!row) {
+                return;
+            }
+
+            function pretty(json) {
+                if (!json) {
+                    return '(none)';
+                }
+
+                try {
+                    return JSON.stringify(JSON.parse(json), null, 2);
+                } catch (error) {
+                    return String(json);
+                }
+            }
+
+            var meta = document.getElementById('audit-meta');
+            var oldValues = document.getElementById('audit-old');
+            var newValues = document.getElementById('audit-new');
+            var modalElement = document.getElementById('audit-modal');
+            if (!meta || !oldValues || !newValues || !modalElement) {
+                return;
+            }
+
+            meta.textContent = [row.userName || '(unknown)', row.action, row.entityName + ' #' + row.entityId,
+                row.timestampUtc ? new Date(row.timestampUtc).toLocaleString('en-GB') : '']
+                .filter(Boolean).join(' • ');
+            oldValues.textContent = pretty(row.oldValues);
+            newValues.textContent = pretty(row.newValues);
+
+            window.bootstrap.Modal.getOrCreateInstance(modalElement).show();
+        });
+    }
+
+    function init() {
+        initToasts();
+        initConfirmations();
+        initSelect2();
+        initPermissionTree();
+        initDataTables();
+        initAuditDetails();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+})();

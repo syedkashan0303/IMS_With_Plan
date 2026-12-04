@@ -1,0 +1,11 @@
+@{
+    var modelErrors = ViewData.ModelState[string.Empty]?.Errors;
+}
+@if (modelErrors is { Count: > 0 })
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <h6 class="alert-heading"><i class="bi bi-exclamation-triangle me-1"></i>Please review the following:</h6>
+        @Html.ValidationSummary(true, string.Empty, new { @class = "mb-0" })
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}

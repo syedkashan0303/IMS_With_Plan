@@ -1,0 +1,24 @@
+@model DataTableModel
+<div class="table-responsive">
+    <table id="@Model.Id"
+           class="table table-striped table-hover align-middle w-100"
+           data-dt-server
+           data-ajax-url="@Model.AjaxUrl"
+           data-order-column="@Model.OrderColumn"
+           data-order-dir="@Model.OrderDirection"
+           data-page-length="@Model.PageLength"
+           data-empty="@Model.EmptyMessage">
+        <thead>
+        <tr>
+            @foreach (var column in Model.Columns)
+            {
+                <th data-data="@column.Data"
+                    data-orderable="@(column.Orderable ? "true" : "false")"
+                    data-class="@column.ClassName"
+                    style="@(column.Width is null ? null : $"width:{column.Width}")">@column.Title</th>
+            }
+        </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>

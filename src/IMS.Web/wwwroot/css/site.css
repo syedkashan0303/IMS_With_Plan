@@ -1,0 +1,88 @@
+/* Button IMS - application styles on top of AdminLTE 4 / Bootstrap 5. */
+
+.table > :not(caption) > * > * {
+    vertical-align: middle;
+}
+
+.ims-filter-bar {
+    gap: 1rem;
+}
+
+.ims-filter-bar > div {
+    min-width: 180px;
+}
+
+.ims-filter-bar .input-group {
+    min-width: 260px;
+}
+
+/* Select2 without the Bootstrap 5 theme: match form-control height and border. */
+.select2-container .select2-selection--single {
+    height: calc(1.5em + 0.75rem + 2px);
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    background-color: var(--bs-body-bg);
+}
+
+.select2-container .select2-selection--single .select2-selection__rendered {
+    line-height: calc(1.5em + 0.75rem);
+    padding-left: 0.75rem;
+    color: var(--bs-body-color);
+}
+
+.select2-container .select2-selection--single .select2-selection__arrow {
+    height: calc(1.5em + 0.75rem);
+}
+
+.select2-container--default.select2-container--focus .select2-selection--single,
+.select2-container--default.select2-container--open .select2-selection--single {
+    border-color: #86b7fe;
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+}
+
+/* Role / permission tree */
+.ims-permission-group {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--bs-border-color-translucent);
+}
+
+.ims-permission-group:last-child {
+    border-bottom: 0;
+}
+
+.ims-permission-group code {
+    font-size: 0.75rem;
+}
+
+/* Audit log detail modal */
+.ims-json {
+    max-height: 320px;
+    overflow: auto;
+    margin-bottom: 0;
+    font-size: 0.8125rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.ims-user-agent {
+    display: inline-block;
+    max-width: 320px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.dataTables_wrapper .dataTables_processing {
+    background: rgba(255, 255, 255, 0.85);
+    border: 0;
+}
+
+/* Login screen */
+.login-page {
+    min-height: 100vh;
+}
+
+.login-logo span {
+    color: var(--bs-body-color);
+}

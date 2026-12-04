@@ -1,0 +1,13 @@
+@{
+    ViewData["Title"] = "Error";
+    Layout = "_AuthLayout";
+}
+
+<div class="text-center">
+    <i class="bi bi-x-octagon text-danger" style="font-size:3rem;"></i>
+    <h4 class="mt-3">Something went wrong</h4>
+    <p class="text-body-secondary">
+        The request could not be completed. The details were written to the application log.
+    </p>
+    <a asp-controller="Dashboard" asp-action="Index" class="btn btn-primary">Go to dashboard</a>
+</div>

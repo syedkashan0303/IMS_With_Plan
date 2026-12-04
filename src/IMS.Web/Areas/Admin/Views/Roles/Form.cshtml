@@ -1,0 +1,109 @@
+@model RoleFormViewModel
+
+<form asp-action="@(Model.IsEdit ? "Edit" : "Create")" method="post" novalidate>
+    @if (Model.IsEdit)
+    {
+        <input type="hidden" asp-for="Id" />
+    }
+
+    <div class="row">
+        <div class="col-lg-5">
+            <div class="card card-primary card-outline">
+                <div class="card-header">
+                    <h3 class="card-title mb-0"><i class="bi bi-shield-lock me-2"></i>Role details</h3>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label asp-for="Name" class="form-label"></label>
+                        @if (Model.IsAdminRole)
+                        {
+                            <input asp-for="Name" class="form-control" readonly />
+                            <div class="form-text">The Administrator role cannot be renamed.</div>
+                        }
+                        else
+                        {
+                            <input asp-for="Name" class="form-control" />
+                        }
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-0">
+                        <label asp-for="Description" class="form-label"></label>
+                        <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+                        <span asp-validation-for="Description" class="text-danger small"></span>
+                    </div>
+                </div>
+                <div class="card-footer d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg me-1"></i>@(Model.IsEdit ? "Save role" : "Create role")
+                    </button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </div>
+
+            @if (Model.IsSystemRole)
+            {
+                <div class="alert alert-info small">
+                    <i class="bi bi-info-circle me-1"></i>
+                    This is a system role. It cannot be deleted, but its permissions can be adjusted.
+                </div>
+            }
+            @if (Model.IsAdminRole)
+            {
+                <div class="alert alert-warning small">
+                    <i class="bi bi-shield-exclamation me-1"></i>
+                    <code>@PermissionNames.UsersManage</code> and <code>@PermissionNames.RolesManage</code>
+                    are always granted to the Administrator role.
+                </div>
+            }
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card card-outline card-secondary">
+                <div class="card-header d-flex align-items-center">
+                    <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Permissions</h3>
+                    <div class="ms-auto small text-body-secondary">
+                        @Model.SelectedPermissions.Count selected
+                    </div>
+                </div>
+                <div class="card-body">
+                    @if (Model.PermissionGroups.Count == 0)
+                    {
+                        <p class="text-body-secondary mb-0">No permissions are defined in the catalog.</p>
+                    }
+                    else
+                    {
+                        @foreach (var group in Model.PermissionGroups)
+                        {
+                            var key = group.Module.Replace(" ", "-").ToLowerInvariant();
+                            <div class="ims-permission-group">
+                                <div class="form-check fw-semibold">
+                                    <input class="form-check-input" type="checkbox" id="perm-group-@key"
+                                           data-permission-group="@key" />
+                                    <label class="form-check-label" for="perm-group-@key">
+                                        @group.Module
+                                        <span class="text-body-secondary small">(@group.Permissions.Count)</span>
+                                    </label>
+                                </div>
+                                <div class="ms-4">
+                                    @foreach (var permission in group.Permissions)
+                                    {
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox"
+                                                   name="SelectedPermissions" value="@permission.Name"
+                                                   id="perm-@permission.Id" data-permission-item="@key"
+                                                   checked="@(Model.SelectedPermissions.Contains(permission.Name))" />
+                                            <label class="form-check-label" for="perm-@permission.Id">
+                                                @permission.DisplayName
+                                                <code class="text-body-secondary">@permission.Name</code>
+                                            </label>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</form>

@@ -1,0 +1,60 @@
+@model FilterBarModel
+@{
+    var table = new DataTableModel
+    {
+        Id = "audit-log-table",
+        AjaxUrl = Url.Action("List", "AuditLog", new { area = "Admin" })!,
+        EmptyMessage = "No audit entries match the current filters.",
+        Columns = new DataTableColumn[]
+        {
+            new("When", "timestampUtc", Orderable: false, Width: "170px"),
+            new("User", "userName", Orderable: false, Width: "150px"),
+            new("Action", "action", Orderable: false, Width: "110px"),
+            new("Entity", "entityName", Orderable: false, Width: "160px"),
+            new("Entity id", "entityId", Orderable: false, Width: "120px"),
+            new("IP address", "ipAddress", Orderable: false, Width: "130px"),
+            new("", "auditActions", "text-end", false, "110px")
+        }
+    };
+}
+
+<partial name="_FilterBar" model="Model" />
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title mb-0"><i class="bi bi-clipboard-data me-2"></i>Audit entries</h3>
+    </div>
+    <div class="card-body">
+        <partial name="_DataTable" model="table" />
+        <p class="text-body-secondary small mb-0 mt-3">
+            Audit entries are written automatically when records are added, modified or deleted and cannot be edited.
+        </p>
+    </div>
+</div>
+
+<div class="modal fade" id="audit-modal" tabindex="-1" aria-labelledby="audit-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="audit-modal-title">Audit entry</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-body-secondary small" id="audit-meta"></p>
+                <div class="row g-3">
+                    <div class="col-lg-6">
+                        <h6 class="text-body-secondary text-uppercase small">Old values</h6>
+                        <pre class="ims-json bg-body-tertiary border rounded p-2" id="audit-old"></pre>
+                    </div>
+                    <div class="col-lg-6">
+                        <h6 class="text-body-secondary text-uppercase small">New values</h6>
+                        <pre class="ims-json bg-body-tertiary border rounded p-2" id="audit-new"></pre>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>

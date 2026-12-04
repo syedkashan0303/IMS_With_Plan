@@ -1,0 +1,41 @@
+@model IReadOnlyList<MenuItem>
+@using IMS.Web.Infrastructure.Menu
+<nav class="mt-2" aria-label="Main navigation">
+    <ul class="nav sidebar-menu flex-column" data-lte-toggle="treeview" role="menu" data-accordion="false">
+        @foreach (var item in Model)
+        {
+            if (item.Children.Count > 0)
+            {
+                <li class="nav-item @(item.IsOpen ? "menu-open" : string.Empty)">
+                    <a href="#" class="nav-link @(item.IsOpen ? "active" : string.Empty)" role="button">
+                        <i class="nav-icon @item.Icon"></i>
+                        <p>
+                            @item.Title
+                            <i class="nav-arrow bi bi-chevron-right"></i>
+                        </p>
+                    </a>
+                    <ul class="nav nav-treeview">
+                        @foreach (var child in item.Children)
+                        {
+                            <li class="nav-item">
+                                <a href="@child.Url" class="nav-link @(child.IsActive ? "active" : string.Empty)">
+                                    <i class="nav-icon @child.Icon"></i>
+                                    <p>@child.Title</p>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </li>
+            }
+            else
+            {
+                <li class="nav-item">
+                    <a href="@item.Url" class="nav-link @(item.IsActive ? "active" : string.Empty)">
+                        <i class="nav-icon @item.Icon"></i>
+                        <p>@item.Title</p>
+                    </a>
+                </li>
+            }
+        }
+    </ul>
+</nav>

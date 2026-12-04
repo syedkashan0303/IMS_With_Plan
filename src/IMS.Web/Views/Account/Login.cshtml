@@ -1,0 +1,46 @@
+@model LoginViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Sign in";
+}
+
+<p class="login-box-msg">Sign in to start your session</p>
+
+<form asp-controller="Account" asp-action="Login" method="post" novalidate>
+    <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+
+    @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+    {
+        <div class="alert alert-danger py-2 small">
+            @Html.ValidationSummary(true, string.Empty)
+        </div>
+    }
+
+    <div class="input-group mb-3">
+        <input asp-for="UserNameOrEmail" class="form-control" placeholder="User name or email" autofocus autocomplete="username" />
+        <div class="input-group-text"><span class="bi bi-person"></span></div>
+    </div>
+    <span asp-validation-for="UserNameOrEmail" class="text-danger small d-block mb-2"></span>
+
+    <div class="input-group mb-3">
+        <input asp-for="Password" class="form-control" placeholder="Password" autocomplete="current-password" />
+        <div class="input-group-text"><span class="bi bi-lock"></span></div>
+    </div>
+    <span asp-validation-for="Password" class="text-danger small d-block mb-2"></span>
+
+    <div class="row align-items-center">
+        <div class="col-7">
+            <div class="form-check">
+                <input asp-for="RememberMe" class="form-check-input" />
+                <label asp-for="RememberMe" class="form-check-label"></label>
+            </div>
+        </div>
+        <div class="col-5">
+            <button type="submit" class="btn btn-primary w-100">Sign in</button>
+        </div>
+    </div>
+</form>
+
+<p class="text-body-secondary small mt-3 mb-0">
+    Accounts are locked for 15 minutes after 5 failed sign-in attempts.
+</p>

@@ -1,0 +1,32 @@
+@model FilterBarModel
+@{
+    var table = new DataTableModel
+    {
+        Id = "login-history-table",
+        AjaxUrl = Url.Action("List", "LoginHistory", new { area = "Admin" })!,
+        EmptyMessage = "No sign-in attempts match the current filters.",
+        Columns = new DataTableColumn[]
+        {
+            new("User", "userName", Orderable: false),
+            new("Result", "succeeded", Orderable: false, Width: "180px"),
+            new("IP address", "ipAddress", Orderable: false, Width: "140px"),
+            new("Client", "userAgent", Orderable: false),
+            new("When", "createdAtUtc", Orderable: false, Width: "170px")
+        }
+    };
+}
+
+<partial name="_FilterBar" model="Model" />
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title mb-0"><i class="bi bi-box-arrow-in-right me-2"></i>Sign-in attempts</h3>
+    </div>
+    <div class="card-body">
+        <partial name="_DataTable" model="table" />
+        <p class="text-body-secondary small mb-0 mt-3">
+            Every successful and failed sign-in attempt is recorded. Accounts are locked for 15 minutes after
+            5 consecutive failed attempts.
+        </p>
+    </div>
+</div>

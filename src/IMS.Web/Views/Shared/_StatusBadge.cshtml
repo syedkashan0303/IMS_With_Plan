@@ -1,0 +1,5 @@
+@model StatusBadgeModel
+<span class="badge text-bg-@Model.Variant">@if (!string.IsNullOrEmpty(Model.Icon))
+    {
+        <i class="bi @Model.Icon me-1"></i>
+    }@Model.Text</span>

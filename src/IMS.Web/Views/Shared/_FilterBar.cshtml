@@ -1,0 +1,41 @@
+@model FilterBarModel
+<form class="ims-filter-bar card card-body flex-row flex-wrap align-items-end gap-3 mb-3"
+      id="ims-filter-form"
+      onsubmit="return false;">
+    <div>
+        <label class="form-label small text-body-secondary mb-1" for="ims-filter-search">Search</label>
+        <div class="input-group">
+            <span class="input-group-text bg-body"><i class="bi bi-search"></i></span>
+            <input type="search"
+                   class="form-control"
+                   id="ims-filter-search"
+                   data-dt-filter="search"
+                   placeholder="@Model.Placeholder"
+                   value="@Model.Search" />
+        </div>
+    </div>
+
+    @foreach (var select in Model.Selects)
+    {
+        <div>
+            <label class="form-label small text-body-secondary mb-1" for="@select.Id">@select.Label</label>
+            <select class="form-select" id="@select.Id" data-dt-filter="@select.FilterKey">
+                <option value="">All</option>
+                @foreach (var option in select.Options)
+                {
+                    <option value="@option.Value" selected="@(option.Selected ? "selected" : null)">@option.Text</option>
+                }
+            </select>
+        </div>
+    }
+
+    <div class="d-flex gap-2 ms-auto">
+        <button type="button" class="btn btn-primary" id="ims-filter-apply">
+            <i class="bi bi-funnel me-1"></i>Apply
+        </button>
+        @if (!string.IsNullOrEmpty(Model.ClearUrl))
+        {
+            <a href="@Model.ClearUrl" class="btn btn-outline-secondary">Reset</a>
+        }
+    </div>
+</form>
