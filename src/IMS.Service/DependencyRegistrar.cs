@@ -68,6 +68,9 @@ public static class DependencyRegistrar
         services.AddScoped<IItemCategoryService, ItemCategoryService>();
         services.AddScoped<IWarehouseService, WarehouseService>();
         services.AddScoped<IItemService, ItemService>();
+        services.AddScoped<ISupplierService, SupplierService>();
+        services.AddScoped<ICustomerService, CustomerService>();
+        services.AddScoped<IMasterImportService, MasterImportService>();
 
         services.AddScoped<DataSeeder>();
         services.Configure<SeedAdminOptions>(configuration.GetSection(SeedAdminOptions.SectionName));

@@ -112,7 +112,8 @@ public class MenuService : IMenuService
                 new() { Title = "Item Categories", Icon = "bi-circle", Url = "/Masters/Categories", Permission = PermissionNames.MastersView },
                 new() { Title = "Suppliers", Icon = "bi-circle", Url = "/Masters/Suppliers", Permission = PermissionNames.SuppliersManage },
                 new() { Title = "Customers", Icon = "bi-circle", Url = "/Masters/Customers", Permission = PermissionNames.CustomersManage },
-                new() { Title = "Warehouses", Icon = "bi-circle", Url = "/Masters/Warehouses", Permission = PermissionNames.MastersManage }
+                new() { Title = "Warehouses", Icon = "bi-circle", Url = "/Masters/Warehouses", Permission = PermissionNames.MastersManage },
+                new() { Title = "Import master data", Icon = "bi-circle", Url = "/Masters/Import", Permission = PermissionNames.MastersManage }
             }
         },
         new MenuItem

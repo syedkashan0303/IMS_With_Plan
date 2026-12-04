@@ -1,0 +1,9 @@
+@model SupplierSaveViewModel
+
+<form asp-action="SupplierEdit" method="post" novalidate>
+    <input type="hidden" asp-for="Id" />
+
+    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+    <partial name="_SupplierForm" model="Model" />
+</form>

@@ -12,8 +12,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace IMS.Web.Controllers;
 
 /// <summary>
-/// Master data: items with their unit conversions, units of measure, categories and warehouses.
-/// Suppliers and customers arrive with the next deliverable (D4).
+/// Master data: items with their unit conversions, units of measure, categories, warehouses,
+/// suppliers and customers, plus the Excel import of items, suppliers and customers.
 /// </summary>
 [Authorize]
 public class MastersController : Controller
@@ -22,17 +22,26 @@ public class MastersController : Controller
     private readonly IUomService _uomService;
     private readonly IItemCategoryService _categoryService;
     private readonly IWarehouseService _warehouseService;
+    private readonly ISupplierService _supplierService;
+    private readonly ICustomerService _customerService;
+    private readonly IMasterImportService _importService;
 
     public MastersController(
         IItemService itemService,
         IUomService uomService,
         IItemCategoryService categoryService,
-        IWarehouseService warehouseService)
+        IWarehouseService warehouseService,
+        ISupplierService supplierService,
+        ICustomerService customerService,
+        IMasterImportService importService)
     {
         _itemService = itemService;
         _uomService = uomService;
         _categoryService = categoryService;
         _warehouseService = warehouseService;
+        _supplierService = supplierService;
+        _customerService = customerService;
+        _importService = importService;
     }
 
     // ----------------------------------------------------------------- items
@@ -602,22 +611,372 @@ public class MastersController : Controller
         return RedirectToAction(nameof(Warehouses));
     }
 
-    // ------------------------------------- suppliers and customers (deliverable D4)
+    // ----------------------------------------------------------------- suppliers
+
+    [HttpGet]
+    [HasPermission(PermissionNames.MastersView)]
+    public IActionResult Suppliers()
+    {
+        SetHeader("Suppliers", "Suppliers");
+
+        return View(new SupplierListViewModel
+        {
+            Filter = new FilterBarModel
+            {
+                Placeholder = "Search supplier code, name, phone or email...",
+                ClearUrl = Url.Action(nameof(Suppliers)),
+                Selects = new[]
+                {
+                    new FilterSelect(
+                        "ims-filter-status",
+                        "Status",
+                        "isActive",
+                        new[] { new FilterOption("true", "Active"), new FilterOption("false", "Inactive") })
+                }
+            }
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SupplierList()
+    {
+        var request = DataTableRequest.FromRequest(Request);
+
+        var page = await _supplierService.SearchAsync(new SupplierSearchQuery
+        {
+            Search = string.IsNullOrWhiteSpace(request.SearchValue) ? null : request.SearchValue,
+            IsActive = bool.TryParse(Request.Form["isActive"], out var isActive) ? isActive : null,
+            PageIndex = request.PageIndex,
+            PageSize = request.PageSize,
+            SortColumn = request.SortColumn,
+            SortDirection = request.SortDirection
+        });
+
+        return Json(DataTableResponse<SupplierListItem>.Create(request.Draw, page.TotalCount, page.ToList()));
+    }
 
     [HttpGet]
     [HasPermission(PermissionNames.SuppliersManage)]
-    public IActionResult Suppliers() =>
-        Placeholder("Suppliers", PermissionNames.SuppliersManage);
+    public IActionResult SupplierCreate()
+    {
+        SetHeader("New supplier", "Suppliers", Url.Action(nameof(Suppliers)), "New supplier");
+        return View(new SupplierSaveViewModel());
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.SuppliersManage)]
+    public async Task<IActionResult> SupplierCreate(SupplierSaveViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            SetHeader("New supplier", "Suppliers", Url.Action(nameof(Suppliers)), "New supplier");
+            return View(model);
+        }
+
+        try
+        {
+            await _supplierService.CreateAsync(ToSaveRequest(model));
+            TempData.ToastSuccess($"The supplier '{model.Code}' was created.");
+            return RedirectToAction(nameof(Suppliers));
+        }
+        catch (BusinessException exception)
+        {
+            ModelState.AddModelError(string.Empty, exception.Message);
+            SetHeader("New supplier", "Suppliers", Url.Action(nameof(Suppliers)), "New supplier");
+            return View(model);
+        }
+    }
+
+    [HttpGet]
+    [HasPermission(PermissionNames.SuppliersManage)]
+    public async Task<IActionResult> SupplierEdit(int id)
+    {
+        var supplier = await _supplierService.GetByIdAsync(id);
+        if (supplier is null)
+        {
+            return NotFound();
+        }
+
+        SetHeader("Edit supplier", "Suppliers", Url.Action(nameof(Suppliers)), "Edit supplier");
+
+        return View(new SupplierSaveViewModel
+        {
+            Id = supplier.Id,
+            Code = supplier.Code,
+            Name = supplier.Name,
+            Phone = supplier.Phone,
+            Email = supplier.Email,
+            Address = supplier.Address,
+            TaxNo = supplier.TaxNo,
+            PaymentTermsDays = supplier.PaymentTermsDays,
+            OpeningBalance = supplier.OpeningBalance,
+            IsActive = supplier.IsActive
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.SuppliersManage)]
+    public async Task<IActionResult> SupplierEdit(SupplierSaveViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            SetHeader("Edit supplier", "Suppliers", Url.Action(nameof(Suppliers)), "Edit supplier");
+            return View(model);
+        }
+
+        try
+        {
+            await _supplierService.UpdateAsync(model.Id, ToSaveRequest(model));
+            TempData.ToastSuccess($"The supplier '{model.Code}' was saved.");
+            return RedirectToAction(nameof(Suppliers));
+        }
+        catch (BusinessException exception)
+        {
+            ModelState.AddModelError(string.Empty, exception.Message);
+            SetHeader("Edit supplier", "Suppliers", Url.Action(nameof(Suppliers)), "Edit supplier");
+            return View(model);
+        }
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.SuppliersManage)]
+    public async Task<IActionResult> SupplierDelete(int id)
+    {
+        try
+        {
+            await _supplierService.DeleteAsync(id);
+            TempData.ToastSuccess("The supplier was deleted.");
+        }
+        catch (BusinessException exception)
+        {
+            TempData.ToastError(exception.Message);
+        }
+
+        return RedirectToAction(nameof(Suppliers));
+    }
+
+    // ----------------------------------------------------------------- customers
+
+    [HttpGet]
+    [HasPermission(PermissionNames.MastersView)]
+    public IActionResult Customers()
+    {
+        SetHeader("Customers", "Customers");
+
+        return View(new CustomerListViewModel
+        {
+            Filter = new FilterBarModel
+            {
+                Placeholder = "Search customer code, name, phone or email...",
+                ClearUrl = Url.Action(nameof(Customers)),
+                Selects = new[]
+                {
+                    new FilterSelect(
+                        "ims-filter-status",
+                        "Status",
+                        "isActive",
+                        new[] { new FilterOption("true", "Active"), new FilterOption("false", "Inactive") })
+                }
+            }
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CustomerList()
+    {
+        var request = DataTableRequest.FromRequest(Request);
+
+        var page = await _customerService.SearchAsync(new CustomerSearchQuery
+        {
+            Search = string.IsNullOrWhiteSpace(request.SearchValue) ? null : request.SearchValue,
+            IsActive = bool.TryParse(Request.Form["isActive"], out var isActive) ? isActive : null,
+            PageIndex = request.PageIndex,
+            PageSize = request.PageSize,
+            SortColumn = request.SortColumn,
+            SortDirection = request.SortDirection
+        });
+
+        return Json(DataTableResponse<CustomerListItem>.Create(request.Draw, page.TotalCount, page.ToList()));
+    }
 
     [HttpGet]
     [HasPermission(PermissionNames.CustomersManage)]
-    public IActionResult Customers() =>
-        Placeholder("Customers", PermissionNames.CustomersManage);
-
-    private IActionResult Placeholder(string title, string permission)
+    public IActionResult CustomerCreate()
     {
-        SetHeader(title, title);
-        return View("~/Views/Placeholder/ModulePage.cshtml", new PlaceholderViewModel(title, "Masters", permission));
+        SetHeader("New customer", "Customers", Url.Action(nameof(Customers)), "New customer");
+        return View(new CustomerSaveViewModel());
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.CustomersManage)]
+    public async Task<IActionResult> CustomerCreate(CustomerSaveViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            SetHeader("New customer", "Customers", Url.Action(nameof(Customers)), "New customer");
+            return View(model);
+        }
+
+        try
+        {
+            await _customerService.CreateAsync(ToSaveRequest(model));
+            TempData.ToastSuccess($"The customer '{model.Code}' was created.");
+            return RedirectToAction(nameof(Customers));
+        }
+        catch (BusinessException exception)
+        {
+            ModelState.AddModelError(string.Empty, exception.Message);
+            SetHeader("New customer", "Customers", Url.Action(nameof(Customers)), "New customer");
+            return View(model);
+        }
+    }
+
+    [HttpGet]
+    [HasPermission(PermissionNames.CustomersManage)]
+    public async Task<IActionResult> CustomerEdit(int id)
+    {
+        var customer = await _customerService.GetByIdAsync(id);
+        if (customer is null)
+        {
+            return NotFound();
+        }
+
+        SetHeader("Edit customer", "Customers", Url.Action(nameof(Customers)), "Edit customer");
+
+        return View(new CustomerSaveViewModel
+        {
+            Id = customer.Id,
+            Code = customer.Code,
+            Name = customer.Name,
+            Phone = customer.Phone,
+            Email = customer.Email,
+            Address = customer.Address,
+            TaxNo = customer.TaxNo,
+            PaymentTermsDays = customer.PaymentTermsDays,
+            CreditLimit = customer.CreditLimit,
+            OpeningBalance = customer.OpeningBalance,
+            IsActive = customer.IsActive
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.CustomersManage)]
+    public async Task<IActionResult> CustomerEdit(CustomerSaveViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            SetHeader("Edit customer", "Customers", Url.Action(nameof(Customers)), "Edit customer");
+            return View(model);
+        }
+
+        try
+        {
+            await _customerService.UpdateAsync(model.Id, ToSaveRequest(model));
+            TempData.ToastSuccess($"The customer '{model.Code}' was saved.");
+            return RedirectToAction(nameof(Customers));
+        }
+        catch (BusinessException exception)
+        {
+            ModelState.AddModelError(string.Empty, exception.Message);
+            SetHeader("Edit customer", "Customers", Url.Action(nameof(Customers)), "Edit customer");
+            return View(model);
+        }
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.CustomersManage)]
+    public async Task<IActionResult> CustomerDelete(int id)
+    {
+        try
+        {
+            await _customerService.DeleteAsync(id);
+            TempData.ToastSuccess("The customer was deleted.");
+        }
+        catch (BusinessException exception)
+        {
+            TempData.ToastError(exception.Message);
+        }
+
+        return RedirectToAction(nameof(Customers));
+    }
+
+    // --------------------------------------------------------------- excel import
+
+    [HttpGet]
+    [HasPermission(PermissionNames.MastersManage)]
+    public IActionResult Import()
+    {
+        SetHeader("Import master data", "Import");
+        return View(new ImportViewModel());
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.MastersManage)]
+    public async Task<IActionResult> Import(ImportViewModel model)
+    {
+        SetHeader("Import master data", "Import");
+
+        if (model.File is null || model.File.Length == 0)
+        {
+            ModelState.AddModelError(nameof(model.File), "Choose an Excel file (.xlsx).");
+            return View(model);
+        }
+
+        if (!string.Equals(Path.GetExtension(model.File.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            ModelState.AddModelError(nameof(model.File), "Only .xlsx workbooks are supported.");
+            return View(model);
+        }
+
+        ImportOutcome outcome;
+
+        try
+        {
+            await using var stream = model.File.OpenReadStream();
+            outcome = await _importService.ImportAsync(model.Type, stream);
+        }
+        catch (BusinessException exception)
+        {
+            ModelState.AddModelError(string.Empty, exception.Message);
+            return View(model);
+        }
+
+        if (!outcome.Succeeded)
+        {
+            model.Errors = outcome.Errors;
+            return View(model);
+        }
+
+        TempData.ToastSuccess(
+            $"{outcome.ImportedCount} {model.Type.ToDisplayName().ToLowerInvariant()} were imported.");
+
+        return RedirectToAction(model.Type switch
+        {
+            ImportType.Items => nameof(Items),
+            ImportType.Suppliers => nameof(Suppliers),
+            _ => nameof(Customers)
+        });
+    }
+
+    [HttpGet]
+    [HasPermission(PermissionNames.MastersManage)]
+    public IActionResult ImportTemplate(ImportType type)
+    {
+        var bytes = _importService.CreateTemplate(type);
+
+        return File(
+            bytes,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"{type}-import-template.xlsx");
     }
 
     /// <summary>
@@ -649,6 +1008,33 @@ public class MastersController : Controller
         model.AvailableCategories = await _categoryService.GetAllAsync();
         return model;
     }
+
+    private static SupplierSaveRequest ToSaveRequest(SupplierSaveViewModel model) => new()
+    {
+        Code = model.Code,
+        Name = model.Name,
+        Phone = model.Phone,
+        Email = model.Email,
+        Address = model.Address,
+        TaxNo = model.TaxNo,
+        PaymentTermsDays = model.PaymentTermsDays,
+        OpeningBalance = model.OpeningBalance,
+        IsActive = model.IsActive
+    };
+
+    private static CustomerSaveRequest ToSaveRequest(CustomerSaveViewModel model) => new()
+    {
+        Code = model.Code,
+        Name = model.Name,
+        Phone = model.Phone,
+        Email = model.Email,
+        Address = model.Address,
+        TaxNo = model.TaxNo,
+        PaymentTermsDays = model.PaymentTermsDays,
+        CreditLimit = model.CreditLimit,
+        OpeningBalance = model.OpeningBalance,
+        IsActive = model.IsActive
+    };
 
     private static ItemSaveRequest ToSaveRequest(ItemSaveViewModel model) => new()
     {

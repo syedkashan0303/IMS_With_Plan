@@ -1,0 +1,44 @@
+@model CustomerListViewModel
+@{
+    var table = new DataTableModel
+    {
+        Id = "customers-table",
+        AjaxUrl = Url.Action("CustomerList", "Masters")!,
+        OrderColumn = "code",
+        EmptyMessage = "No customers match the current filters.",
+        Columns = new DataTableColumn[]
+        {
+            new("Code", "code", Width: "150px"),
+            new("Name", "name"),
+            new("Phone", "phone", Width: "150px"),
+            new("Terms", "paymentTermsDays", Width: "110px"),
+            new("Credit limit", "creditLimit", Width: "140px"),
+            new("Opening balance", "openingBalance", Width: "150px"),
+            new("Status", "isActive", Orderable: false, Width: "110px"),
+            new("Actions", "customerActions", "text-end", false, "90px")
+        }
+    };
+}
+
+<partial name="_FilterBar" model="Model.Filter" />
+
+<div class="card">
+    <div class="card-header d-flex align-items-center">
+        <h3 class="card-title mb-0"><i class="bi bi-people me-2"></i>Customers</h3>
+        <div class="ms-auto d-flex gap-2">
+            <a asp-action="Import" asp-route-type="Customers" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-file-earmark-excel me-1"></i>Import
+            </a>
+            <a asp-action="CustomerCreate" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i>New customer
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <partial name="_DataTable" model="table" />
+    </div>
+</div>
+
+<div id="ims-urls" hidden
+     data-customer-edit-url="@Url.Action("CustomerEdit", "Masters")"
+     data-customer-delete-url="@Url.Action("CustomerDelete", "Masters")"></div>

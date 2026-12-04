@@ -64,6 +64,10 @@ public class AppDbContext : IdentityDbContext<User, Role, int>
 
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
 
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+
+    public DbSet<Customer> Customers => Set<Customer>();
+
     public override int SaveChanges()
     {
         ApplyAuditColumns();

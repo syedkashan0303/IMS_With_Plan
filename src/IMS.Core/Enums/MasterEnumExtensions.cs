@@ -14,6 +14,18 @@ public static class ItemTypeExtensions
     };
 }
 
+/// <summary>Friendly labels for <see cref="ImportType"/>.</summary>
+public static class ImportTypeExtensions
+{
+    public static string ToDisplayName(this ImportType importType) => importType switch
+    {
+        ImportType.Items => "Items",
+        ImportType.Suppliers => "Suppliers",
+        ImportType.Customers => "Customers",
+        _ => importType.ToString()
+    };
+}
+
 /// <summary>Friendly labels for <see cref="WarehouseType"/>.</summary>
 public static class WarehouseTypeExtensions
 {

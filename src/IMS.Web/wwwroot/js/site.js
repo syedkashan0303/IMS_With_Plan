@@ -174,6 +174,24 @@
                 '<button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>');
             return html;
         },
+        supplierActions: function (data, type, row) {
+            var u = urls();
+            var html = '<a class="btn btn-sm btn-outline-primary" href="' + escapeHtml(u.supplierEditUrl) + '/' + row.id +
+                '" title="Edit"><i class="bi bi-pencil"></i></a> ';
+            html += postForm(u.supplierDeleteUrl, { id: row.id },
+                'Delete supplier "' + (row.name || '') + '"?',
+                '<button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>');
+            return html;
+        },
+        customerActions: function (data, type, row) {
+            var u = urls();
+            var html = '<a class="btn btn-sm btn-outline-primary" href="' + escapeHtml(u.customerEditUrl) + '/' + row.id +
+                '" title="Edit"><i class="bi bi-pencil"></i></a> ';
+            html += postForm(u.customerDeleteUrl, { id: row.id },
+                'Delete customer "' + (row.name || '') + '"?',
+                '<button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>');
+            return html;
+        },
         roleActions: function (data, type, row) {
             var u = urls();
             var html = '<a class="btn btn-sm btn-outline-primary" href="' + escapeHtml(u.roleEditUrl) + '/' + row.id +

@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using IMS.Core.Domain.Masters;
 using IMS.Core.Enums;
+using IMS.Service.Masters;
 using IMS.Web.Models;
 
 namespace IMS.Web.ViewModels;
@@ -124,6 +125,121 @@ public sealed class CategorySaveViewModel
 public sealed class WarehouseListViewModel
 {
     public FilterBarModel Filter { get; init; } = new();
+}
+
+public sealed class SupplierListViewModel
+{
+    public FilterBarModel Filter { get; init; } = new();
+}
+
+public sealed class SupplierSaveViewModel
+{
+    public int Id { get; set; }
+
+    public bool IsEdit => Id > 0;
+
+    [Required(ErrorMessage = "Supplier code is required.")]
+    [StringLength(50, ErrorMessage = "The supplier code cannot exceed 50 characters.")]
+    [Display(Name = "Supplier code")]
+    public string Code { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Supplier name is required.")]
+    [StringLength(200, ErrorMessage = "The supplier name cannot exceed 200 characters.")]
+    [Display(Name = "Supplier name")]
+    public string Name { get; set; } = string.Empty;
+
+    [StringLength(30, ErrorMessage = "The phone number cannot exceed 30 characters.")]
+    [Display(Name = "Phone")]
+    public string? Phone { get; set; }
+
+    [StringLength(200, ErrorMessage = "The email address cannot exceed 200 characters.")]
+    [Display(Name = "Email")]
+    public string? Email { get; set; }
+
+    [StringLength(500, ErrorMessage = "The address cannot exceed 500 characters.")]
+    [Display(Name = "Address")]
+    public string? Address { get; set; }
+
+    [StringLength(50, ErrorMessage = "The tax number cannot exceed 50 characters.")]
+    [Display(Name = "NTN / GST")]
+    public string? TaxNo { get; set; }
+
+    [Range(0, 365, ErrorMessage = "Payment terms must be between 0 and 365 days.")]
+    [Display(Name = "Payment terms (days)")]
+    public int PaymentTermsDays { get; set; }
+
+    [Range(typeof(decimal), "0", "1000000000000", ErrorMessage = "The opening balance cannot be negative.")]
+    [Display(Name = "Opening balance")]
+    public decimal OpeningBalance { get; set; }
+
+    [Display(Name = "Active")]
+    public bool IsActive { get; set; } = true;
+}
+
+public sealed class CustomerListViewModel
+{
+    public FilterBarModel Filter { get; init; } = new();
+}
+
+public sealed class CustomerSaveViewModel
+{
+    public int Id { get; set; }
+
+    public bool IsEdit => Id > 0;
+
+    [Required(ErrorMessage = "Customer code is required.")]
+    [StringLength(50, ErrorMessage = "The customer code cannot exceed 50 characters.")]
+    [Display(Name = "Customer code")]
+    public string Code { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Customer name is required.")]
+    [StringLength(200, ErrorMessage = "The customer name cannot exceed 200 characters.")]
+    [Display(Name = "Customer name")]
+    public string Name { get; set; } = string.Empty;
+
+    [StringLength(30, ErrorMessage = "The phone number cannot exceed 30 characters.")]
+    [Display(Name = "Phone")]
+    public string? Phone { get; set; }
+
+    [StringLength(200, ErrorMessage = "The email address cannot exceed 200 characters.")]
+    [Display(Name = "Email")]
+    public string? Email { get; set; }
+
+    [StringLength(500, ErrorMessage = "The address cannot exceed 500 characters.")]
+    [Display(Name = "Address")]
+    public string? Address { get; set; }
+
+    [StringLength(50, ErrorMessage = "The tax number cannot exceed 50 characters.")]
+    [Display(Name = "NTN / GST")]
+    public string? TaxNo { get; set; }
+
+    [Range(0, 365, ErrorMessage = "Payment terms must be between 0 and 365 days.")]
+    [Display(Name = "Payment terms (days)")]
+    public int PaymentTermsDays { get; set; }
+
+    [Range(typeof(decimal), "0", "1000000000000", ErrorMessage = "The credit limit cannot be negative.")]
+    [Display(Name = "Credit limit")]
+    public decimal CreditLimit { get; set; }
+
+    [Range(typeof(decimal), "0", "1000000000000", ErrorMessage = "The opening balance cannot be negative.")]
+    [Display(Name = "Opening balance")]
+    public decimal OpeningBalance { get; set; }
+
+    [Display(Name = "Active")]
+    public bool IsActive { get; set; } = true;
+}
+
+public sealed class ImportViewModel
+{
+    [Display(Name = "What to import")]
+    public ImportType Type { get; set; } = ImportType.Items;
+
+    [Display(Name = "Excel file (.xlsx)")]
+    public IFormFile? File { get; set; }
+
+    public int ImportedCount { get; set; }
+
+    public IReadOnlyList<ImportRowError> Errors { get; set; } = Array.Empty<ImportRowError>();
 }
 
 public sealed class WarehouseSaveViewModel
