@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "scope": "project-only",
+  "enabledByDefault": false,
+  "activationStyle": "manager-and-individual-employees-by-name",
+  "executionMode": "specialized-role-based-delegation-with-manager-review",
+  "manager": {
+    "name": "jarvis",
+    "aliases": [
+      "jarvis",
+      "Jarvis"
+    ],
+    "role": "Engineering Manager and Team Coordinator",
+    "activatesWholeTeamOnlyWhenExplicitlyInvoked": true
+  },
+  "employees": [
+    {
+      "name": "Architect",
+      "aliases": [
+        "architect",
+        "SolutionArchitect"
+      ],
+      "role": "Solution Architect"
+    },
+    {
+      "name": "DotNetPro",
+      "aliases": [
+        "dotnetpro",
+        "DotNet",
+        ".NET Pro"
+      ],
+      "role": "Senior .NET Engineer"
+    },
+    {
+      "name": "ReactPro",
+      "aliases": [
+        "reactpro",
+        "React"
+      ],
+      "role": "Senior Frontend Engineer"
+    },
+    {
+      "name": "Pixel",
+      "aliases": [
+        "pixel",
+        "UXDesigner"
+      ],
+      "role": "UI/UX Designer"
+    },
+    {
+      "name": "DataPro",
+      "aliases": [
+        "datapro",
+        "DatabaseEngineer",
+        "SQLPro"
+      ],
+      "role": "Database Engineer"
+    },
+    {
+      "name": "Guardian",
+      "aliases": [
+        "guardian",
+        "SecurityPro"
+      ],
+      "role": "Security Engineer"
+    },
+    {
+      "name": "QAMaster",
+      "aliases": [
+        "qamaster",
+        "QA",
+        "Tester"
+      ],
+      "role": "QA and Testing Engineer"
+    }
+  ],
+  "policies": {
+    "incidentalNameMentionActivatesRole": false,
+    "individualEmployeeActivatesWholeTeam": false,
+    "managerSelectsOnlyRelevantSpecialists": true,
+    "managerPerformsFinalReview": true,
+    "claimIndependentAgentsOnlyWhenRuntimeConfirms": true,
+    "globalIdeConfigurationChangesAllowed": false,
+    "destructiveActionsRequireConfirmation": true
+  },
+  "compatibility": {
+    "instructionFiles": [
+      "AGENTS.md",
+      ".agents/rules/",
+      ".agents/skills/"
+    ],
+    "nativeIndependentAgentsRequired": false,
+    "note": "These files describe project instructions and role behavior. Native agent spawning and automatic name routing depend on IDE/runtime support and must not be assumed."
+  }
+}
