@@ -35,6 +35,7 @@ public static class DefaultRoles
                 PermissionNames.DashboardView,
                 PermissionNames.MastersView,
                 PermissionNames.InventoryView,
+                PermissionNames.InventoryAdjustApprove,
                 PermissionNames.PurchaseView,
                 PermissionNames.PurchaseApprove,
                 PermissionNames.SalesView,

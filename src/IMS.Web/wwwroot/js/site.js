@@ -66,8 +66,96 @@
             case 'warehouseActions': return 'warehouseEditUrl';
             case 'supplierActions': return 'supplierEditUrl';
             case 'customerActions': return 'customerEditUrl';
+            case 'stockOnHandActions': return 'stockLedgerUrl';
+            case 'adjustmentActions': return 'adjustmentDetailsUrl';
+            case 'transferActions': return 'transferDetailsUrl';
+            case 'poActions': return 'poDetailsUrl';
             default: return null;
         }
+    }
+
+    function formatQty(value) {
+        if (value === null || value === undefined || value === '') {
+            return '<span class="text-body-secondary">&mdash;</span>';
+        }
+
+        var number = Number(value);
+        if (isNaN(number)) {
+            return escapeHtml(value);
+        }
+
+        return escapeHtml(number.toLocaleString('en-US', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 4
+        }));
+    }
+
+    function formatMoney(value) {
+        if (value === null || value === undefined || value === '') {
+            return '<span class="text-body-secondary">&mdash;</span>';
+        }
+
+        var number = Number(value);
+        if (isNaN(number)) {
+            return escapeHtml(value);
+        }
+
+        return escapeHtml(number.toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }));
+    }
+
+    function formatCost(value) {
+        if (value === null || value === undefined || value === '') {
+            return '<span class="text-body-secondary">&mdash;</span>';
+        }
+
+        var number = Number(value);
+        if (isNaN(number)) {
+            return escapeHtml(value);
+        }
+
+        return escapeHtml(number.toLocaleString('en-US', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 4
+        }));
+    }
+
+    function formatDate(value) {
+        if (!value) {
+            return '';
+        }
+
+        var date = new Date(value);
+        if (isNaN(date.getTime())) {
+            return escapeHtml(value);
+        }
+
+        return escapeHtml(date.toLocaleDateString('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric'
+        }));
+    }
+
+    function signedQty(value) {
+        if (value === null || value === undefined || value === '') {
+            return '';
+        }
+
+        var number = Number(value);
+        if (isNaN(number)) {
+            return escapeHtml(value);
+        }
+
+        var text = (number > 0 ? '+' : '') + number.toLocaleString('en-US', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 4
+        });
+
+        return '<span class="' + (number > 0 ? 'text-success' : number < 0 ? 'text-danger' : 'text-body-secondary') +
+            '">' + escapeHtml(text) + '</span>';
     }
 
     function postForm(action, fields, confirmText, buttonHtml) {
@@ -107,6 +195,78 @@
                 html += ' ' + badge('Locked', 'warning', 'bi-lock');
             }
             return html;
+        },
+        date: formatDate,
+        orderDate: formatDate,
+        poNo: function (data) {
+            return '<span class="fw-semibold">' + escapeHtml(data) + '</span>';
+        },
+        total: formatMoney,
+        subTotal: formatMoney,
+        taxTotal: formatMoney,
+        qtyOnHand: formatQty,
+        totalQty: formatQty,
+        reorderLevel: formatQty,
+        reorderQty: formatQty,
+        systemQty: formatQty,
+        countedQty: formatQty,
+        diffQty: signedQty,
+        avgCost: formatCost,
+        unitCost: formatCost,
+        value: formatMoney,
+        totalValue: formatMoney,
+        runningBalance: formatQty,
+        qtyBase: signedQty,
+        status: function (data) {
+            var variants = {
+                Draft: 'warning',
+                Approved: 'primary',
+                PartiallyReceived: 'info',
+                Received: 'success',
+                Posted: 'success',
+                Closed: 'dark',
+                Cancelled: 'danger'
+            };
+
+            return badge(data, variants[data] || 'secondary');
+        },
+        poActions: function (data, type, row) {
+            var u = urls();
+            if (!u.poDetailsUrl) {
+                return '';
+            }
+
+            return '<a class="btn btn-sm btn-outline-secondary" title="View purchase order" href="' +
+                escapeHtml(u.poDetailsUrl) + '/' + row.id + '"><i class="bi bi-eye"></i></a>';
+        },
+        stockOnHandActions: function (data, type, row) {
+            var u = urls();
+            if (!u.stockLedgerUrl) {
+                return '';
+            }
+
+            return '<a class="btn btn-sm btn-outline-secondary" title="Stock ledger" href="' +
+                escapeHtml(u.stockLedgerUrl) + '?itemId=' + encodeURIComponent(row.itemId) +
+                '&warehouseId=' + encodeURIComponent(row.warehouseId || '') + '">' +
+                '<i class="bi bi-journal-text"></i></a>';
+        },
+        adjustmentActions: function (data, type, row) {
+            var u = urls();
+            if (!u.adjustmentDetailsUrl) {
+                return '';
+            }
+
+            return '<a class="btn btn-sm btn-outline-secondary" title="View adjustment" href="' +
+                escapeHtml(u.adjustmentDetailsUrl) + '/' + row.id + '"><i class="bi bi-eye"></i></a>';
+        },
+        transferActions: function (data, type, row) {
+            var u = urls();
+            if (!u.transferDetailsUrl) {
+                return '';
+            }
+
+            return '<a class="btn btn-sm btn-outline-secondary" title="View transfer" href="' +
+                escapeHtml(u.transferDetailsUrl) + '/' + row.id + '"><i class="bi bi-eye"></i></a>';
         },
         isSystemRole: function (data) {
             return data ? badge('System', 'info') : badge('Custom', 'secondary');

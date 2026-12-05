@@ -22,6 +22,7 @@ public static class PermissionNames
     // Inventory
     public const string InventoryView = "Inventory.View";
     public const string InventoryAdjust = "Inventory.Adjust";
+    public const string InventoryAdjustApprove = "Inventory.AdjustApprove";
     public const string InventoryTransfer = "Inventory.Transfer";
 
     // Purchase
@@ -72,6 +73,7 @@ public static class PermissionNames
         new(InventoryView, "View stock and stock ledger", "Inventory", 10),
         new(InventoryAdjust, "Post stock adjustments and opening stock", "Inventory", 20),
         new(InventoryTransfer, "Post stock transfers between warehouses", "Inventory", 30),
+        new(InventoryAdjustApprove, "Post adjustments above the approval threshold", "Inventory", 40),
 
         new(PurchaseView, "View purchase orders and goods receipts", "Purchase", 10),
         new(PurchaseCreate, "Create and edit purchase orders", "Purchase", 20),

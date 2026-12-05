@@ -1,0 +1,97 @@
+@model AdjustmentDetailsViewModel
+@{
+    var details = Model.Details;
+    var statusVariant = details.Status == "Posted" ? "success" : "secondary";
+    var totalDiff = details.Lines.Sum(l => l.DiffQty);
+}
+
+<div class="card">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+        <h3 class="card-title mb-0"><i class="bi bi-sliders me-2"></i>@details.AdjustmentNo</h3>
+        <div class="ms-auto d-flex align-items-center gap-2">
+            <partial name="_StatusBadge" model="new StatusBadgeModel(details.Status, statusVariant)" />
+            <a asp-action="Adjustments" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to list
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Date</dt>
+            <dd class="col-sm-9">@details.Date.ToString("dd MMM yyyy")</dd>
+
+            <dt class="col-sm-3">Warehouse</dt>
+            <dd class="col-sm-9">@details.Warehouse</dd>
+
+            <dt class="col-sm-3">Reason</dt>
+            <dd class="col-sm-9">@details.Reason</dd>
+
+            @if (Model.ShowCost)
+            {
+                <dt class="col-sm-3">Adjustment value</dt>
+                <dd class="col-sm-9">@details.TotalValue.ToString("0.00")</dd>
+            }
+
+            <dt class="col-sm-3">Remarks</dt>
+            <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(details.Remarks) ? "—" : details.Remarks)</dd>
+        </dl>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Counted items</h3>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col" style="width: 160px;">Code</th>
+                        <th scope="col">Item</th>
+                        <th scope="col" class="text-center" style="width: 90px;">Base UoM</th>
+                        <th scope="col" class="text-end" style="width: 120px;">System qty</th>
+                        <th scope="col" class="text-end" style="width: 120px;">Counted qty</th>
+                        <th scope="col" class="text-end" style="width: 120px;">Difference</th>
+                        @if (Model.ShowCost)
+                        {
+                            <th scope="col" class="text-end" style="width: 120px;">Unit cost</th>
+                            <th scope="col" class="text-end" style="width: 120px;">Value</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in details.Lines)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@line.Code</td>
+                            <td>@line.Name</td>
+                            <td class="text-center">@line.BaseUom</td>
+                            <td class="text-end">@line.SystemQty.ToString("0.####")</td>
+                            <td class="text-end">@line.CountedQty.ToString("0.####")</td>
+                            <td class="text-end @(line.DiffQty > 0 ? "text-success" : line.DiffQty < 0 ? "text-danger" : "text-body-secondary")">
+                                @line.DiffQty.ToString("+0.####;-0.####;0")
+                            </td>
+                            @if (Model.ShowCost)
+                            {
+                                <td class="text-end">@line.UnitCost.ToString("0.0000")</td>
+                                <td class="text-end">@line.Value.ToString("0.00")</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+                <tfoot class="table-light">
+                    <tr>
+                        <th colspan="5" class="text-end">Net difference</th>
+                        <th class="text-end">@totalDiff.ToString("+0.####;-0.####;0")</th>
+                        @if (Model.ShowCost)
+                        {
+                            <th></th>
+                            <th class="text-end">@details.TotalValue.ToString("0.00")</th>
+                        }
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>

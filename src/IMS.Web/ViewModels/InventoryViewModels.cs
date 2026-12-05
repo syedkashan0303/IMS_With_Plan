@@ -1,5 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using IMS.Core.Domain.Masters;
+using IMS.Core.Enums;
+using IMS.Service.Inventory;
+using IMS.Web.Models;
 
 namespace IMS.Web.ViewModels;
 
@@ -48,4 +51,158 @@ public sealed class OpeningStockLineViewModel
         "99999999999999.9999",
         ErrorMessage = "Unit cost cannot be negative.")]
     public decimal UnitCost { get; set; }
+}
+
+/// <summary>Stock on Hand report (plan §9.2).</summary>
+public sealed class StockOnHandViewModel
+{
+    public FilterBarModel Filter { get; init; } = new();
+
+    /// <summary>Cost columns are only shown to users with <c>Reports.ViewCost</c>.</summary>
+    public bool ShowCost { get; init; }
+
+    public StockOnHandSummary Summary { get; init; } = new(0, 0m, 0m);
+}
+
+/// <summary>Low stock report (plan §8.3 and §9.2).</summary>
+public sealed class LowStockViewModel
+{
+    public FilterBarModel Filter { get; init; } = new();
+}
+
+/// <summary>Stock ledger report with opening and running balance (plan §9.2).</summary>
+public sealed class StockLedgerViewModel
+{
+    public IReadOnlyList<InventoryItemOption> Items { get; init; } = Array.Empty<InventoryItemOption>();
+
+    public IReadOnlyList<Warehouse> Warehouses { get; init; } = Array.Empty<Warehouse>();
+
+    public int ItemId { get; init; }
+
+    public int WarehouseId { get; init; }
+
+    public DateTime From { get; init; } = DateTime.Today.AddMonths(-1);
+
+    public DateTime To { get; init; } = DateTime.Today;
+
+    public StockLedgerPage? Page { get; init; }
+
+    public bool ShowCost { get; init; }
+
+    public string? Error { get; init; }
+}
+
+/// <summary>Adjustment history grid.</summary>
+public sealed class AdjustmentListViewModel
+{
+    public FilterBarModel Filter { get; init; } = new();
+
+    public bool ShowCost { get; init; }
+}
+
+/// <summary>Physical count sheet of one warehouse (plan §8.3).</summary>
+public sealed class AdjustmentViewModel
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Select a warehouse.")]
+    public int WarehouseId { get; set; }
+
+    /// <summary>Display only: adjustments always post with today's date.</summary>
+    public DateTime Date { get; set; } = DateTime.Today;
+
+    [Required(ErrorMessage = "Select a reason for the adjustment.")]
+    public StockAdjustmentReason? Reason { get; set; }
+
+    [StringLength(500, ErrorMessage = "Remarks cannot be longer than 500 characters.")]
+    public string? Remarks { get; set; }
+
+    public IReadOnlyList<Warehouse> Warehouses { get; set; } = Array.Empty<Warehouse>();
+
+    public bool ShowCost { get; set; }
+
+    public List<AdjustmentLineViewModel> Lines { get; set; } = new();
+}
+
+public sealed class AdjustmentLineViewModel
+{
+    public int ItemId { get; set; }
+
+    public string Code { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    public string BaseUom { get; set; } = string.Empty;
+
+    public decimal SystemQty { get; set; }
+
+    public decimal AvgCost { get; set; }
+
+    /// <summary>Empty means the item was not counted, so it is skipped when posting.</summary>
+    [Range(
+        typeof(decimal),
+        "0",
+        "99999999999999.9999",
+        ErrorMessage = "Counted quantity cannot be negative.")]
+    public decimal? CountedQty { get; set; }
+}
+
+public sealed class AdjustmentDetailsViewModel
+{
+    public AdjustmentDetails Details { get; init; } = null!;
+
+    public bool ShowCost { get; init; }
+}
+
+/// <summary>Transfer history grid.</summary>
+public sealed class TransferListViewModel
+{
+    public FilterBarModel Filter { get; init; } = new();
+}
+
+/// <summary>New stock transfer entry (plan §8.3).</summary>
+public sealed class TransferCreateViewModel
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Select a source warehouse.")]
+    public int FromWarehouseId { get; set; }
+
+    [Range(1, int.MaxValue, ErrorMessage = "Select a destination warehouse.")]
+    public int ToWarehouseId { get; set; }
+
+    [StringLength(500, ErrorMessage = "Remarks cannot be longer than 500 characters.")]
+    public string? Remarks { get; set; }
+
+    public IReadOnlyList<Warehouse> Warehouses { get; set; } = Array.Empty<Warehouse>();
+
+    public bool ShowCost { get; set; }
+
+    public List<TransferLineViewModel> Lines { get; set; } = new();
+}
+
+public sealed class TransferLineViewModel
+{
+    public int ItemId { get; set; }
+
+    public string Code { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    public string BaseUom { get; set; } = string.Empty;
+
+    public decimal QtyOnHand { get; set; }
+
+    public decimal AvgCost { get; set; }
+
+    /// <summary>Empty means the item is not part of this transfer.</summary>
+    [Range(
+        typeof(decimal),
+        "0",
+        "99999999999999.9999",
+        ErrorMessage = "Transfer quantity cannot be negative.")]
+    public decimal? QtyBase { get; set; }
+}
+
+public sealed class TransferDetailsViewModel
+{
+    public TransferDetails Details { get; init; } = null!;
+
+    public bool ShowCost { get; init; }
 }

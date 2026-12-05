@@ -5,6 +5,8 @@ public static class SettingNames
 {
     public const string AllowNegativeStock = "Inventory.AllowNegativeStock";
     public const string OverReceiptTolerancePercent = "Purchase.OverReceiptTolerancePercent";
+    public const string PurchaseRequireSeparateApprover = "Purchase.RequireSeparateApprover";
+    public const string PurchaseDefaultTaxPercent = "Purchase.DefaultTaxPercent";
     public const string DefaultTaxPercent = "Sales.DefaultTaxPercent";
     public const string AdjustmentApprovalThreshold = "Inventory.AdjustmentApprovalThreshold";
     public const string CompanyName = "Company.Name";

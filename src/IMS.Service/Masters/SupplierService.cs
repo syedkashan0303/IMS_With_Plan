@@ -60,6 +60,9 @@ public interface ISupplierService
 
     Task<Supplier?> GetByIdAsync(int id);
 
+    /// <summary>Active suppliers for document dropdowns.</summary>
+    Task<IReadOnlyList<Supplier>> GetActiveAsync();
+
     Task<int> CreateAsync(SupplierSaveRequest request);
 
     Task UpdateAsync(int id, SupplierSaveRequest request);
@@ -132,6 +135,13 @@ public class SupplierService : ISupplierService
 
     public Task<Supplier?> GetByIdAsync(int id) =>
         _dbContext.Suppliers.FirstOrDefaultAsync(s => s.Id == id);
+
+    public async Task<IReadOnlyList<Supplier>> GetActiveAsync() =>
+        await _dbContext.Suppliers
+            .AsNoTracking()
+            .Where(s => s.IsActive)
+            .OrderBy(s => s.Name)
+            .ToListAsync();
 
     public async Task<int> CreateAsync(SupplierSaveRequest request)
     {

@@ -1,0 +1,50 @@
+namespace IMS.Core.Enums;
+
+/// <summary>Human readable names used on screens and in toasts.</summary>
+public static class EnumDisplayNames
+{
+    public static string DisplayName(this StockAdjustmentReason reason) => reason switch
+    {
+        StockAdjustmentReason.Damaged => "Damaged",
+        StockAdjustmentReason.CountError => "Count error",
+        StockAdjustmentReason.Theft => "Theft",
+        StockAdjustmentReason.Other => "Other",
+        _ => reason.ToString()
+    };
+
+    public static string DisplayName(this StockDocumentStatus status) => status switch
+    {
+        StockDocumentStatus.Draft => "Draft",
+        StockDocumentStatus.Posted => "Posted",
+        StockDocumentStatus.Cancelled => "Cancelled",
+        _ => status.ToString()
+    };
+
+    public static string DisplayName(this PurchaseOrderStatus status) => status switch
+    {
+        PurchaseOrderStatus.Draft => "Draft",
+        PurchaseOrderStatus.Approved => "Approved",
+        PurchaseOrderStatus.PartiallyReceived => "Partially received",
+        PurchaseOrderStatus.Received => "Received",
+        PurchaseOrderStatus.Closed => "Closed",
+        PurchaseOrderStatus.Cancelled => "Cancelled",
+        _ => status.ToString()
+    };
+
+    public static string DisplayName(this GoodsReceiptStatus status) => status switch
+    {
+        GoodsReceiptStatus.Draft => "Draft",
+        GoodsReceiptStatus.Posted => "Posted",
+        GoodsReceiptStatus.Cancelled => "Cancelled",
+        _ => status.ToString()
+    };
+
+    public static string DisplayName(this PaymentMethod method) => method switch
+    {
+        PaymentMethod.Cash => "Cash",
+        PaymentMethod.BankTransfer => "Bank transfer",
+        PaymentMethod.Cheque => "Cheque",
+        PaymentMethod.Online => "Online",
+        _ => method.ToString()
+    };
+}

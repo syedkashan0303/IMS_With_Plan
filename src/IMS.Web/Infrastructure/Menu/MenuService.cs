@@ -123,6 +123,8 @@ public class MenuService : IMenuService
             Children = new List<MenuItem>
             {
                 new() { Title = "Stock on Hand", Icon = "bi-circle", Url = "/Inventory/StockOnHand", Permission = PermissionNames.InventoryView },
+                new() { Title = "Stock Ledger", Icon = "bi-circle", Url = "/Inventory/StockLedger", Permission = PermissionNames.InventoryView },
+                new() { Title = "Low Stock", Icon = "bi-circle", Url = "/Inventory/LowStock", Permission = PermissionNames.InventoryView },
                 new() { Title = "Stock Adjustments", Icon = "bi-circle", Url = "/Inventory/Adjustments", Permission = PermissionNames.InventoryAdjust },
                 new() { Title = "Stock Transfers", Icon = "bi-circle", Url = "/Inventory/Transfers", Permission = PermissionNames.InventoryTransfer },
                 new() { Title = "Opening Stock", Icon = "bi-circle", Url = "/Inventory/OpeningStock", Permission = PermissionNames.InventoryAdjust }

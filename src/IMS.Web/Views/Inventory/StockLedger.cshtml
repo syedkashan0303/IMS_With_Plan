@@ -1,0 +1,194 @@
+@model StockLedgerViewModel
+@{
+    var totalPages = Model.Page is null ? 0 : (int)Math.Ceiling(Model.Page.TotalCount / (double)Model.Page.PageSize);
+    var selectedItem = Model.Items.FirstOrDefault(i => i.Id == Model.ItemId);
+    var selectedWarehouse = Model.Warehouses.FirstOrDefault(w => w.Id == Model.WarehouseId);
+}
+
+<form asp-action="StockLedger" method="get" class="card card-body flex-row flex-wrap align-items-end gap-3 mb-3">
+    <div style="min-width: 260px;">
+        <label class="form-label small text-body-secondary mb-1" for="ledger-item">Item</label>
+        <select id="ledger-item" name="itemId" class="form-select">
+            @foreach (var item in Model.Items)
+            {
+                <option value="@item.Id" selected="@(item.Id == Model.ItemId ? "selected" : null)">
+                    @item.Code — @item.Name
+                </option>
+            }
+        </select>
+    </div>
+    <div style="min-width: 200px;">
+        <label class="form-label small text-body-secondary mb-1" for="ledger-warehouse">Warehouse</label>
+        <select id="ledger-warehouse" name="warehouseId" class="form-select">
+            @foreach (var warehouse in Model.Warehouses)
+            {
+                <option value="@warehouse.Id" selected="@(warehouse.Id == Model.WarehouseId ? "selected" : null)">
+                    @warehouse.Name
+                </option>
+            }
+        </select>
+    </div>
+    <div>
+        <label class="form-label small text-body-secondary mb-1" for="ledger-from">From</label>
+        <input id="ledger-from" type="date" name="from" class="form-control"
+               value="@Model.From.ToString("yyyy-MM-dd")" />
+    </div>
+    <div>
+        <label class="form-label small text-body-secondary mb-1" for="ledger-to">To</label>
+        <input id="ledger-to" type="date" name="to" class="form-control"
+               value="@Model.To.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="d-flex gap-2 ms-auto">
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-funnel me-1"></i>Show
+        </button>
+        <a asp-action="StockOnHand" class="btn btn-outline-secondary">Back</a>
+    </div>
+</form>
+
+@if (!string.IsNullOrEmpty(Model.Error))
+{
+    <div class="alert alert-danger">@Model.Error</div>
+}
+
+@if (Model.Items.Count == 0 || Model.Warehouses.Count == 0)
+{
+    <div class="card">
+        <div class="card-body">
+            <div class="alert alert-info mb-0">
+                Create at least one active item and one warehouse to view the stock ledger.
+            </div>
+        </div>
+    </div>
+}
+else if (Model.Page is not null)
+{
+    <div class="row">
+        <div class="col-md-4">
+            <div class="small-box text-bg-secondary">
+                <div class="inner">
+                    <h3>@Model.Page.OpeningBalance.ToString("0.####")</h3>
+                    <p>Opening balance</p>
+                </div>
+                <i class="small-box-icon bi bi-box-arrow-in-right"></i>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="small-box text-bg-primary">
+                <div class="inner">
+                    <h3>@Model.Page.TotalCount</h3>
+                    <p>Movements in range</p>
+                </div>
+                <i class="small-box-icon bi bi-list-ol"></i>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="small-box text-bg-success">
+                <div class="inner">
+                    <h3>@Model.Page.ClosingBalance.ToString("0.####")</h3>
+                    <p>Closing balance</p>
+                </div>
+                <i class="small-box-icon bi bi-box-arrow-right"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-0">
+                <i class="bi bi-journal-text me-2"></i>@selectedItem?.Code — @selectedItem?.Name
+                <span class="text-body-secondary small ms-2">@selectedWarehouse?.Name</span>
+            </h3>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-striped table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col" style="width: 120px;">Date</th>
+                            <th scope="col" style="width: 140px;">Type</th>
+                            <th scope="col">Reference</th>
+                            <th scope="col">Remarks</th>
+                            <th scope="col" class="text-end" style="width: 120px;">Quantity</th>
+                            @if (Model.ShowCost)
+                            {
+                                <th scope="col" class="text-end" style="width: 120px;">Unit cost</th>
+                            }
+                            <th scope="col" class="text-end" style="width: 140px;">Running balance</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Page.Rows.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="@(Model.ShowCost ? 7 : 6)" class="text-center text-body-secondary py-4">
+                                    No stock movements in this date range.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach (var row in Model.Page.Rows)
+                            {
+                                <tr>
+                                    <td>@row.Date.ToString("dd MMM yyyy")</td>
+                                    <td>@row.MovementType</td>
+                                    <td>
+                                        @row.ReferenceNo
+                                        @if (!string.IsNullOrEmpty(row.ReferenceType))
+                                        {
+                                            <div class="small text-body-secondary">@row.ReferenceType</div>
+                                        }
+                                    </td>
+                                    <td class="small text-body-secondary">@row.Remarks</td>
+                                    <td class="text-end @(row.QtyBase < 0 ? "text-danger" : "text-success")">
+                                        @row.QtyBase.ToString("+0.####;-0.####;0")
+                                    </td>
+                                    @if (Model.ShowCost)
+                                    {
+                                        <td class="text-end">@row.UnitCost.ToString("0.0000")</td>
+                                    }
+                                    <td class="text-end fw-semibold">@row.RunningBalance.ToString("0.####")</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        @if (Model.Page.TotalCount > 0)
+        {
+            <div class="card-footer d-flex align-items-center">
+                <span class="small text-body-secondary">
+                    Page @Model.Page.PageIndex of @Math.Max(1, totalPages)
+                </span>
+                <div class="ms-auto d-flex gap-2">
+                    @if (Model.Page.PageIndex > 1)
+                    {
+                        <a class="btn btn-sm btn-outline-secondary"
+                           asp-action="StockLedger"
+                           asp-route-itemId="@Model.ItemId"
+                           asp-route-warehouseId="@Model.WarehouseId"
+                           asp-route-from="@Model.From.ToString("yyyy-MM-dd")"
+                           asp-route-to="@Model.To.ToString("yyyy-MM-dd")"
+                           asp-route-page="@(Model.Page.PageIndex - 1)">
+                            <i class="bi bi-chevron-left"></i> Previous
+                        </a>
+                    }
+                    @if (Model.Page.PageIndex < totalPages)
+                    {
+                        <a class="btn btn-sm btn-outline-secondary"
+                           asp-action="StockLedger"
+                           asp-route-itemId="@Model.ItemId"
+                           asp-route-warehouseId="@Model.WarehouseId"
+                           asp-route-from="@Model.From.ToString("yyyy-MM-dd")"
+                           asp-route-to="@Model.To.ToString("yyyy-MM-dd")"
+                           asp-route-page="@(Model.Page.PageIndex + 1)">
+                            Next <i class="bi bi-chevron-right"></i>
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}

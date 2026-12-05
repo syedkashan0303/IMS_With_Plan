@@ -1,0 +1,238 @@
+@model AdjustmentViewModel
+@{
+    var selectedWarehouse = Model.Warehouses.FirstOrDefault(w => w.Id == Model.WarehouseId);
+    var hasWarehouses = Model.Warehouses.Count > 0;
+}
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title mb-0"><i class="bi bi-building me-2"></i>Select warehouse</h3>
+    </div>
+    <div class="card-body">
+        @if (!hasWarehouses)
+        {
+            <div class="alert alert-info mb-0">
+                No warehouses exist yet. Create a warehouse first, then return to this screen.
+            </div>
+        }
+        else
+        {
+            <form asp-action="AdjustmentCreate" method="get" class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label" for="warehouseId">Warehouse</label>
+                    <select id="warehouseId" name="warehouseId" class="form-select"
+                            onchange="this.form.submit()">
+                        @foreach (var warehouse in Model.Warehouses)
+                        {
+                            <option value="@warehouse.Id"
+                                    selected="@(warehouse.Id == Model.WarehouseId ? "selected" : null)">
+                                @warehouse.Name
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Posting date</label>
+                    <input class="form-control" value="@Model.Date.ToString("dd MMM yyyy")" readonly />
+                    <div class="form-text">Adjustments always post with today's date.</div>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-outline-secondary w-100">
+                        <i class="bi bi-arrow-repeat me-1"></i>Load warehouse
+                    </button>
+                </div>
+            </form>
+        }
+    </div>
+</div>
+
+@if (hasWarehouses && Model.Lines.Count == 0)
+{
+    <div class="card">
+        <div class="card-body">
+            <div class="alert alert-info mb-0">
+                This warehouse has no active items to count.
+            </div>
+        </div>
+    </div>
+}
+else if (hasWarehouses)
+{
+    <form asp-action="AdjustmentCreate" method="post" novalidate
+          data-confirm="Post this stock adjustment? The physical count will be written to the stock ledger.">
+        <input type="hidden" asp-for="WarehouseId" />
+
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger d-none-empty"></div>
+
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title mb-0">
+                    <i class="bi bi-clipboard-check me-2"></i>Count sheet — @(selectedWarehouse?.Name)
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label" asp-for="Reason">Reason <span class="text-danger">*</span></label>
+                        <select asp-for="Reason" class="form-select">
+                            <option value="">Select a reason...</option>
+                            @foreach (var reason in Enum.GetValues<StockAdjustmentReason>())
+                            {
+                                <option value="@reason"
+                                        selected="@(Model.Reason == reason ? "selected" : null)">
+                                    @reason.DisplayName()
+                                </option>
+                            }
+                        </select>
+                        <span asp-validation-for="Reason" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label" asp-for="Remarks">Remarks</label>
+                        <input asp-for="Remarks" class="form-control" maxlength="500"
+                               placeholder="Optional note for the audit trail..." />
+                        <span asp-validation-for="Remarks" class="text-danger small"></span>
+                    </div>
+                </div>
+                <div class="alert alert-info mt-3 mb-0">
+                    Leave an item blank if it was not counted. Enter <strong>0</strong> only when the item
+                    was counted and none was found.
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Counted items</h3>
+                <div class="ms-auto" style="min-width: 260px;">
+                    <label class="visually-hidden" for="adjustment-filter">Filter items</label>
+                    <input id="adjustment-filter" class="form-control form-control-sm"
+                           placeholder="Filter item code or name..." autocomplete="off" />
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0" id="adjustment-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col">Item</th>
+                                <th scope="col" class="text-center" style="width: 90px;">Base UoM</th>
+                                <th scope="col" class="text-end" style="width: 130px;">System qty</th>
+                                <th scope="col" class="text-end" style="width: 160px;">Counted qty</th>
+                                <th scope="col" class="text-end" style="width: 120px;">Difference</th>
+                                @if (Model.ShowCost)
+                                {
+                                    <th scope="col" class="text-end" style="width: 120px;">Avg cost</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < Model.Lines.Count; i++)
+                            {
+                                var line = Model.Lines[i];
+                                <tr data-search="@($"{line.Code} {line.Name}".ToLowerInvariant())"
+                                    data-system="@line.SystemQty.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                                    <td>
+                                        <input type="hidden" asp-for="Lines[i].ItemId" />
+                                        <div class="fw-semibold">@line.Code</div>
+                                        <div class="text-body-secondary small">@line.Name</div>
+                                    </td>
+                                    <td class="text-center">@line.BaseUom</td>
+                                    <td class="text-end">@line.SystemQty.ToString("0.####")</td>
+                                    <td class="text-end">
+                                        <input asp-for="Lines[i].CountedQty" type="number" min="0"
+                                               step="0.0001" inputmode="decimal"
+                                               class="form-control form-control-sm text-end adjustment-qty" />
+                                        <span asp-validation-for="Lines[i].CountedQty" class="text-danger small"></span>
+                                    </td>
+                                    <td class="text-end adjustment-diff">&mdash;</td>
+                                    @if (Model.ShowCost)
+                                    {
+                                        <td class="text-end">@line.AvgCost.ToString("0.0000")</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <th colspan="@(Model.ShowCost ? 4 : 3)" class="text-end">Items counted</th>
+                                <th colspan="2" class="text-end"><span id="adjustment-count">0</span></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer d-flex flex-wrap align-items-center gap-2">
+                <span class="text-body-secondary small">
+                    Positive differences post an <strong>AdjustmentIn</strong> at the current average cost;
+                    negative differences post an <strong>AdjustmentOut</strong>.
+                </span>
+                <div class="ms-auto d-flex gap-2">
+                    <a asp-action="Adjustments" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg me-1"></i>Post adjustment
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var table = document.getElementById('adjustment-table');
+            var countCell = document.getElementById('adjustment-count');
+            var filter = document.getElementById('adjustment-filter');
+
+            if (!table || !countCell) {
+                return;
+            }
+
+            function refresh() {
+                var counted = 0;
+
+                table.querySelectorAll('tbody tr').forEach(function (row) {
+                    var input = row.querySelector('.adjustment-qty');
+                    var diffCell = row.querySelector('.adjustment-diff');
+                    var system = parseFloat(row.dataset.system || '0');
+                    var raw = input.value;
+
+                    if (raw === '') {
+                        diffCell.innerHTML = '<span class="text-body-secondary">&mdash;</span>';
+                        return;
+                    }
+
+                    counted++;
+                    var countedQty = parseFloat(raw || '0');
+                    if (isNaN(countedQty)) {
+                        diffCell.innerHTML = '<span class="text-body-secondary">&mdash;</span>';
+                        return;
+                    }
+
+                    var diff = countedQty - system;
+                    var cls = diff > 0 ? 'text-success' : diff < 0 ? 'text-danger' : 'text-body-secondary';
+                    diffCell.innerHTML = '<span class="' + cls + '">' +
+                        (diff > 0 ? '+' : '') + diff.toFixed(4).replace(/\.?0+$/, '') + '</span>';
+                });
+
+                countCell.textContent = counted;
+            }
+
+            table.querySelectorAll('.adjustment-qty').forEach(function (input) {
+                input.addEventListener('input', refresh);
+            });
+
+            refresh();
+
+            if (filter) {
+                filter.addEventListener('input', function () {
+                    var term = filter.value.trim().toLowerCase();
+
+                    table.querySelectorAll('tbody tr').forEach(function (row) {
+                        row.style.display = !term || row.dataset.search.indexOf(term) >= 0 ? '' : 'none';
+                    });
+                });
+            }
+        })();
+    </script>
+}

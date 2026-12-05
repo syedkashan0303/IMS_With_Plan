@@ -1,0 +1,260 @@
+@model TransferCreateViewModel
+@{
+    var fromWarehouse = Model.Warehouses.FirstOrDefault(w => w.Id == Model.FromWarehouseId);
+    var toWarehouse = Model.Warehouses.FirstOrDefault(w => w.Id == Model.ToWarehouseId);
+    var hasWarehouses = Model.Warehouses.Count > 0;
+    var hasTwoWarehouses = Model.Warehouses.Count >= 2;
+    var sameWarehouse = hasTwoWarehouses && Model.FromWarehouseId == Model.ToWarehouseId;
+    var canSave = hasTwoWarehouses && !sameWarehouse;
+}
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title mb-0"><i class="bi bi-building me-2"></i>Select warehouses</h3>
+    </div>
+    <div class="card-body">
+        @if (!hasWarehouses)
+        {
+            <div class="alert alert-info mb-0">
+                No warehouses exist yet. Create at least two warehouses first, then return to this screen.
+            </div>
+        }
+        else if (!hasTwoWarehouses)
+        {
+            <div class="alert alert-info mb-0">
+                A transfer needs two warehouses. Create a second warehouse first, then return to this screen.
+            </div>
+        }
+        else
+        {
+            <form asp-action="TransferCreate" method="get" class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label" for="fromWarehouseId">From warehouse</label>
+                    <select id="fromWarehouseId" name="fromWarehouseId" class="form-select"
+                            onchange="this.form.submit()">
+                        @foreach (var warehouse in Model.Warehouses)
+                        {
+                            <option value="@warehouse.Id"
+                                    selected="@(warehouse.Id == Model.FromWarehouseId ? "selected" : null)">
+                                @warehouse.Name
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label" for="toWarehouseId">To warehouse</label>
+                    <select id="toWarehouseId" name="toWarehouseId" class="form-select"
+                            onchange="this.form.submit()">
+                        @foreach (var warehouse in Model.Warehouses)
+                        {
+                            <option value="@warehouse.Id"
+                                    selected="@(warehouse.Id == Model.ToWarehouseId ? "selected" : null)">
+                                @warehouse.Name
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-outline-secondary w-100">
+                        <i class="bi bi-arrow-repeat me-1"></i>Load items
+                    </button>
+                </div>
+            </form>
+        }
+    </div>
+</div>
+
+@if (sameWarehouse)
+{
+    <div class="card">
+        <div class="card-body">
+            <div class="alert alert-warning mb-0">
+                The source and destination warehouses must be different.
+            </div>
+        </div>
+    </div>
+}
+else if (canSave && Model.Lines.Count == 0)
+{
+    <div class="card">
+        <div class="card-body">
+            <div class="alert alert-info mb-0">
+                <strong>@fromWarehouse?.Name</strong> has no stock on hand, so there is nothing to transfer.
+            </div>
+        </div>
+    </div>
+}
+else if (canSave)
+{
+    <form asp-action="TransferCreate" method="post" novalidate
+          data-confirm="Save this transfer as a draft? Stock moves only after you post it.">
+        <input type="hidden" asp-for="FromWarehouseId" />
+        <input type="hidden" asp-for="ToWarehouseId" />
+
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger d-none-empty"></div>
+
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title mb-0">
+                    <i class="bi bi-arrow-left-right me-2"></i>Transfer items
+                    <span class="text-body-secondary small ms-2">
+                        @fromWarehouse?.Name &rarr; @toWarehouse?.Name
+                    </span>
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-12">
+                        <label class="form-label" asp-for="Remarks">Remarks</label>
+                        <input asp-for="Remarks" class="form-control" maxlength="500"
+                               placeholder="Optional note for the transfer..." />
+                        <span asp-validation-for="Remarks" class="text-danger small"></span>
+                    </div>
+                </div>
+                <div class="alert alert-info mt-3 mb-0">
+                    Quantities are entered in the item base UoM. Leave an item blank if it is not part of
+                    this transfer. Stock is posted at the source warehouse's average cost when the draft is posted.
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Items in stock</h3>
+                <div class="ms-auto" style="min-width: 260px;">
+                    <label class="visually-hidden" for="transfer-filter">Filter items</label>
+                    <input id="transfer-filter" class="form-control form-control-sm"
+                           placeholder="Filter item code or name..." autocomplete="off" />
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0" id="transfer-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col">Item</th>
+                                <th scope="col" class="text-center" style="width: 90px;">Base UoM</th>
+                                <th scope="col" class="text-end" style="width: 130px;">On hand</th>
+                                <th scope="col" class="text-end" style="width: 160px;">Transfer qty</th>
+                                @if (Model.ShowCost)
+                                {
+                                    <th scope="col" class="text-end" style="width: 120px;">Avg cost</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < Model.Lines.Count; i++)
+                            {
+                                var line = Model.Lines[i];
+                                <tr data-search="@($"{line.Code} {line.Name}".ToLowerInvariant())"
+                                    data-onhand="@line.QtyOnHand.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                                    <td>
+                                        <input type="hidden" asp-for="Lines[i].ItemId" />
+                                        <div class="fw-semibold">@line.Code</div>
+                                        <div class="text-body-secondary small">@line.Name</div>
+                                    </td>
+                                    <td class="text-center">@line.BaseUom</td>
+                                    <td class="text-end">@line.QtyOnHand.ToString("0.####")</td>
+                                    <td class="text-end">
+                                        <input asp-for="Lines[i].QtyBase" type="number" min="0"
+                                               step="0.0001" inputmode="decimal"
+                                               class="form-control form-control-sm text-end transfer-qty" />
+                                        <span asp-validation-for="Lines[i].QtyBase" class="text-danger small"></span>
+                                        <div class="small text-danger transfer-over" hidden>
+                                            More than the quantity on hand.
+                                        </div>
+                                    </td>
+                                    @if (Model.ShowCost)
+                                    {
+                                        <td class="text-end">@line.AvgCost.ToString("0.0000")</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <th colspan="@(Model.ShowCost ? 3 : 2)" class="text-end">Items in transfer</th>
+                                <th colspan="2" class="text-end"><span id="transfer-count">0</span></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer d-flex flex-wrap align-items-center gap-2">
+                <span class="text-body-secondary small">
+                    The transfer is saved as a <strong>Draft</strong>; stock moves only after it is posted.
+                </span>
+                <div class="ms-auto d-flex gap-2">
+                    <a asp-action="Transfers" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save me-1"></i>Save draft
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var table = document.getElementById('transfer-table');
+            var countCell = document.getElementById('transfer-count');
+            var filter = document.getElementById('transfer-filter');
+
+            if (!table || !countCell) {
+                return;
+            }
+
+            function refresh() {
+                var count = 0;
+
+                table.querySelectorAll('tbody tr').forEach(function (row) {
+                    var input = row.querySelector('.transfer-qty');
+                    var warning = row.querySelector('.transfer-over');
+                    var onHand = parseFloat(row.dataset.onhand || '0');
+                    var raw = input.value;
+
+                    if (warning) {
+                        warning.hidden = true;
+                    }
+
+                    if (raw === '') {
+                        return;
+                    }
+
+                    var qty = parseFloat(raw);
+                    if (isNaN(qty)) {
+                        return;
+                    }
+
+                    if (qty > 0) {
+                        count++;
+                    }
+
+                    if (warning && qty > onHand) {
+                        warning.hidden = false;
+                    }
+                });
+
+                countCell.textContent = count;
+            }
+
+            table.querySelectorAll('.transfer-qty').forEach(function (input) {
+                input.addEventListener('input', refresh);
+            });
+
+            refresh();
+
+            if (filter) {
+                filter.addEventListener('input', function () {
+                    var term = filter.value.trim().toLowerCase();
+
+                    table.querySelectorAll('tbody tr').forEach(function (row) {
+                        row.style.display = !term || row.dataset.search.indexOf(term) >= 0 ? '' : 'none';
+                    });
+                });
+            }
+        })();
+    </script>
+}

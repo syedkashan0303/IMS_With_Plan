@@ -1,0 +1,741 @@
+using IMS.Core.Constants;
+using IMS.Core.Domain.Purchase;
+using IMS.Core.Enums;
+using IMS.Core.Exceptions;
+using IMS.Core.PagedList;
+using IMS.Service.Configuration;
+using IMS.Service.Data;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace IMS.Service.Purchase;
+
+/// <summary>One item entered on a purchase order.</summary>
+public sealed record PurchaseOrderLineInput(
+    int ItemId,
+    int UomId,
+    decimal Qty,
+    decimal UnitPrice,
+    decimal TaxPercent);
+
+/// <summary>Identity of a saved purchase order.</summary>
+public sealed record PurchaseOrderResult(int Id, string PoNo);
+
+public sealed record PurchaseOrderLineRow(
+    int Id,
+    int ItemId,
+    string Code,
+    string Name,
+    int UomId,
+    string Uom,
+    decimal Qty,
+    decimal QtyBase,
+    decimal UnitPrice,
+    decimal TaxPercent,
+    decimal LineTotal,
+    decimal ReceivedQtyBase,
+    decimal PendingQtyBase);
+
+public sealed record PurchaseOrderDetails(
+    int Id,
+    string PoNo,
+    int SupplierId,
+    string Supplier,
+    DateTime OrderDate,
+    DateTime? ExpectedDate,
+    PurchaseOrderStatus Status,
+    decimal SubTotal,
+    decimal TaxTotal,
+    decimal Total,
+    string? Remarks,
+    int? ApprovedByUserId,
+    DateTime? ApprovedAtUtc,
+    IReadOnlyList<PurchaseOrderLineRow> Lines);
+
+/// <summary>One unit an item can be purchased in, with its factor to the base unit.</summary>
+public sealed record PurchaseItemUomOption(int Id, string Name, decimal FactorToBase);
+
+/// <summary>Item data for the purchase order entry grid.</summary>
+public sealed record PurchaseItemOption(
+    int Id,
+    string Code,
+    string Name,
+    int BaseUomId,
+    string BaseUom,
+    int DefaultUomId,
+    IReadOnlyList<PurchaseItemUomOption> Uoms);
+
+public sealed record PurchaseOrderListRow(
+    int Id,
+    string PoNo,
+    DateTime OrderDate,
+    string Supplier,
+    string Status,
+    decimal Total,
+    int LineCount,
+    string? Remarks);
+
+public sealed class PurchaseOrderSearchQuery
+{
+    public string? Search { get; set; }
+
+    public string? Status { get; set; }
+
+    public int? SupplierId { get; set; }
+
+    public int PageIndex { get; set; } = 1;
+
+    public int PageSize { get; set; } = 10;
+
+    public string? SortColumn { get; set; }
+
+    public string? SortDirection { get; set; }
+}
+
+public interface IPurchaseOrderService
+{
+    Task<PurchaseOrderResult> CreateAsync(
+        int supplierId,
+        DateTime orderDate,
+        DateTime? expectedDate,
+        string? remarks,
+        IReadOnlyList<PurchaseOrderLineInput> lines,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Replaces the header and lines of a draft order.</summary>
+    Task<PurchaseOrderResult> UpdateAsync(
+        int id,
+        int supplierId,
+        DateTime orderDate,
+        DateTime? expectedDate,
+        string? remarks,
+        IReadOnlyList<PurchaseOrderLineInput> lines,
+        CancellationToken cancellationToken = default);
+
+    Task ApproveAsync(int id, int approverUserId, CancellationToken cancellationToken = default);
+
+    Task CancelAsync(int id, CancellationToken cancellationToken = default);
+
+    Task<PurchaseOrderDetails?> GetAsync(int id, CancellationToken cancellationToken = default);
+
+    Task<IPagedList<PurchaseOrderListRow>> SearchAsync(
+        PurchaseOrderSearchQuery query,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Active items with their purchase units, for the order entry grid.</summary>
+    Task<IReadOnlyList<PurchaseItemOption>> GetItemOptionsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Last purchase price per base unit for each item received from the supplier.</summary>
+    Task<IReadOnlyDictionary<int, decimal>> GetLastPurchasePricesAsync(
+        int supplierId,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Purchase orders (plan §8.4): Draft → Approved → (Partially)Received → Closed, or Cancelled while
+/// nothing has been received. Totals are always calculated here, never taken from the browser.
+/// </summary>
+public class PurchaseOrderService : IPurchaseOrderService
+{
+    private const int MaxLines = 500;
+
+    private readonly AppDbContext _dbContext;
+    private readonly IDocumentSequenceService _documentSequence;
+    private readonly ISettingService _settingService;
+
+    public PurchaseOrderService(
+        AppDbContext dbContext,
+        IDocumentSequenceService documentSequence,
+        ISettingService settingService)
+    {
+        _dbContext = dbContext;
+        _documentSequence = documentSequence;
+        _settingService = settingService;
+    }
+
+    public async Task<PurchaseOrderResult> CreateAsync(
+        int supplierId,
+        DateTime orderDate,
+        DateTime? expectedDate,
+        string? remarks,
+        IReadOnlyList<PurchaseOrderLineInput> lines,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureActiveSupplierAsync(supplierId, cancellationToken);
+        ValidateDates(orderDate, expectedDate);
+
+        var built = await BuildLinesAsync(lines, cancellationToken);
+
+        // The document number and the order are saved together, so a failed save never burns a number
+        // and two users never receive the same one (plan §8.7).
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            var poNo = await _documentSequence.NextAsync(
+                DocumentTypes.PurchaseOrder,
+                DocumentTypes.PurchaseOrder,
+                orderDate,
+                cancellationToken);
+
+            var order = new PurchaseOrder
+            {
+                PoNo = poNo,
+                SupplierId = supplierId,
+                OrderDate = orderDate.Date,
+                ExpectedDate = expectedDate?.Date,
+                Status = PurchaseOrderStatus.Draft,
+                Remarks = Trim(remarks, 500)
+            };
+
+            ApplyTotals(order, built);
+            AddLines(order, built);
+
+            _dbContext.PurchaseOrders.Add(order);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return new PurchaseOrderResult(order.Id, poNo);
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw new BusinessException(
+                "The purchase order number was taken by another user. Reload the page and try again.");
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    public async Task<PurchaseOrderResult> UpdateAsync(
+        int id,
+        int supplierId,
+        DateTime orderDate,
+        DateTime? expectedDate,
+        string? remarks,
+        IReadOnlyList<PurchaseOrderLineInput> lines,
+        CancellationToken cancellationToken = default)
+    {
+        var order = await _dbContext.PurchaseOrders
+            .Include(p => p.Lines)
+            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+        if (order is null)
+        {
+            throw new BusinessException("The purchase order was not found.");
+        }
+
+        if (order.Status != PurchaseOrderStatus.Draft)
+        {
+            throw new BusinessException("Only a draft purchase order can be edited.");
+        }
+
+        await EnsureActiveSupplierAsync(supplierId, cancellationToken);
+        ValidateDates(orderDate, expectedDate);
+
+        var built = await BuildLinesAsync(lines, cancellationToken);
+
+        order.SupplierId = supplierId;
+        order.OrderDate = orderDate.Date;
+        order.ExpectedDate = expectedDate?.Date;
+        order.Remarks = Trim(remarks, 500);
+
+        // Rebuild the lines: a draft order is the only place where they can still change.
+        _dbContext.PurchaseOrderLines.RemoveRange(order.Lines);
+        order.Lines.Clear();
+        ApplyTotals(order, built);
+        AddLines(order, built);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return new PurchaseOrderResult(order.Id, order.PoNo);
+    }
+
+    public async Task ApproveAsync(int id, int approverUserId, CancellationToken cancellationToken = default)
+    {
+        var order = await _dbContext.PurchaseOrders
+            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+        if (order is null)
+        {
+            throw new BusinessException("The purchase order was not found.");
+        }
+
+        if (order.Status != PurchaseOrderStatus.Draft)
+        {
+            throw new BusinessException("Only a draft purchase order can be approved.");
+        }
+
+        var separateApproverRequired = await _settingService.GetBooleanAsync(
+            SettingNames.PurchaseRequireSeparateApprover,
+            defaultValue: true);
+
+        if (separateApproverRequired
+            && order.CreatedByUserId.HasValue
+            && order.CreatedByUserId.Value == approverUserId)
+        {
+            throw new BusinessException(
+                "This purchase order must be approved by a different user than the one who created it.");
+        }
+
+        order.Status = PurchaseOrderStatus.Approved;
+        order.ApprovedByUserId = approverUserId;
+        order.ApprovedAtUtc = DateTime.UtcNow;
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task CancelAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var order = await _dbContext.PurchaseOrders
+            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+        if (order is null)
+        {
+            throw new BusinessException("The purchase order was not found.");
+        }
+
+        if (order.Status is not (PurchaseOrderStatus.Draft or PurchaseOrderStatus.Approved))
+        {
+            throw new BusinessException("Only a draft or approved purchase order can be cancelled.");
+        }
+
+        var hasReceipts = await _dbContext.GoodsReceipts
+            .AnyAsync(
+                g => g.PoId == order.Id && g.Status != GoodsReceiptStatus.Cancelled,
+                cancellationToken);
+
+        if (hasReceipts)
+        {
+            throw new BusinessException(
+                "This purchase order has goods receipts. Cancel or reverse those receipts first.");
+        }
+
+        order.Status = PurchaseOrderStatus.Cancelled;
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<PurchaseOrderDetails?> GetAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var header = await _dbContext.PurchaseOrders
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+        if (header is null)
+        {
+            return null;
+        }
+
+        var supplier = await _dbContext.Suppliers
+            .AsNoTracking()
+            .Where(s => s.Id == header.SupplierId)
+            .Select(s => s.Name)
+            .FirstOrDefaultAsync(cancellationToken) ?? string.Empty;
+
+        var lineData = await _dbContext.PurchaseOrderLines
+            .AsNoTracking()
+            .Where(l => l.PoId == id)
+            .OrderBy(l => l.Id)
+            .Select(l => new
+            {
+                l.Id,
+                l.ItemId,
+                l.UomId,
+                l.Qty,
+                l.QtyBase,
+                l.UnitPrice,
+                l.TaxPercent,
+                l.LineTotal,
+                l.ReceivedQtyBase
+            })
+            .ToListAsync(cancellationToken);
+
+        var itemIds = lineData.Select(l => l.ItemId).Distinct().ToArray();
+        var uomIds = lineData.Select(l => l.UomId).Distinct().ToArray();
+
+        var items = await _dbContext.Items
+            .AsNoTracking()
+            .Where(i => itemIds.Contains(i.Id))
+            .Select(i => new { i.Id, i.Code, i.Name })
+            .ToDictionaryAsync(i => i.Id, cancellationToken);
+
+        var uoms = await _dbContext.UnitsOfMeasure
+            .AsNoTracking()
+            .Where(u => uomIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.Name, cancellationToken);
+
+        var lines = lineData
+            .Select(l =>
+            {
+                items.TryGetValue(l.ItemId, out var item);
+
+                return new PurchaseOrderLineRow(
+                    l.Id,
+                    l.ItemId,
+                    item?.Code ?? string.Empty,
+                    item?.Name ?? string.Empty,
+                    l.UomId,
+                    uoms.GetValueOrDefault(l.UomId, string.Empty),
+                    l.Qty,
+                    l.QtyBase,
+                    l.UnitPrice,
+                    l.TaxPercent,
+                    l.LineTotal,
+                    l.ReceivedQtyBase,
+                    l.QtyBase - l.ReceivedQtyBase);
+            })
+            .ToList();
+
+        return new PurchaseOrderDetails(
+            header.Id,
+            header.PoNo,
+            header.SupplierId,
+            supplier,
+            header.OrderDate,
+            header.ExpectedDate,
+            header.Status,
+            header.SubTotal,
+            header.TaxTotal,
+            header.Total,
+            header.Remarks,
+            header.ApprovedByUserId,
+            header.ApprovedAtUtc,
+            lines);
+    }
+
+    public async Task<IPagedList<PurchaseOrderListRow>> SearchAsync(
+        PurchaseOrderSearchQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var orders =
+            from p in _dbContext.PurchaseOrders.AsNoTracking()
+            join s in _dbContext.Suppliers on p.SupplierId equals s.Id
+            select new { p, SupplierName = s.Name };
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var search = query.Search.Trim();
+            orders = orders.Where(x =>
+                x.p.PoNo.Contains(search)
+                || x.SupplierName.Contains(search)
+                || (x.p.Remarks != null && x.p.Remarks.Contains(search)));
+        }
+
+        if (Enum.TryParse<PurchaseOrderStatus>(query.Status, ignoreCase: true, out var status))
+        {
+            orders = orders.Where(x => x.p.Status == status);
+        }
+
+        if (query.SupplierId.HasValue)
+        {
+            orders = orders.Where(x => x.p.SupplierId == query.SupplierId.Value);
+        }
+
+        orders = (query.SortColumn?.ToLowerInvariant(), query.SortDirection?.ToLowerInvariant()) switch
+        {
+            ("pono", "asc") => orders.OrderBy(x => x.p.PoNo),
+            ("pono", _) => orders.OrderByDescending(x => x.p.PoNo),
+            ("supplier", "asc") => orders.OrderBy(x => x.SupplierName).ThenBy(x => x.p.PoNo),
+            ("supplier", _) => orders.OrderByDescending(x => x.SupplierName).ThenBy(x => x.p.PoNo),
+            ("status", "asc") => orders.OrderBy(x => x.p.Status).ThenBy(x => x.p.OrderDate),
+            ("status", _) => orders.OrderByDescending(x => x.p.Status).ThenByDescending(x => x.p.OrderDate),
+            ("total", "asc") => orders.OrderBy(x => x.p.Total).ThenBy(x => x.p.PoNo),
+            ("total", _) => orders.OrderByDescending(x => x.p.Total).ThenBy(x => x.p.PoNo),
+            ("orderdate", "asc") => orders.OrderBy(x => x.p.OrderDate).ThenBy(x => x.p.Id),
+            _ => orders.OrderByDescending(x => x.p.OrderDate).ThenByDescending(x => x.p.Id)
+        };
+
+        var page = await orders
+            .Select(x => new
+            {
+                x.p.Id,
+                x.p.PoNo,
+                x.p.OrderDate,
+                x.SupplierName,
+                x.p.Status,
+                x.p.Total,
+                x.p.Remarks,
+                LineCount = _dbContext.PurchaseOrderLines.Count(l => l.PoId == x.p.Id)
+            })
+            .ToPagedListAsync(query.PageIndex, query.PageSize, cancellationToken);
+
+        var rows = page
+            .Select(x => new PurchaseOrderListRow(
+                x.Id,
+                x.PoNo,
+                x.OrderDate,
+                x.SupplierName,
+                x.Status.DisplayName(),
+                x.Total,
+                x.LineCount,
+                x.Remarks))
+            .ToList();
+
+        return PagedList<PurchaseOrderListRow>.FromPage(rows, page.PageIndex, page.PageSize, page.TotalCount);
+    }
+
+    public async Task<IReadOnlyList<PurchaseItemOption>> GetItemOptionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var items = await _dbContext.Items
+            .AsNoTracking()
+            .Where(i => i.IsActive)
+            .OrderBy(i => i.Code)
+            .Select(i => new
+            {
+                i.Id,
+                i.Code,
+                i.Name,
+                i.BaseUomId,
+                BaseUomName = i.BaseUom != null ? i.BaseUom.Name : string.Empty,
+                i.PurchaseUomId
+            })
+            .ToListAsync(cancellationToken);
+
+        var itemIds = items.Select(i => i.Id).ToArray();
+
+        var conversions = await (
+                from c in _dbContext.ItemUoms.AsNoTracking()
+                join u in _dbContext.UnitsOfMeasure on c.UomId equals u.Id
+                where itemIds.Contains(c.ItemId)
+                select new { c.ItemId, u.Id, u.Name, c.FactorToBase })
+            .ToListAsync(cancellationToken);
+
+        return items
+            .Select(item =>
+            {
+                var uoms = new List<PurchaseItemUomOption>
+                {
+                    new(item.BaseUomId, item.BaseUomName, 1m)
+                };
+
+                uoms.AddRange(conversions
+                    .Where(c => c.ItemId == item.Id && c.Id != item.BaseUomId)
+                    .OrderBy(c => c.FactorToBase)
+                    .Select(c => new PurchaseItemUomOption(c.Id, c.Name, c.FactorToBase)));
+
+                var defaultUomId = item.PurchaseUomId.HasValue
+                                   && uoms.Any(u => u.Id == item.PurchaseUomId.Value)
+                    ? item.PurchaseUomId.Value
+                    : item.BaseUomId;
+
+                return new PurchaseItemOption(
+                    item.Id,
+                    item.Code,
+                    item.Name,
+                    item.BaseUomId,
+                    item.BaseUomName,
+                    defaultUomId,
+                    uoms);
+            })
+            .ToList();
+    }
+
+    public async Task<IReadOnlyDictionary<int, decimal>> GetLastPurchasePricesAsync(
+        int supplierId,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = await _dbContext.GoodsReceiptLines
+            .AsNoTracking()
+            .Where(l => l.Grn != null
+                        && l.Grn.SupplierId == supplierId
+                        && l.Grn.Status == GoodsReceiptStatus.Posted)
+            .OrderByDescending(l => l.Grn!.ReceiptDate)
+            .ThenByDescending(l => l.Id)
+            .Select(l => new { l.ItemId, l.UnitCostBase })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .GroupBy(r => r.ItemId)
+            .ToDictionary(group => group.Key, group => group.First().UnitCostBase);
+    }
+
+    private async Task<List<BuiltLine>> BuildLinesAsync(
+        IReadOnlyList<PurchaseOrderLineInput> lines,
+        CancellationToken cancellationToken)
+    {
+        if (lines.Count == 0)
+        {
+            throw new BusinessException("Add at least one item to the purchase order.");
+        }
+
+        if (lines.Count > MaxLines)
+        {
+            throw new BusinessException($"A maximum of {MaxLines} purchase order lines can be saved at once.");
+        }
+
+        foreach (var line in lines)
+        {
+            if (line.Qty <= 0)
+            {
+                throw new BusinessException("Ordered quantity must be greater than zero.");
+            }
+
+            if (line.UnitPrice < 0)
+            {
+                throw new BusinessException("Unit price cannot be negative.");
+            }
+
+            if (line.TaxPercent is < 0 or > 100)
+            {
+                throw new BusinessException("Tax percentage must be between 0 and 100.");
+            }
+        }
+
+        var duplicate = lines
+            .GroupBy(l => l.ItemId)
+            .FirstOrDefault(g => g.Count() > 1);
+
+        if (duplicate is not null)
+        {
+            throw new BusinessException("Each item can appear only once on a purchase order.");
+        }
+
+        var itemIds = lines.Select(l => l.ItemId).ToArray();
+
+        var items = await _dbContext.Items
+            .Where(i => itemIds.Contains(i.Id))
+            .ToDictionaryAsync(i => i.Id, cancellationToken);
+
+        if (items.Count != itemIds.Length)
+        {
+            throw new BusinessException("One or more items were not found. Reload the page and try again.");
+        }
+
+        if (items.Values.Any(i => !i.IsActive))
+        {
+            throw new BusinessException("An inactive item cannot be ordered.");
+        }
+
+        var uomIds = lines.Select(l => l.UomId).Distinct().ToArray();
+
+        var uoms = await _dbContext.UnitsOfMeasure
+            .AsNoTracking()
+            .Where(u => uomIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.Name, cancellationToken);
+
+        if (uoms.Count != uomIds.Length)
+        {
+            throw new BusinessException("One or more units of measure were not found. Reload the page and try again.");
+        }
+
+        var factors = await _dbContext.ItemUoms
+            .AsNoTracking()
+            .Where(c => itemIds.Contains(c.ItemId) && uomIds.Contains(c.UomId))
+            .ToDictionaryAsync(c => (c.ItemId, c.UomId), c => c.FactorToBase, cancellationToken);
+
+        var built = new List<BuiltLine>(lines.Count);
+
+        foreach (var line in lines)
+        {
+            var item = items[line.ItemId];
+
+            var factor = line.UomId == item.BaseUomId
+                ? 1m
+                : factors.TryGetValue((line.ItemId, line.UomId), out var conversion)
+                    ? conversion
+                    : 0m;
+
+            if (factor <= 0)
+            {
+                throw new BusinessException(
+                    $"The unit '{uoms[line.UomId]}' is not defined for item '{item.Code}'.");
+            }
+
+            var lineTotal = decimal.Round(line.Qty * line.UnitPrice, 2);
+            var taxAmount = decimal.Round(lineTotal * line.TaxPercent / 100m, 2);
+
+            built.Add(new BuiltLine(
+                line.ItemId,
+                line.UomId,
+                line.Qty,
+                decimal.Round(line.Qty * factor, 4),
+                line.UnitPrice,
+                line.TaxPercent,
+                lineTotal,
+                taxAmount));
+        }
+
+        return built;
+    }
+
+    private async Task EnsureActiveSupplierAsync(int supplierId, CancellationToken cancellationToken)
+    {
+        var supplier = await _dbContext.Suppliers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == supplierId, cancellationToken);
+
+        if (supplier is null)
+        {
+            throw new BusinessException("The supplier was not found.");
+        }
+
+        if (!supplier.IsActive)
+        {
+            throw new BusinessException("An inactive supplier cannot be used on a new purchase order.");
+        }
+    }
+
+    private static void ValidateDates(DateTime orderDate, DateTime? expectedDate)
+    {
+        if (orderDate == default)
+        {
+            throw new BusinessException("Enter the order date.");
+        }
+
+        if (expectedDate.HasValue && expectedDate.Value.Date < orderDate.Date)
+        {
+            throw new BusinessException("The expected date cannot be before the order date.");
+        }
+    }
+
+    private static void ApplyTotals(PurchaseOrder order, IReadOnlyList<BuiltLine> lines)
+    {
+        order.SubTotal = lines.Sum(l => l.LineTotal);
+        order.TaxTotal = lines.Sum(l => l.TaxAmount);
+        order.Total = order.SubTotal + order.TaxTotal;
+    }
+
+    private static void AddLines(PurchaseOrder order, IReadOnlyList<BuiltLine> lines)
+    {
+        foreach (var line in lines)
+        {
+            order.Lines.Add(new PurchaseOrderLine
+            {
+                ItemId = line.ItemId,
+                UomId = line.UomId,
+                Qty = line.Qty,
+                QtyBase = line.QtyBase,
+                UnitPrice = line.UnitPrice,
+                TaxPercent = line.TaxPercent,
+                LineTotal = line.LineTotal
+            });
+        }
+    }
+
+    private static string? Trim(string? value, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var trimmed = value.Trim();
+        return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength];
+    }
+
+    private sealed record BuiltLine(
+        int ItemId,
+        int UomId,
+        decimal Qty,
+        decimal QtyBase,
+        decimal UnitPrice,
+        decimal TaxPercent,
+        decimal LineTotal,
+        decimal TaxAmount);
+}

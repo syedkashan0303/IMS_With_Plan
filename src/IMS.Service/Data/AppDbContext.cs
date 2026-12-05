@@ -5,6 +5,7 @@ using IMS.Core.Domain.Common;
 using IMS.Core.Domain.Configuration;
 using IMS.Core.Domain.Inventory;
 using IMS.Core.Domain.Masters;
+using IMS.Core.Domain.Purchase;
 using IMS.Core.Domain.Security;
 using IMS.Core.Domain.Users;
 using IMS.Core.Enums;
@@ -72,6 +73,28 @@ public class AppDbContext : IdentityDbContext<User, Role, int>
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 
     public DbSet<StockBalance> StockBalances => Set<StockBalance>();
+
+    public DbSet<StockAdjustment> StockAdjustments => Set<StockAdjustment>();
+
+    public DbSet<StockAdjustmentLine> StockAdjustmentLines => Set<StockAdjustmentLine>();
+
+    public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
+
+    public DbSet<StockTransferLine> StockTransferLines => Set<StockTransferLine>();
+
+    public DbSet<DocumentSequence> DocumentSequences => Set<DocumentSequence>();
+
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+
+    public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
+
+    public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
+
+    public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
+
+    public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
+
+    public DbSet<SupplierPaymentAllocation> SupplierPaymentAllocations => Set<SupplierPaymentAllocation>();
 
     public override int SaveChanges()
     {

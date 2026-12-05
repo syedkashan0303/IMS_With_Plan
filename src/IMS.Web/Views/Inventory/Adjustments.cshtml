@@ -1,0 +1,47 @@
+@model AdjustmentListViewModel
+@{
+    var columns = new List<DataTableColumn>
+    {
+        new("Number", "adjustmentNo", Width: "170px"),
+        new("Date", "date", Width: "120px"),
+        new("Warehouse", "warehouse", Orderable: false, Width: "170px"),
+        new("Reason", "reason", Orderable: false, Width: "130px"),
+        new("Lines", "lineCount", "text-end", false, "90px")
+    };
+
+    if (Model.ShowCost)
+    {
+        columns.Add(new("Value", "totalValue", "text-end", false, "130px"));
+    }
+
+    columns.Add(new("Actions", "adjustmentActions", "text-end", false, "90px"));
+
+    var table = new DataTableModel
+    {
+        Id = "adjustments-table",
+        AjaxUrl = Url.Action("AdjustmentList", "Inventory")!,
+        OrderColumn = "date",
+        OrderDirection = "desc",
+        EmptyMessage = "No adjustments have been posted yet.",
+        Columns = columns
+    };
+}
+
+<partial name="_FilterBar" model="Model.Filter" />
+
+<div class="card">
+    <div class="card-header d-flex align-items-center">
+        <h3 class="card-title mb-0"><i class="bi bi-sliders me-2"></i>Stock Adjustments</h3>
+        <div class="ms-auto">
+            <a asp-action="AdjustmentCreate" class="btn btn-primary btn-sm" ims-permission="Inventory.Adjust">
+                <i class="bi bi-plus-lg me-1"></i>New adjustment
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <partial name="_DataTable" model="table" />
+    </div>
+</div>
+
+<div id="ims-urls" hidden
+     data-adjustment-details-url="@Url.Action("AdjustmentDetails", "Inventory")"></div>

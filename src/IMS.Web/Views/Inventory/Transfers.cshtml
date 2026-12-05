@@ -1,0 +1,41 @@
+@model TransferListViewModel
+@{
+    var table = new DataTableModel
+    {
+        Id = "transfers-table",
+        AjaxUrl = Url.Action("TransferList", "Inventory")!,
+        OrderColumn = "date",
+        OrderDirection = "desc",
+        EmptyMessage = "No stock transfers have been saved yet.",
+        Columns = new DataTableColumn[]
+        {
+            new("Number", "transferNo", Width: "170px"),
+            new("Date", "date", Width: "120px"),
+            new("From", "fromWarehouse", Orderable: false, Width: "160px"),
+            new("To", "toWarehouse", Orderable: false, Width: "160px"),
+            new("Status", "status", Width: "110px"),
+            new("Items", "itemCount", "text-end", false, "90px"),
+            new("Total qty", "totalQty", "text-end", false, "120px"),
+            new("Actions", "transferActions", "text-end", false, "90px")
+        }
+    };
+}
+
+<partial name="_FilterBar" model="Model.Filter" />
+
+<div class="card">
+    <div class="card-header d-flex align-items-center">
+        <h3 class="card-title mb-0"><i class="bi bi-arrow-left-right me-2"></i>Stock Transfers</h3>
+        <div class="ms-auto">
+            <a asp-action="TransferCreate" class="btn btn-primary btn-sm" ims-permission="Inventory.Transfer">
+                <i class="bi bi-plus-lg me-1"></i>New transfer
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <partial name="_DataTable" model="table" />
+    </div>
+</div>
+
+<div id="ims-urls" hidden
+     data-transfer-details-url="@Url.Action("TransferDetails", "Inventory")"></div>

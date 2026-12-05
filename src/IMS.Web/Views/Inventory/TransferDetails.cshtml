@@ -1,0 +1,88 @@
+@model TransferDetailsViewModel
+@{
+    var details = Model.Details;
+    var statusVariant = details.Status == StockDocumentStatus.Posted
+        ? "success"
+        : details.Status == StockDocumentStatus.Draft ? "warning" : "secondary";
+    var isDraft = details.Status == StockDocumentStatus.Draft;
+}
+
+<div class="card">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+        <h3 class="card-title mb-0"><i class="bi bi-arrow-left-right me-2"></i>@details.TransferNo</h3>
+        <div class="ms-auto d-flex align-items-center gap-2">
+            <partial name="_StatusBadge" model="new StatusBadgeModel(details.Status.DisplayName(), statusVariant)" />
+            @if (isDraft)
+            {
+                <form asp-action="TransferPost" asp-route-id="@details.Id" method="post" class="d-inline"
+                      data-confirm="Post this transfer? Stock will move from @details.FromWarehouse to @details.ToWarehouse.">
+                    <button type="submit" class="btn btn-sm btn-primary" ims-permission="Inventory.Transfer">
+                        <i class="bi bi-check-lg me-1"></i>Post transfer
+                    </button>
+                </form>
+            }
+            <a asp-action="Transfers" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to list
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Date</dt>
+            <dd class="col-sm-9">@details.Date.ToString("dd MMM yyyy")</dd>
+
+            <dt class="col-sm-3">From warehouse</dt>
+            <dd class="col-sm-9">@details.FromWarehouse</dd>
+
+            <dt class="col-sm-3">To warehouse</dt>
+            <dd class="col-sm-9">@details.ToWarehouse</dd>
+
+            <dt class="col-sm-3">Total quantity</dt>
+            <dd class="col-sm-9">@details.TotalQty.ToString("0.####")</dd>
+
+            <dt class="col-sm-3">Remarks</dt>
+            <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(details.Remarks) ? "—" : details.Remarks)</dd>
+        </dl>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Transfer items</h3>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col" style="width: 160px;">Code</th>
+                        <th scope="col">Item</th>
+                        <th scope="col" class="text-center" style="width: 90px;">Base UoM</th>
+                        <th scope="col" class="text-end" style="width: 130px;">Quantity</th>
+                        @if (Model.ShowCost)
+                        {
+                            <th scope="col" class="text-end" style="width: 120px;">Unit cost</th>
+                            <th scope="col" class="text-end" style="width: 130px;">Value</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in details.Lines)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@line.Code</td>
+                            <td>@line.Name</td>
+                            <td class="text-center">@line.BaseUom</td>
+                            <td class="text-end">@line.QtyBase.ToString("0.####")</td>
+                            @if (Model.ShowCost)
+                            {
+                                <td class="text-end">@line.UnitCost.ToString("0.0000")</td>
+                                <td class="text-end">@((line.QtyBase * line.UnitCost).ToString("0.00"))</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
