@@ -81,10 +81,10 @@ where the plan was ambiguous or a referenced document was not available.
 
 Every module that is not part of the current deliverable has a real controller/route with its own
 `[HasPermission]` attribute and renders a shared "coming in a later phase" page:
-`/Masters/Suppliers`, `/Masters/Customers`, `/Inventory/StockOnHand`, `/Purchase/Orders`,
+`/Inventory/StockOnHand`, `/Inventory/Adjustments`, `/Inventory/Transfers`, `/Purchase/Orders`,
 `/Sales/Orders`, `/Production/Orders`, `/Reports/Index`, `/Admin/Settings`.
-This keeps the menu, routes and permission checks real, so later deliverables only replace the action
-bodies.
+Suppliers, customers and opening stock are implemented and no longer use the placeholder page. This keeps
+the menu, routes and permission checks real, so later deliverables only replace the action bodies.
 
 ## Master data (D3)
 
@@ -101,6 +101,25 @@ bodies.
   with items or sub-categories is rejected.
 - The item code uniqueness is also checked in the service, so users see a friendly message instead of a
   database exception.
+
+## Inventory and stock (D5)
+
+- The stock ledger (`StockMovements`) is append-only: rows are inserted by `StockService` and never
+  updated or deleted. Corrections are opposite movements. The ledger uses a `long` key (plan §5.3) and
+  does not derive from `BaseEntity`, because soft delete does not apply to history.
+- `StockBalances` holds one row per item and warehouse (unique index). `Version` is an optimistic
+  concurrency token. `StockService.PostAsync` stages the ledger row and balance change; the caller owns
+  the transaction and calls `SaveChanges`.
+- Weighted average follows plan §6.3 exactly: stock in recalculates the average (resetting when the old
+  quantity is zero or negative); stock out uses the current average without changing it.
+- Negative stock is blocked unless the `Inventory.AllowNegativeStock` setting is true.
+- Opening stock posts only positive quantities with today's date (no backdating). Once an item has an
+  opening movement in a warehouse it cannot be posted again there; later corrections use a stock
+  adjustment (D6). Posting is one transaction: if any line fails, the whole entry is rolled back.
+- Movement dates are stored as PostgreSQL `date`; quantities and costs use `numeric(18,4)`.
+- Stock and opening stock tests run against a real local PostgreSQL database (`IMSDB_Tests`) that is
+  recreated on every test run, so transactions, the unique balance index and concurrency behave as in
+  production.
 
 ## Development configuration
 

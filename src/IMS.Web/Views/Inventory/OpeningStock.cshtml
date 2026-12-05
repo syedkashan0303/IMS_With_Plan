@@ -1,0 +1,227 @@
+@model OpeningStockViewModel
+@{
+    var selectedWarehouse = Model.Warehouses.FirstOrDefault(w => w.Id == Model.WarehouseId);
+    var postable = Model.Lines.Count(line => !line.IsPosted);
+    var hasWarehouses = Model.Warehouses.Count > 0;
+}
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title mb-0"><i class="bi bi-box-arrow-in-down me-2"></i>Select warehouse</h3>
+    </div>
+    <div class="card-body">
+        @if (!hasWarehouses)
+        {
+            <div class="alert alert-info mb-0">
+                No warehouses exist yet. Create a warehouse first, then return to this screen.
+            </div>
+        }
+        else
+        {
+            <form asp-action="OpeningStock" method="get" class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label" for="warehouseId">Warehouse</label>
+                    <select id="warehouseId" name="warehouseId" class="form-select"
+                            onchange="this.form.submit()">
+                        @foreach (var warehouse in Model.Warehouses)
+                        {
+                            <option value="@warehouse.Id"
+                                    selected="@(warehouse.Id == Model.WarehouseId ? "selected" : null)">
+                                @warehouse.Name
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Posting date</label>
+                    <input class="form-control" value="@Model.Date.ToString("dd MMM yyyy")" readonly />
+                    <div class="form-text">Opening stock always posts with today's date.</div>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-outline-secondary w-100">
+                        <i class="bi bi-arrow-repeat me-1"></i>Load warehouse
+                    </button>
+                </div>
+            </form>
+        }
+    </div>
+</div>
+
+@if (hasWarehouses && Model.Lines.Count == 0)
+{
+    <div class="card">
+        <div class="card-body">
+            <div class="alert alert-info mb-0">
+                There are no active items to count. Create items first, then return to this screen.
+            </div>
+        </div>
+    </div>
+}
+else if (hasWarehouses)
+{
+    <form asp-action="OpeningStock" method="post" novalidate
+          data-confirm="Post opening stock for this warehouse? Posted items are locked and cannot be entered again.">
+        <input type="hidden" asp-for="WarehouseId" />
+
+        <div class="card">
+            <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                <h3 class="card-title mb-0">
+                    <i class="bi bi-boxes me-2"></i>Opening stock — @(selectedWarehouse?.Name)
+                </h3>
+                <div class="ms-auto" style="min-width: 260px;">
+                    <label class="visually-hidden" for="opening-stock-filter">Filter items</label>
+                    <input id="opening-stock-filter" class="form-control form-control-sm"
+                           placeholder="Filter item code or name..." autocomplete="off" />
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0" id="opening-stock-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col">Item</th>
+                                <th scope="col" class="text-center" style="width: 90px;">Base UoM</th>
+                                <th scope="col" class="text-end" style="width: 130px;">On hand</th>
+                                <th scope="col" class="text-end" style="width: 170px;">Opening quantity</th>
+                                <th scope="col" class="text-end" style="width: 170px;">Unit cost</th>
+                                <th scope="col" class="text-end" style="width: 150px;">Value</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < Model.Lines.Count; i++)
+                            {
+                                var line = Model.Lines[i];
+                                <tr data-posted="@(line.IsPosted ? "true" : "false")"
+                                    data-value="@((line.QtyOnHand * line.AvgCost).ToString(System.Globalization.CultureInfo.InvariantCulture))"
+                                    data-search="@($"{line.Code} {line.Name}".ToLowerInvariant())"
+                                    class="@(line.IsPosted ? "table-secondary" : null)">
+                                    <td>
+                                        <input type="hidden" asp-for="Lines[i].ItemId" />
+                                        <div class="fw-semibold">@line.Code</div>
+                                        <div class="text-body-secondary small">@line.Name</div>
+                                    </td>
+                                    <td class="text-center">@line.BaseUom</td>
+                                    <td class="text-end">@line.QtyOnHand.ToString("0.####")</td>
+                                    <td class="text-end">
+                                        @if (line.IsPosted)
+                                        {
+                                            <span class="badge text-bg-success">Posted</span>
+                                            <input type="hidden" asp-for="Lines[i].QtyBase" />
+                                        }
+                                        else
+                                        {
+                                            <input asp-for="Lines[i].QtyBase" type="number" min="0"
+                                                   step="0.0001" inputmode="decimal"
+                                                   class="form-control form-control-sm text-end opening-qty" />
+                                            <span asp-validation-for="Lines[i].QtyBase" class="text-danger small"></span>
+                                        }
+                                    </td>
+                                    <td class="text-end">
+                                        @if (line.IsPosted)
+                                        {
+                                            <span>@line.AvgCost.ToString("0.0000")</span>
+                                            <input type="hidden" asp-for="Lines[i].UnitCost" />
+                                        }
+                                        else
+                                        {
+                                            <input asp-for="Lines[i].UnitCost" type="number" min="0"
+                                                   step="0.0001" inputmode="decimal"
+                                                   class="form-control form-control-sm text-end opening-cost" />
+                                            <span asp-validation-for="Lines[i].UnitCost" class="text-danger small"></span>
+                                        }
+                                    </td>
+                                    <td class="text-end opening-value">&mdash;</td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <th colspan="5" class="text-end">Entered value</th>
+                                <th class="text-end" id="opening-stock-total">0.00</th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer d-flex flex-wrap align-items-center gap-2">
+                <span class="text-body-secondary small">
+                    Items marked <span class="badge text-bg-success">Posted</span> already have opening stock in this
+                    warehouse and cannot be posted again. Use a stock adjustment for later corrections.
+                </span>
+                <div class="ms-auto d-flex gap-2">
+                    <a asp-action="StockOnHand" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary" @(postable == 0 ? "disabled" : null)>
+                        <i class="bi bi-check-lg me-1"></i>Post opening stock
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var filter = document.getElementById('opening-stock-filter');
+            var table = document.getElementById('opening-stock-table');
+            var totalCell = document.getElementById('opening-stock-total');
+
+            if (!table || !totalCell) {
+                return;
+            }
+
+            function rowValue(row) {
+                if (row.dataset.posted === 'true') {
+                    return 0;
+                }
+
+                var qty = parseFloat(row.querySelector('.opening-qty').value || '0');
+                var cost = parseFloat(row.querySelector('.opening-cost').value || '0');
+
+                if (isNaN(qty) || isNaN(cost)) {
+                    return 0;
+                }
+
+                return qty * cost;
+            }
+
+            function refreshTotals() {
+                var total = 0;
+
+                table.querySelectorAll('tbody tr').forEach(function (row) {
+                    var value = rowValue(row);
+                    total += value;
+
+                    var cell = row.querySelector('.opening-value');
+
+                    if (row.dataset.posted === 'true') {
+                        var bookValue = parseFloat(row.dataset.value || '0');
+                        cell.textContent = isNaN(bookValue) ? '—' : bookValue.toFixed(2);
+                    }
+                    else {
+                        cell.textContent = value > 0 ? value.toFixed(2) : '—';
+                    }
+                });
+
+                totalCell.textContent = total.toFixed(2);
+            }
+
+            table.querySelectorAll('.opening-qty, .opening-cost').forEach(function (input) {
+                input.addEventListener('input', refreshTotals);
+            });
+
+            refreshTotals();
+
+            if (filter) {
+                filter.addEventListener('input', function () {
+                    var term = filter.value.trim().toLowerCase();
+
+                    table.querySelectorAll('tbody tr').forEach(function (row) {
+                        var matches = !term || row.dataset.search.indexOf(term) >= 0;
+                        row.style.display = matches ? '' : 'none';
+                    });
+                });
+            }
+        })();
+    </script>
+}

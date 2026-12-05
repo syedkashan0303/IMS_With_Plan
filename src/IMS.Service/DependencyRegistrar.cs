@@ -2,6 +2,7 @@ using IMS.Core.Domain.Users;
 using IMS.Core.Interfaces;
 using IMS.Service.Configuration;
 using IMS.Service.Data;
+using IMS.Service.Inventory;
 using IMS.Service.Logging;
 using IMS.Service.Masters;
 using IMS.Service.Security;
@@ -71,6 +72,8 @@ public static class DependencyRegistrar
         services.AddScoped<ISupplierService, SupplierService>();
         services.AddScoped<ICustomerService, CustomerService>();
         services.AddScoped<IMasterImportService, MasterImportService>();
+        services.AddScoped<IStockService, StockService>();
+        services.AddScoped<IOpeningStockService, OpeningStockService>();
 
         services.AddScoped<DataSeeder>();
         services.AddScoped<DemoDataSeeder>();

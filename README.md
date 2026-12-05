@@ -1,8 +1,9 @@
 # Button Company IMS
 
-Inventory Management System for a button manufacturing company. This repository currently contains
-**Phase 1**: the application shell, authentication, user management, roles/permissions and module
-placeholders. Business modules (items, stock, purchase, sales, production, reports) follow in later phases.
+Inventory Management System for a button manufacturing company. This repository is a work-in-progress
+implementation of `Claude_Plan.md`: the application shell, authentication, users, roles/permissions,
+master data and imports (Phase 1) plus the inventory core — append-only stock ledger, weighted average
+cost and opening stock (D5). Purchase, sales, production and reports follow in later phases.
 
 The design follows `Claude_Plan.md` (the source of truth), using a nopCommerce-style layered layout
 instead of Clean Architecture.
@@ -65,11 +66,13 @@ Dependency direction: `IMS.Web` → `IMS.Service` → `IMS.Core`. The web projec
 3. **Create the database schema**
 
    ```bash
-   dotnet ef database update --project src/IMS.Service --startup-project src/IMS.Web --context AppDbContext
+   dotnet ef database update --project src/IMS.Service --context AppDbContext
    ```
 
-   The migration `InitialCreate` is already in `src/IMS.Service/Data/Migrations`. Alternatively let the
-   application apply migrations on start (`Database:ApplyMigrationsOnStartup`, default `true`).
+   All migrations under `src/IMS.Service/Data/Migrations` are applied by this command. The service
+   project has the design-time factory, so `--startup-project` is not required (and the web project does
+   not need the EF Core Design package). Alternatively let the application apply migrations on start
+   (`Database:ApplyMigrationsOnStartup`, default `true`).
 
 4. **Run**
 
@@ -103,6 +106,12 @@ Dependency direction: `IMS.Web` → `IMS.Service` → `IMS.Core`. The web projec
 - Master data (D3): units of measure, item categories (optional parent), warehouses and items with a
   per-item unit conversion grid (Pcs = 1, Dozen = 12, Gross = 144). Stock is always kept in the item
   base unit; the purchase and sales units are only defaults for documents.
+- Suppliers and customers (D4) with credit limit, payment terms and opening balances, plus Excel import
+  of items, suppliers and customers.
+- Inventory core (D5): an append-only stock ledger (`StockMovements`) and weighted-average balances
+  (`StockBalances`) that only `StockService` may change. One-time opening stock entry per item and
+  warehouse, server-side validation, negative-stock protection (setting) and optimistic concurrency.
+  Stock on Hand, adjustments, transfers and ledger reports follow in D6.
 - Seed data: 8 roles, the permission catalog and role matrix from `Claude_Plan.md` §8.1, application
   settings, the default units of measure and the initial administrator.
 - Tests covering the policy provider, authorization handler, permission service/cache, the seeder and the
@@ -114,10 +123,16 @@ Dependency direction: `IMS.Web` → `IMS.Service` → `IMS.Core`. The web projec
 dotnet test
 ```
 
+The stock and opening stock tests are integration tests: they run against a dedicated local PostgreSQL
+database (`IMSDB_Tests`) that is dropped and recreated automatically on each run (migrations applied).
+Override the target with the `IMS_TEST_CONNECTION` environment variable if needed. The developer
+database `IMSDB` is never touched by tests.
+
 ## Notes and limitations
 
-- Both migrations (`InitialCreate` and `AddMasters`) were applied to the local `IMSDB` database during
-  development; run step 3 on any other database before using the application.
+- All four migrations (`InitialCreate`, `AddMasters`, `AddSuppliersAndCustomers`, `AddStockLedger`) were
+  applied to the local `IMSDB` database during development; run step 3 on any other database before
+  using the application.
 - AdminLTE 4 and the front-end libraries were downloaded with npm (see `docs/assumptions.md`) and copied
   into `src/IMS.Web/wwwroot/lib`. The AdminLTE ASP.NET sample repository was not used.
 - See `docs/assumptions.md` for decisions taken where the plan was ambiguous.

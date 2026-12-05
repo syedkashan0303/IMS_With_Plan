@@ -3,6 +3,7 @@ using System.Text.Json;
 using IMS.Core.Domain.Auditing;
 using IMS.Core.Domain.Common;
 using IMS.Core.Domain.Configuration;
+using IMS.Core.Domain.Inventory;
 using IMS.Core.Domain.Masters;
 using IMS.Core.Domain.Security;
 using IMS.Core.Domain.Users;
@@ -67,6 +68,10 @@ public class AppDbContext : IdentityDbContext<User, Role, int>
     public DbSet<Supplier> Suppliers => Set<Supplier>();
 
     public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+
+    public DbSet<StockBalance> StockBalances => Set<StockBalance>();
 
     public override int SaveChanges()
     {
