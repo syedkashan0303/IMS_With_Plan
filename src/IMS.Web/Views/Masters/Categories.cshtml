@@ -22,7 +22,7 @@
     <div class="card-header d-flex align-items-center">
         <h3 class="card-title mb-0"><i class="bi bi-diagram-3 me-2"></i>Item Categories</h3>
         <div class="ms-auto">
-            <a asp-action="CategoryCreate" class="btn btn-primary btn-sm">
+            <a asp-action="CategoryCreate" class="btn btn-primary btn-sm" ims-permission="Masters.Manage">
                 <i class="bi bi-plus-lg me-1"></i>New category
             </a>
         </div>
@@ -33,5 +33,6 @@
 </div>
 
 <div id="ims-urls" hidden
+     ims-permission="Masters.Manage"
      data-category-edit-url="@Url.Action("CategoryEdit", "Masters")"
      data-category-delete-url="@Url.Action("CategoryDelete", "Masters")"></div>

@@ -25,10 +25,10 @@
     <div class="card-header d-flex align-items-center">
         <h3 class="card-title mb-0"><i class="bi bi-truck me-2"></i>Suppliers</h3>
         <div class="ms-auto d-flex gap-2">
-            <a asp-action="Import" asp-route-type="Suppliers" class="btn btn-outline-secondary btn-sm">
+            <a asp-action="Import" asp-route-type="Suppliers" class="btn btn-outline-secondary btn-sm" ims-permission="Masters.Suppliers.Manage">
                 <i class="bi bi-file-earmark-excel me-1"></i>Import
             </a>
-            <a asp-action="SupplierCreate" class="btn btn-primary btn-sm">
+            <a asp-action="SupplierCreate" class="btn btn-primary btn-sm" ims-permission="Masters.Suppliers.Manage">
                 <i class="bi bi-plus-lg me-1"></i>New supplier
             </a>
         </div>
@@ -39,5 +39,6 @@
 </div>
 
 <div id="ims-urls" hidden
+     ims-permission="Masters.Suppliers.Manage"
      data-supplier-edit-url="@Url.Action("SupplierEdit", "Masters")"
      data-supplier-delete-url="@Url.Action("SupplierDelete", "Masters")"></div>

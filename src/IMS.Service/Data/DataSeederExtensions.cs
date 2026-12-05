@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -28,6 +29,16 @@ public static class DataSeederExtensions
         logger.LogInformation("Seeding permissions, roles, settings and the administrator account...");
         var seeder = provider.GetRequiredService<DataSeeder>();
         await seeder.SeedAsync(cancellationToken);
+
+        var configuration = provider.GetRequiredService<IConfiguration>();
+
+        if (configuration.GetValue("Database:SeedDemoData", false))
+        {
+            logger.LogInformation("Seeding demo master data (warehouses, items, parties and users)...");
+            var demoSeeder = provider.GetRequiredService<DemoDataSeeder>();
+            await demoSeeder.SeedAsync(cancellationToken);
+        }
+
         logger.LogInformation("Database seeding finished.");
     }
 }

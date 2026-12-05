@@ -21,7 +21,7 @@
     <div class="card-header d-flex align-items-center">
         <h3 class="card-title mb-0"><i class="bi bi-building me-2"></i>Warehouses</h3>
         <div class="ms-auto">
-            <a asp-action="WarehouseCreate" class="btn btn-primary btn-sm">
+            <a asp-action="WarehouseCreate" class="btn btn-primary btn-sm" ims-permission="Masters.Manage">
                 <i class="bi bi-plus-lg me-1"></i>New warehouse
             </a>
         </div>
@@ -32,5 +32,6 @@
 </div>
 
 <div id="ims-urls" hidden
+     ims-permission="Masters.Manage"
      data-warehouse-edit-url="@Url.Action("WarehouseEdit", "Masters")"
      data-warehouse-delete-url="@Url.Action("WarehouseDelete", "Masters")"></div>

@@ -73,6 +73,7 @@ public static class DependencyRegistrar
         services.AddScoped<IMasterImportService, MasterImportService>();
 
         services.AddScoped<DataSeeder>();
+        services.AddScoped<DemoDataSeeder>();
         services.Configure<SeedAdminOptions>(configuration.GetSection(SeedAdminOptions.SectionName));
 
         return services;

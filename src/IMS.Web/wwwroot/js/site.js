@@ -56,6 +56,20 @@
         return element ? element.dataset : {};
     }
 
+    // A grid action column only exists when the server rendered its edit URL,
+    // which it does for users who hold the matching manage permission.
+    function actionUrlKey(data) {
+        switch (data) {
+            case 'itemActions': return 'itemEditUrl';
+            case 'uomActions': return 'uomEditUrl';
+            case 'categoryActions': return 'categoryEditUrl';
+            case 'warehouseActions': return 'warehouseEditUrl';
+            case 'supplierActions': return 'supplierEditUrl';
+            case 'customerActions': return 'customerEditUrl';
+            default: return null;
+        }
+    }
+
     function postForm(action, fields, confirmText, buttonHtml) {
         var html = '<form method="post" action="' + escapeHtml(action) + '" class="d-inline"' +
             (confirmText ? ' data-confirm="' + escapeHtml(confirmText) + '"' : '') + '>' +
@@ -144,11 +158,19 @@
         },
         itemActions: function (data, type, row) {
             var u = urls();
+            if (!u.itemEditUrl) {
+                return '';
+            }
+
             return '<a class="btn btn-sm btn-outline-primary" href="' + escapeHtml(u.itemEditUrl) + '/' + row.id +
                 '" title="Edit"><i class="bi bi-pencil"></i></a>';
         },
         uomActions: function (data, type, row) {
             var u = urls();
+            if (!u.uomEditUrl) {
+                return '';
+            }
+
             var html = '<a class="btn btn-sm btn-outline-primary" href="' + escapeHtml(u.uomEditUrl) + '/' + row.id +
                 '" title="Edit"><i class="bi bi-pencil"></i></a> ';
             html += postForm(u.uomDeleteUrl, { id: row.id },
@@ -158,6 +180,10 @@
         },
         categoryActions: function (data, type, row) {
             var u = urls();
+            if (!u.categoryEditUrl) {
+                return '';
+            }
+
             var html = '<a class="btn btn-sm btn-outline-primary" href="' + escapeHtml(u.categoryEditUrl) + '/' + row.id +
                 '" title="Edit"><i class="bi bi-pencil"></i></a> ';
             html += postForm(u.categoryDeleteUrl, { id: row.id },
@@ -167,6 +193,10 @@
         },
         warehouseActions: function (data, type, row) {
             var u = urls();
+            if (!u.warehouseEditUrl) {
+                return '';
+            }
+
             var html = '<a class="btn btn-sm btn-outline-primary" href="' + escapeHtml(u.warehouseEditUrl) + '/' + row.id +
                 '" title="Edit"><i class="bi bi-pencil"></i></a> ';
             html += postForm(u.warehouseDeleteUrl, { id: row.id },
@@ -176,6 +206,10 @@
         },
         supplierActions: function (data, type, row) {
             var u = urls();
+            if (!u.supplierEditUrl) {
+                return '';
+            }
+
             var html = '<a class="btn btn-sm btn-outline-primary" href="' + escapeHtml(u.supplierEditUrl) + '/' + row.id +
                 '" title="Edit"><i class="bi bi-pencil"></i></a> ';
             html += postForm(u.supplierDeleteUrl, { id: row.id },
@@ -185,6 +219,10 @@
         },
         customerActions: function (data, type, row) {
             var u = urls();
+            if (!u.customerEditUrl) {
+                return '';
+            }
+
             var html = '<a class="btn btn-sm btn-outline-primary" href="' + escapeHtml(u.customerEditUrl) + '/' + row.id +
                 '" title="Edit"><i class="bi bi-pencil"></i></a> ';
             html += postForm(u.customerDeleteUrl, { id: row.id },
@@ -230,6 +268,12 @@
                 var data = th.getAttribute('data-data') || '';
                 var orderable = th.getAttribute('data-orderable') !== 'false';
 
+                var actionKey = actionUrlKey(data);
+                if (actionKey && !urls()[actionKey]) {
+                    th.remove();
+                    return;
+                }
+
                 columns.push({
                     data: data,
                     orderable: orderable,
@@ -237,14 +281,19 @@
                     defaultContent: '',
                     render: function (cellData, type, row) {
                         var renderer = renderers[data];
+                        if (renderer) {
+                            // The action columns have no field in the row JSON; their renderer
+                            // builds the buttons from the URLs instead of the cell value.
+                            return type === 'display' ? renderer(cellData, type, row) : cellData;
+                        }
+
                         if (cellData === null || cellData === undefined) {
                             return '';
                         }
                         if (type !== 'display') {
                             return cellData;
                         }
-                        return renderer ? renderer(cellData, type, row) : escapeHtml(cellData);
-                        return renderer(cellData, type, row);
+                        return escapeHtml(cellData);
                     }
                 });
             });

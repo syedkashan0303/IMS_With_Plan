@@ -26,10 +26,10 @@
     <div class="card-header d-flex align-items-center">
         <h3 class="card-title mb-0"><i class="bi bi-people me-2"></i>Customers</h3>
         <div class="ms-auto d-flex gap-2">
-            <a asp-action="Import" asp-route-type="Customers" class="btn btn-outline-secondary btn-sm">
+            <a asp-action="Import" asp-route-type="Customers" class="btn btn-outline-secondary btn-sm" ims-permission="Masters.Customers.Manage">
                 <i class="bi bi-file-earmark-excel me-1"></i>Import
             </a>
-            <a asp-action="CustomerCreate" class="btn btn-primary btn-sm">
+            <a asp-action="CustomerCreate" class="btn btn-primary btn-sm" ims-permission="Masters.Customers.Manage">
                 <i class="bi bi-plus-lg me-1"></i>New customer
             </a>
         </div>
@@ -40,5 +40,6 @@
 </div>
 
 <div id="ims-urls" hidden
+     ims-permission="Masters.Customers.Manage"
      data-customer-edit-url="@Url.Action("CustomerEdit", "Masters")"
      data-customer-delete-url="@Url.Action("CustomerDelete", "Masters")"></div>

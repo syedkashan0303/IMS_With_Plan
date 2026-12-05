@@ -25,7 +25,7 @@
     <div class="card-header d-flex align-items-center">
         <h3 class="card-title mb-0"><i class="bi bi-box-seam me-2"></i>Items</h3>
         <div class="ms-auto">
-            <a asp-action="ItemCreate" class="btn btn-primary btn-sm">
+            <a asp-action="ItemCreate" class="btn btn-primary btn-sm" ims-permission="Masters.Manage">
                 <i class="bi bi-plus-lg me-1"></i>New item
             </a>
         </div>
@@ -36,4 +36,5 @@
 </div>
 
 <div id="ims-urls" hidden
+     ims-permission="Masters.Manage"
      data-item-edit-url="@Url.Action("ItemEdit", "Masters")"></div>
