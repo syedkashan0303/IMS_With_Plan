@@ -66,11 +66,12 @@ public class InventoryDocumentTests
 
         var service = CreateAdjustmentService(db, stock);
 
+        // Damaged stock is a write-off: the quantity entered is removed from the balance.
         var result = await service.PostAsync(
             warehouse.Id,
             StockAdjustmentReason.Damaged,
             "broken in transit",
-            new[] { new AdjustmentLineInput(item.Id, 7m) },
+            new[] { new AdjustmentLineInput(item.Id, 3m) },
             allowAboveThreshold: true);
 
         Assert.StartsWith("ADJ-", result.AdjustmentNo);
@@ -99,7 +100,83 @@ public class InventoryDocumentTests
     }
 
     [Fact]
-    public async Task Transfer_is_saved_as_a_draft_and_posting_moves_stock_at_the_source_cost()
+    public async Task Opening_adjustment_adds_stock_at_the_entered_cost()
+    {
+        using var db = _database.CreateContext();
+        var item = await StockTestData.CreateItemAsync(db);
+        var warehouse = await StockTestData.CreateWarehouseAsync(db);
+
+        var stock = new StockService(db, new SettingService(db));
+        var service = CreateAdjustmentService(db, stock);
+
+        // The first stock entry for an item is recorded as an opening adjustment, not a count.
+        var result = await service.PostAsync(
+            warehouse.Id,
+            StockAdjustmentReason.Opening,
+            null,
+            new[] { new AdjustmentLineInput(item.Id, 12m, 8m) },
+            allowAboveThreshold: false);
+
+        Assert.Equal(1, result.LineCount);
+        Assert.Equal(96m, result.TotalValue);
+
+        var balance = await db.StockBalances
+            .SingleAsync(b => b.ItemId == item.Id && b.WarehouseId == warehouse.Id);
+
+        Assert.Equal(12m, balance.QtyOnHand);
+        Assert.Equal(8m, balance.AvgCost);
+
+        var movement = await db.StockMovements
+            .SingleAsync(m => m.ReferenceType == "Adjustment" && m.ReferenceId == result.Id);
+
+        Assert.Equal(MovementType.AdjustmentIn, movement.MovementType);
+        Assert.Equal(12m, movement.QtyBase);
+        Assert.Equal(8m, movement.UnitCost);
+
+        var details = await service.GetAsync(result.Id);
+
+        Assert.Equal("Opening / Balance forward", details!.Reason);
+        Assert.Equal(12m, Assert.Single(details.Lines).DiffQty);
+    }
+
+    [Fact]
+    public async Task Adjustment_cannot_write_off_more_than_the_quantity_on_hand()
+    {
+        using var db = _database.CreateContext();
+        var item = await StockTestData.CreateItemAsync(db);
+        var warehouse = await StockTestData.CreateWarehouseAsync(db);
+
+        var stock = new StockService(db, new SettingService(db));
+        var service = CreateAdjustmentService(db, stock);
+
+        await stock.PostAsync(new StockPostingRequest
+        {
+            ItemId = item.Id,
+            WarehouseId = warehouse.Id,
+            Type = MovementType.OpeningStock,
+            QtyBase = 4m,
+            UnitCost = 2m,
+            ReferenceType = "OpeningStock",
+            ReferenceNo = "OPEN"
+        });
+
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<BusinessException>(() => service.PostAsync(
+            warehouse.Id,
+            StockAdjustmentReason.Theft,
+            null,
+            new[] { new AdjustmentLineInput(item.Id, 5m) },
+            allowAboveThreshold: true));
+
+        var balance = await db.StockBalances
+            .SingleAsync(b => b.ItemId == item.Id && b.WarehouseId == warehouse.Id);
+
+        Assert.Equal(4m, balance.QtyOnHand);
+    }
+
+    [Fact]
+    public async Task Transfer_posts_immediately_and_moves_stock_at_the_source_cost()
     {
         using var db = _database.CreateContext();
         var item = await StockTestData.CreateItemAsync(db);
@@ -123,6 +200,7 @@ public class InventoryDocumentTests
 
         var service = new StockTransferService(db, stock, new DocumentSequenceService(db));
 
+        // The simplified screen posts directly; a partial quantity is allowed.
         var created = await service.CreateAsync(
             from.Id,
             to.Id,
@@ -131,15 +209,11 @@ public class InventoryDocumentTests
 
         Assert.StartsWith("TRF-", created.TransferNo);
 
-        var draft = await service.GetAsync(created.Id);
+        var posted = await service.GetAsync(created.Id);
 
-        Assert.NotNull(draft);
-        Assert.Equal(StockDocumentStatus.Draft, draft!.Status);
-        Assert.Equal(4m, draft.TotalQty);
-
-        var transferNo = await service.PostAsync(created.Id);
-
-        Assert.Equal(created.TransferNo, transferNo);
+        Assert.NotNull(posted);
+        Assert.Equal(StockDocumentStatus.Posted, posted!.Status);
+        Assert.Equal(4m, posted.TotalQty);
 
         var balances = await db.StockBalances
             .Where(b => b.ItemId == item.Id)
@@ -161,12 +235,51 @@ public class InventoryDocumentTests
         Assert.Equal(4m, movements[1].QtyBase);
         Assert.Equal(5m, movements[1].UnitCost);
 
-        var posted = await service.GetAsync(created.Id);
-
-        Assert.Equal(StockDocumentStatus.Posted, posted!.Status);
         Assert.Equal(5m, Assert.Single(posted.Lines).UnitCost);
+    }
 
-        await Assert.ThrowsAsync<BusinessException>(() => service.PostAsync(created.Id));
+    [Fact]
+    public async Task Transfer_cannot_move_more_than_the_source_quantity()
+    {
+        using var db = _database.CreateContext();
+        var item = await StockTestData.CreateItemAsync(db);
+        var from = await StockTestData.CreateWarehouseAsync(db);
+        var to = await StockTestData.CreateWarehouseAsync(db);
+
+        var stock = new StockService(db, new SettingService(db));
+
+        await stock.PostAsync(new StockPostingRequest
+        {
+            ItemId = item.Id,
+            WarehouseId = from.Id,
+            Type = MovementType.OpeningStock,
+            QtyBase = 3m,
+            UnitCost = 5m,
+            ReferenceType = "OpeningStock",
+            ReferenceNo = "OPEN"
+        });
+
+        await db.SaveChangesAsync();
+
+        var service = new StockTransferService(db, stock, new DocumentSequenceService(db));
+        var transfersBefore = await db.StockTransfers.CountAsync();
+
+        await Assert.ThrowsAsync<BusinessException>(() => service.CreateAsync(
+            from.Id,
+            to.Id,
+            null,
+            new[] { new TransferLineInput(item.Id, 4m) }));
+
+        var balances = await db.StockBalances
+            .Where(b => b.ItemId == item.Id)
+            .ToDictionaryAsync(b => b.WarehouseId);
+
+        Assert.Equal(3m, balances[from.Id].QtyOnHand);
+        Assert.False(balances.ContainsKey(to.Id));
+        Assert.Equal(transfersBefore, await db.StockTransfers.CountAsync());
+        Assert.Empty(await db.StockMovements
+            .Where(m => m.ItemId == item.Id && m.ReferenceType == "Transfer")
+            .ToListAsync());
     }
 
     [Fact]

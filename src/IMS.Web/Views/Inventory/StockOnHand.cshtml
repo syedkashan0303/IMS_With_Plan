@@ -63,6 +63,12 @@
     }
 </div>
 
+<div class="alert alert-info d-flex align-items-center">
+    <i class="bi bi-info-circle me-2"></i>
+    Use <strong>Edit</strong> on a row to move that item's stock to another warehouse. Quantities are
+    never edited directly; every change is written to the stock ledger.
+</div>
+
 <div class="card">
     <div class="card-header">
         <h3 class="card-title mb-0"><i class="bi bi-boxes me-2"></i>Stock on Hand</h3>
@@ -73,4 +79,5 @@
 </div>
 
 <div id="ims-urls" hidden
-     data-stock-ledger-url="@Url.Action("StockLedger", "Inventory")"></div>
+     ims-permission="Inventory.Transfer"
+     data-transfer-create-url="@Url.Action("TransferCreate", "Inventory")"></div>

@@ -66,7 +66,7 @@
             case 'warehouseActions': return 'warehouseEditUrl';
             case 'supplierActions': return 'supplierEditUrl';
             case 'customerActions': return 'customerEditUrl';
-            case 'stockOnHandActions': return 'stockLedgerUrl';
+            case 'stockOnHandActions': return 'transferCreateUrl';
             case 'adjustmentActions': return 'adjustmentDetailsUrl';
             case 'transferActions': return 'transferDetailsUrl';
             case 'poActions': return 'poDetailsUrl';
@@ -241,14 +241,14 @@
         },
         stockOnHandActions: function (data, type, row) {
             var u = urls();
-            if (!u.stockLedgerUrl) {
+            if (!u.transferCreateUrl) {
                 return '';
             }
 
-            return '<a class="btn btn-sm btn-outline-secondary" title="Stock ledger" href="' +
-                escapeHtml(u.stockLedgerUrl) + '?itemId=' + encodeURIComponent(row.itemId) +
-                '&warehouseId=' + encodeURIComponent(row.warehouseId || '') + '">' +
-                '<i class="bi bi-journal-text"></i></a>';
+            return '<a class="btn btn-sm btn-outline-primary" title="Move stock to another warehouse" href="' +
+                escapeHtml(u.transferCreateUrl) + '?itemId=' + encodeURIComponent(row.itemId) +
+                '&fromWarehouseId=' + encodeURIComponent(row.warehouseId || '') + '">' +
+                '<i class="bi bi-pencil"></i></a>';
         },
         adjustmentActions: function (data, type, row) {
             var u = urls();

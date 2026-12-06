@@ -1,0 +1,78 @@
+@model AdjustmentViewModel
+
+@if (Model.Lines.Count == 0)
+{
+    <div class="card">
+        <div class="card-body">
+            <div class="alert alert-info mb-0">
+                This warehouse has no active items to adjust.
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card">
+        <div class="card-header d-flex flex-wrap align-items-center gap-2">
+            <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Items</h3>
+            <div class="ms-auto" style="min-width: 260px;">
+                <label class="visually-hidden" for="adjustment-filter">Filter items</label>
+                <input id="adjustment-filter" class="form-control form-control-sm"
+                       placeholder="Filter item code or name..." autocomplete="off" />
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0" id="adjustment-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col">Item</th>
+                            <th scope="col" class="text-center" style="width: 90px;">Base UoM</th>
+                            <th scope="col" class="text-end" style="width: 120px;">On hand</th>
+                            <th scope="col" class="text-end" style="width: 150px;">Quantity</th>
+                            <th scope="col" class="text-end" style="width: 150px;">Unit cost (opening)</th>
+                            <th scope="col" class="text-end" style="width: 120px;">Effect</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < Model.Lines.Count; i++)
+                        {
+                            var line = Model.Lines[i];
+                            <tr data-search="@($"{line.Code} {line.Name}".ToLowerInvariant())"
+                                data-system="@line.SystemQty.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                                <td>
+                                    <input type="hidden" name="Lines[@i].ItemId" value="@line.ItemId" />
+                                    <div class="fw-semibold">@line.Code</div>
+                                    <div class="text-body-secondary small">@line.Name</div>
+                                </td>
+                                <td class="text-center">@line.BaseUom</td>
+                                <td class="text-end">@line.SystemQty.ToString("0.####")</td>
+                                <td class="text-end">
+                                    <input name="Lines[@i].Qty" type="number" min="0" step="0.0001"
+                                           inputmode="decimal" value="@(line.Qty?.ToString("0.####"))"
+                                           class="form-control form-control-sm text-end adjustment-qty" />
+                                </td>
+                                <td class="text-end">
+                                    <input name="Lines[@i].UnitCost" type="number" min="0" step="0.0001"
+                                           inputmode="decimal"
+                                           value="@line.UnitCost.ToString("0.####")"
+                                           class="form-control form-control-sm text-end adjustment-cost"
+                                           title="Used only for Opening / Balance forward." />
+                                </td>
+                                <td class="text-end adjustment-effect">
+                                    <span class="text-body-secondary">&mdash;</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr>
+                            <th colspan="4" class="text-end">Items adjusted</th>
+                            <th colspan="2" class="text-end"><span id="adjustment-count">0</span></th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+}

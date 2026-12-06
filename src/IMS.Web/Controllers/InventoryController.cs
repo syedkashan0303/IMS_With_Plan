@@ -294,9 +294,23 @@ public class InventoryController : Controller
     [HasPermission(PermissionNames.InventoryAdjust)]
     public async Task<IActionResult> AdjustmentCreate(int? warehouseId)
     {
-        SetHeader("New stock adjustment");
+        SetHeader("Stock adjustment");
 
         return View(await BuildAdjustmentModelAsync(warehouseId, null));
+    }
+
+    /// <summary>
+    /// Reloads the item sheet for a warehouse through an AJAX POST. Search/lookup data never travels
+    /// over a GET request.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.InventoryAdjust)]
+    public async Task<IActionResult> AdjustmentSheet(AdjustmentSheetRequest request)
+    {
+        var model = await BuildAdjustmentModelAsync(request.WarehouseId, null);
+
+        return PartialView("_AdjustmentSheet", model);
     }
 
     [HttpPost]
@@ -305,7 +319,22 @@ public class InventoryController : Controller
     [HasPermission(PermissionNames.InventoryAdjust)]
     public async Task<IActionResult> AdjustmentCreate(AdjustmentViewModel model)
     {
-        SetHeader("New stock adjustment");
+        SetHeader("Stock adjustment");
+
+        if (model.Reason is null)
+        {
+            ModelState.AddModelError(nameof(model.Reason), "Select a reason for the adjustment.");
+        }
+
+        var lines = model.Lines
+            .Where(line => line.Qty is > 0)
+            .Select(line => new AdjustmentLineInput(line.ItemId, line.Qty!.Value, line.UnitCost))
+            .ToList();
+
+        if (lines.Count == 0)
+        {
+            ModelState.AddModelError(string.Empty, "Enter a quantity for at least one item.");
+        }
 
         if (!ModelState.IsValid || model.Reason is null)
         {
@@ -314,11 +343,6 @@ public class InventoryController : Controller
 
         try
         {
-            var lines = model.Lines
-                .Where(line => line.CountedQty.HasValue)
-                .Select(line => new AdjustmentLineInput(line.ItemId, line.CountedQty!.Value))
-                .ToList();
-
             var result = await _adjustmentService.PostAsync(
                 model.WarehouseId,
                 model.Reason.Value,
@@ -413,11 +437,11 @@ public class InventoryController : Controller
     [HttpGet]
     [Route("Inventory/TransferCreate")]
     [HasPermission(PermissionNames.InventoryTransfer)]
-    public async Task<IActionResult> TransferCreate(int? fromWarehouseId, int? toWarehouseId)
+    public async Task<IActionResult> TransferCreate(int? itemId, int? fromWarehouseId, int? toWarehouseId)
     {
-        SetHeader("New stock transfer");
+        SetHeader("Move stock");
 
-        return View(await BuildTransferModelAsync(fromWarehouseId, toWarehouseId, null));
+        return View(await BuildTransferModelAsync(itemId, fromWarehouseId, toWarehouseId, null));
     }
 
     [HttpPost]
@@ -426,34 +450,37 @@ public class InventoryController : Controller
     [HasPermission(PermissionNames.InventoryTransfer)]
     public async Task<IActionResult> TransferCreate(TransferCreateViewModel model)
     {
-        SetHeader("New stock transfer");
+        SetHeader("Move stock");
 
-        if (!ModelState.IsValid)
+        if (!ModelState.IsValid || model.QtyBase is null or <= 0)
         {
-            return View(await BuildTransferModelAsync(model.FromWarehouseId, model.ToWarehouseId, model));
+            return View(await BuildTransferModelAsync(
+                model.ItemId,
+                model.FromWarehouseId,
+                model.ToWarehouseId,
+                model));
         }
 
         try
         {
-            var lines = model.Lines
-                .Where(line => line.QtyBase is > 0)
-                .Select(line => new TransferLineInput(line.ItemId, line.QtyBase!.Value))
-                .ToList();
-
             var result = await _transferService.CreateAsync(
                 model.FromWarehouseId,
                 model.ToWarehouseId,
                 model.Remarks,
-                lines);
+                new[] { new TransferLineInput(model.ItemId, model.QtyBase.Value) });
 
-            TempData.ToastSuccess($"Transfer {result.TransferNo} was saved as a draft. Post it to move the stock.");
+            TempData.ToastSuccess($"Stock moved successfully ({result.TransferNo}).");
 
-            return RedirectToAction(nameof(TransferDetails), new { id = result.Id });
+            return RedirectToAction(nameof(StockOnHand));
         }
         catch (BusinessException exception)
         {
             ModelState.AddModelError(string.Empty, exception.Message);
-            return View(await BuildTransferModelAsync(model.FromWarehouseId, model.ToWarehouseId, model));
+            return View(await BuildTransferModelAsync(
+                model.ItemId,
+                model.FromWarehouseId,
+                model.ToWarehouseId,
+                model));
         }
     }
 
@@ -682,22 +709,31 @@ public class InventoryController : Controller
         }
 
         var entered = posted?.Lines
-            .Where(line => line.CountedQty.HasValue)
+            .Where(line => line.Qty is > 0)
             .GroupBy(line => line.ItemId)
-            .ToDictionary(group => group.Key, group => group.First().CountedQty);
+            .ToDictionary(group => group.Key, group => group.First());
 
         model.Lines = entry.Rows
-            .Select(row => new AdjustmentLineViewModel
+            .Select(row =>
             {
-                ItemId = row.ItemId,
-                Code = row.Code,
-                Name = row.Name,
-                BaseUom = row.BaseUom,
-                SystemQty = row.SystemQty,
-                AvgCost = row.AvgCost,
-                CountedQty = entered is not null && entered.TryGetValue(row.ItemId, out var counted)
-                    ? counted
-                    : null
+                AdjustmentLineViewModel? typed = null;
+
+                if (entered is not null && entered.TryGetValue(row.ItemId, out var found))
+                {
+                    typed = found;
+                }
+
+                return new AdjustmentLineViewModel
+                {
+                    ItemId = row.ItemId,
+                    Code = row.Code,
+                    Name = row.Name,
+                    BaseUom = row.BaseUom,
+                    SystemQty = row.SystemQty,
+                    AvgCost = row.AvgCost,
+                    Qty = typed?.Qty,
+                    UnitCost = typed?.UnitCost ?? (model.ShowCost ? row.AvgCost : 0m)
+                };
             })
             .ToList();
 
@@ -705,60 +741,51 @@ public class InventoryController : Controller
     }
 
     private async Task<TransferCreateViewModel> BuildTransferModelAsync(
+        int? itemId,
         int? fromWarehouseId,
         int? toWarehouseId,
         TransferCreateViewModel? posted)
     {
         var warehouses = await _warehouseService.GetAllAsync();
 
-        var from = fromWarehouseId ?? posted?.FromWarehouseId ?? warehouses.FirstOrDefault()?.Id ?? 0;
-        var to = toWarehouseId ?? posted?.ToWarehouseId
-            ?? warehouses.FirstOrDefault(w => w.Id != from)?.Id
-            ?? 0;
+        var from = fromWarehouseId ?? posted?.FromWarehouseId ?? 0;
 
         var model = new TransferCreateViewModel
         {
             FromWarehouseId = from,
-            ToWarehouseId = to,
+            ToWarehouseId = toWarehouseId ?? posted?.ToWarehouseId
+                ?? warehouses.FirstOrDefault(w => w.Id != from)?.Id
+                ?? 0,
+            ItemId = itemId ?? posted?.ItemId ?? 0,
+            QtyBase = posted?.QtyBase,
             Remarks = posted?.Remarks,
             Warehouses = warehouses,
             ShowCost = await CanViewCostAsync()
         };
 
-        // A transfer needs two warehouses, so there is no entry sheet to load until a second exists.
-        if (from <= 0 || warehouses.Count < 2)
+        if (model.ItemId <= 0 || from <= 0)
         {
             return model;
         }
-
-        IReadOnlyList<TransferEntryRow> rows;
 
         try
         {
-            rows = await _transferService.GetEntryAsync(from);
+            var rows = await _transferService.GetEntryAsync(from);
+            var row = rows.FirstOrDefault(r => r.ItemId == model.ItemId);
+
+            if (row is not null)
+            {
+                model.Code = row.Code;
+                model.Name = row.Name;
+                model.BaseUom = row.BaseUom;
+                model.QtyOnHand = row.QtyOnHand;
+                model.AvgCost = row.AvgCost;
+            }
         }
         catch (BusinessException)
         {
-            return model;
+            // The warehouse disappeared between requests; the view shows the missing-data alert.
         }
-
-        var entered = posted?.Lines
-            .Where(line => line.QtyBase is > 0)
-            .GroupBy(line => line.ItemId)
-            .ToDictionary(group => group.Key, group => group.First().QtyBase);
-
-        model.Lines = rows
-            .Select(row => new TransferLineViewModel
-            {
-                ItemId = row.ItemId,
-                Code = row.Code,
-                Name = row.Name,
-                BaseUom = row.BaseUom,
-                QtyOnHand = row.QtyOnHand,
-                AvgCost = row.AvgCost,
-                QtyBase = entered is not null && entered.TryGetValue(row.ItemId, out var qty) ? qty : null
-            })
-            .ToList();
 
         return model;
     }

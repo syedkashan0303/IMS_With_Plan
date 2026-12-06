@@ -9,6 +9,7 @@ public static class EnumDisplayNames
         StockAdjustmentReason.CountError => "Count error",
         StockAdjustmentReason.Theft => "Theft",
         StockAdjustmentReason.Other => "Other",
+        StockAdjustmentReason.Opening => "Opening / Balance forward",
         _ => reason.ToString()
     };
 

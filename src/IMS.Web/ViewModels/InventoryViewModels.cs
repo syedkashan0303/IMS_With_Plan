@@ -100,7 +100,7 @@ public sealed class AdjustmentListViewModel
     public bool ShowCost { get; init; }
 }
 
-/// <summary>Physical count sheet of one warehouse (plan §8.3).</summary>
+/// <summary>Stock adjustment entry: write off damaged/theft stock or record an opening balance.</summary>
 public sealed class AdjustmentViewModel
 {
     [Range(1, int.MaxValue, ErrorMessage = "Select a warehouse.")]
@@ -122,6 +122,12 @@ public sealed class AdjustmentViewModel
     public List<AdjustmentLineViewModel> Lines { get; set; } = new();
 }
 
+/// <summary>Request used by the AJAX call that loads the item sheet for a warehouse.</summary>
+public sealed class AdjustmentSheetRequest
+{
+    public int WarehouseId { get; set; }
+}
+
 public sealed class AdjustmentLineViewModel
 {
     public int ItemId { get; set; }
@@ -132,17 +138,26 @@ public sealed class AdjustmentLineViewModel
 
     public string BaseUom { get; set; } = string.Empty;
 
+    /// <summary>Current quantity on hand before the adjustment (read only).</summary>
     public decimal SystemQty { get; set; }
 
     public decimal AvgCost { get; set; }
 
-    /// <summary>Empty means the item was not counted, so it is skipped when posting.</summary>
+    /// <summary>Quantity to add (opening) or write off. Empty means the item is not adjusted.</summary>
     [Range(
         typeof(decimal),
         "0",
         "99999999999999.9999",
-        ErrorMessage = "Counted quantity cannot be negative.")]
-    public decimal? CountedQty { get; set; }
+        ErrorMessage = "Quantity cannot be negative.")]
+    public decimal? Qty { get; set; }
+
+    /// <summary>Cost per base unit; used only when the reason is Opening / Balance forward.</summary>
+    [Range(
+        typeof(decimal),
+        "0",
+        "99999999999999.9999",
+        ErrorMessage = "Unit cost cannot be negative.")]
+    public decimal UnitCost { get; set; }
 }
 
 public sealed class AdjustmentDetailsViewModel
@@ -158,7 +173,10 @@ public sealed class TransferListViewModel
     public FilterBarModel Filter { get; init; } = new();
 }
 
-/// <summary>New stock transfer entry (plan §8.3).</summary>
+/// <summary>
+/// Move stock of one item from its current warehouse to another warehouse. The transfer posts
+/// immediately; there is no draft or approval step.
+/// </summary>
 public sealed class TransferCreateViewModel
 {
     [Range(1, int.MaxValue, ErrorMessage = "Select a source warehouse.")]
@@ -167,18 +185,7 @@ public sealed class TransferCreateViewModel
     [Range(1, int.MaxValue, ErrorMessage = "Select a destination warehouse.")]
     public int ToWarehouseId { get; set; }
 
-    [StringLength(500, ErrorMessage = "Remarks cannot be longer than 500 characters.")]
-    public string? Remarks { get; set; }
-
-    public IReadOnlyList<Warehouse> Warehouses { get; set; } = Array.Empty<Warehouse>();
-
-    public bool ShowCost { get; set; }
-
-    public List<TransferLineViewModel> Lines { get; set; } = new();
-}
-
-public sealed class TransferLineViewModel
-{
+    [Range(1, int.MaxValue, ErrorMessage = "The item could not be determined.")]
     public int ItemId { get; set; }
 
     public string Code { get; set; } = string.Empty;
@@ -187,17 +194,25 @@ public sealed class TransferLineViewModel
 
     public string BaseUom { get; set; } = string.Empty;
 
+    /// <summary>Quantity available in the source warehouse (read only).</summary>
     public decimal QtyOnHand { get; set; }
 
     public decimal AvgCost { get; set; }
 
-    /// <summary>Empty means the item is not part of this transfer.</summary>
+    [Required(ErrorMessage = "Enter the quantity to move.")]
     [Range(
         typeof(decimal),
-        "0",
+        "0.0001",
         "99999999999999.9999",
-        ErrorMessage = "Transfer quantity cannot be negative.")]
+        ErrorMessage = "Quantity must be greater than zero.")]
     public decimal? QtyBase { get; set; }
+
+    [StringLength(500, ErrorMessage = "Remarks cannot be longer than 500 characters.")]
+    public string? Remarks { get; set; }
+
+    public IReadOnlyList<Warehouse> Warehouses { get; set; } = Array.Empty<Warehouse>();
+
+    public bool ShowCost { get; set; }
 }
 
 public sealed class TransferDetailsViewModel

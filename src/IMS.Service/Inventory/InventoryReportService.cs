@@ -24,6 +24,7 @@ public sealed class StockOnHandQuery
 
 public sealed record StockOnHandRow(
     int ItemId,
+    int WarehouseId,
     string Code,
     string Name,
     string Category,
@@ -153,7 +154,18 @@ public class InventoryReportService : IInventoryReportService
         bool includeCost,
         CancellationToken cancellationToken = default)
     {
-        var rows = ApplyStockOnHandSort(BuildStockOnHandQuery(query, includeCost), query);
+        var rows = ApplyStockOnHandSort(BuildStockOnHandSource(query), query)
+            .Select(x => new StockOnHandRow(
+                x.ItemId,
+                x.WarehouseId,
+                x.Code,
+                x.Name,
+                x.Category,
+                x.Warehouse,
+                x.BaseUom,
+                x.QtyOnHand,
+                includeCost ? x.AvgCost : 0m,
+                includeCost ? x.Value : 0m));
 
         return await rows.ToPagedListAsync(query.PageIndex, query.PageSize, cancellationToken);
     }
@@ -163,17 +175,26 @@ public class InventoryReportService : IInventoryReportService
         bool includeCost,
         CancellationToken cancellationToken = default)
     {
-        var rows = BuildStockOnHandQuery(query, includeCost);
+        var source = BuildStockOnHandSource(query);
 
-        var summary = await rows
-            .GroupBy(_ => 1)
-            .Select(g => new StockOnHandSummary(
-                g.Select(r => r.ItemId).Distinct().Count(),
-                g.Sum(r => r.QtyOnHand),
-                g.Sum(r => r.Value)))
-            .FirstOrDefaultAsync(cancellationToken);
+        var itemCount = await source
+            .Select(x => x.ItemId)
+            .Distinct()
+            .CountAsync(cancellationToken);
 
-        return summary ?? new StockOnHandSummary(0, 0m, 0m);
+        if (itemCount == 0)
+        {
+            return new StockOnHandSummary(0, 0m, 0m);
+        }
+
+        // Scalar aggregates keep the SQL simple: a constant GroupBy over the joined/projected
+        // rows is not translatable by Npgsql.
+        var totalQty = await source.SumAsync(x => (decimal?)x.QtyOnHand, cancellationToken) ?? 0m;
+        var totalValue = includeCost
+            ? await source.SumAsync(x => (decimal?)x.Value, cancellationToken) ?? 0m
+            : 0m;
+
+        return new StockOnHandSummary(itemCount, totalQty, totalValue);
     }
 
     public async Task<StockLedgerPage> GetLedgerAsync(
@@ -264,19 +285,16 @@ public class InventoryReportService : IInventoryReportService
         LowStockQuery query,
         CancellationToken cancellationToken = default)
     {
-        var rows = BuildLowStockQuery(query);
-
-        rows = (query.SortColumn?.ToLowerInvariant(), query.SortDirection?.ToLowerInvariant()) switch
-        {
-            ("name", "desc") => rows.OrderByDescending(r => r.Name).ThenBy(r => r.Code),
-            ("name", _) => rows.OrderBy(r => r.Name).ThenBy(r => r.Code),
-            ("qty", "desc") => rows.OrderByDescending(r => r.QtyOnHand).ThenBy(r => r.Code),
-            ("qty", _) => rows.OrderBy(r => r.QtyOnHand).ThenBy(r => r.Code),
-            ("reorderlevel", "desc") => rows.OrderByDescending(r => r.ReorderLevel).ThenBy(r => r.Code),
-            ("reorderlevel", _) => rows.OrderBy(r => r.ReorderLevel).ThenBy(r => r.Code),
-            ("code", "desc") => rows.OrderByDescending(r => r.Code),
-            _ => rows.OrderBy(r => r.Code)
-        };
+        var rows = ApplyLowStockSort(BuildLowStockSource(query), query)
+            .Select(x => new LowStockRow(
+                x.ItemId,
+                x.Code,
+                x.Name,
+                x.Category,
+                x.BaseUom,
+                x.QtyOnHand,
+                x.ReorderLevel,
+                x.ReorderQty));
 
         return await rows.ToPagedListAsync(query.PageIndex, query.PageSize, cancellationToken);
     }
@@ -287,11 +305,16 @@ public class InventoryReportService : IInventoryReportService
     {
         take = Math.Clamp(take, 1, 100);
 
-        return await BuildLowStockQuery(new LowStockQuery())
-            .OrderBy(r => r.QtyOnHand)
-            .ThenBy(r => r.Code)
-            .Take(take)
-            .ToListAsync(cancellationToken);
+        var page = await GetLowStockAsync(
+            new LowStockQuery
+            {
+                PageSize = take,
+                SortColumn = "qtyOnHand",
+                SortDirection = "asc"
+            },
+            cancellationToken);
+
+        return page.ToList();
     }
 
     public async Task<IReadOnlyList<InventoryItemOption>> GetItemOptionsAsync(
@@ -307,12 +330,16 @@ public class InventoryReportService : IInventoryReportService
                 i.BaseUom != null ? i.BaseUom.Name : string.Empty))
             .ToListAsync(cancellationToken);
 
-    private IQueryable<StockOnHandRow> BuildStockOnHandQuery(StockOnHandQuery query, bool includeCost)
+    private IQueryable<StockOnHandSource> BuildStockOnHandSource(StockOnHandQuery query)
     {
         var balances = from b in _dbContext.StockBalances.AsNoTracking()
                        join i in _dbContext.Items on b.ItemId equals i.Id
                        join w in _dbContext.Warehouses on b.WarehouseId equals w.Id
-                       select new { b, i, w };
+                       join c in _dbContext.ItemCategories on i.CategoryId equals c.Id into categories
+                       from c in categories.DefaultIfEmpty()
+                       join u in _dbContext.UnitsOfMeasure on i.BaseUomId equals u.Id into uoms
+                       from u in uoms.DefaultIfEmpty()
+                       select new { b, i, w, c, u };
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
@@ -330,35 +357,44 @@ public class InventoryReportService : IInventoryReportService
             balances = balances.Where(x => x.b.WarehouseId == query.WarehouseId.Value);
         }
 
-        return balances.Select(x => new StockOnHandRow(
-            x.i.Id,
-            x.i.Code,
-            x.i.Name,
-            x.i.Category != null ? x.i.Category.Name : string.Empty,
-            x.w.Name,
-            x.i.BaseUom != null ? x.i.BaseUom.Name : string.Empty,
-            x.b.QtyOnHand,
-            includeCost ? x.b.AvgCost : 0m,
-            includeCost ? x.b.QtyOnHand * x.b.AvgCost : 0m));
+        // A balance row can remain at zero after stock was fully issued. The screen shows only
+        // stock that actually exists, so zero (and empty) rows are hidden.
+        balances = balances.Where(x => x.b.QtyOnHand != 0m);
+
+        return balances.Select(x => new StockOnHandSource
+        {
+            ItemId = x.i.Id,
+            WarehouseId = x.w.Id,
+            Code = x.i.Code,
+            Name = x.i.Name,
+            Category = x.c != null ? x.c.Name : string.Empty,
+            Warehouse = x.w.Name,
+            BaseUom = x.u != null ? x.u.Name : string.Empty,
+            QtyOnHand = x.b.QtyOnHand,
+            AvgCost = x.b.AvgCost,
+            Value = x.b.QtyOnHand * x.b.AvgCost
+        });
     }
 
-    private IQueryable<LowStockRow> BuildLowStockQuery(LowStockQuery query)
+    private IQueryable<LowStockSource> BuildLowStockSource(LowStockQuery query)
     {
-        var totals = _dbContext.StockBalances
-            .AsNoTracking()
-            .GroupBy(b => b.ItemId)
-            .Select(g => new { ItemId = g.Key, Qty = g.Sum(b => b.QtyOnHand) });
-
+        // An item without balance rows counts as zero on hand, so the total is coalesced per item
+        // with a correlated aggregate. A left join over a grouped subquery cannot be filtered here
+        // (Npgsql cannot translate the conditional comparison in the WHERE clause).
         var items = from i in _dbContext.Items.AsNoTracking()
                     join u in _dbContext.UnitsOfMeasure on i.BaseUomId equals u.Id
-                    join t in totals on i.Id equals t.ItemId into totalsForItem
-                    from t in totalsForItem.DefaultIfEmpty()
-                    where i.IsActive && i.ReorderLevel > 0
+                    join c in _dbContext.ItemCategories on i.CategoryId equals c.Id into categories
+                    from c in categories.DefaultIfEmpty()
+                    let qty = _dbContext.StockBalances
+                        .Where(b => b.ItemId == i.Id)
+                        .Sum(b => (decimal?)b.QtyOnHand) ?? 0m
+                    where i.IsActive && i.ReorderLevel > 0 && qty <= i.ReorderLevel
                     select new
                     {
                         i,
                         u,
-                        Qty = t == null ? 0m : t.Qty
+                        c,
+                        Qty = qty
                     };
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -372,21 +408,61 @@ public class InventoryReportService : IInventoryReportService
             items = items.Where(x => x.i.CategoryId == query.CategoryId.Value);
         }
 
-        return items
-            .Where(x => x.Qty <= x.i.ReorderLevel)
-            .Select(x => new LowStockRow(
-                x.i.Id,
-                x.i.Code,
-                x.i.Name,
-                x.i.Category != null ? x.i.Category.Name : string.Empty,
-                x.u.Name,
-                x.Qty,
-                x.i.ReorderLevel,
-                x.i.ReorderQty));
+        return items.Select(x => new LowStockSource
+        {
+            ItemId = x.i.Id,
+            Code = x.i.Code,
+            Name = x.i.Name,
+            Category = x.c != null ? x.c.Name : string.Empty,
+            BaseUom = x.u.Name,
+            QtyOnHand = x.Qty,
+            ReorderLevel = x.i.ReorderLevel,
+            ReorderQty = x.i.ReorderQty
+        });
     }
 
-    private static IQueryable<StockOnHandRow> ApplyStockOnHandSort(
-        IQueryable<StockOnHandRow> rows,
+    private static IQueryable<LowStockSource> ApplyLowStockSort(
+        IQueryable<LowStockSource> rows,
+        LowStockQuery query) =>
+        (query.SortColumn?.ToLowerInvariant(), query.SortDirection?.ToLowerInvariant()) switch
+        {
+            ("name", "desc") => rows.OrderByDescending(r => r.Name).ThenBy(r => r.Code),
+            ("name", _) => rows.OrderBy(r => r.Name).ThenBy(r => r.Code),
+            ("qtyonhand" or "qty", "desc") => rows.OrderByDescending(r => r.QtyOnHand).ThenBy(r => r.Code),
+            ("qtyonhand" or "qty", _) => rows.OrderBy(r => r.QtyOnHand).ThenBy(r => r.Code),
+            ("reorderlevel", "desc") => rows.OrderByDescending(r => r.ReorderLevel).ThenBy(r => r.Code),
+            ("reorderlevel", _) => rows.OrderBy(r => r.ReorderLevel).ThenBy(r => r.Code),
+            ("reorderqty", "desc") => rows.OrderByDescending(r => r.ReorderQty).ThenBy(r => r.Code),
+            ("reorderqty", _) => rows.OrderBy(r => r.ReorderQty).ThenBy(r => r.Code),
+            ("code", "desc") => rows.OrderByDescending(r => r.Code),
+            _ => rows.OrderBy(r => r.Code)
+        };
+
+    /// <summary>
+    /// Flat shape of a low-stock row before it is mapped to the report record. Ordering is applied
+    /// to this projection because ordering a record constructor projection is not translatable.
+    /// </summary>
+    private sealed class LowStockSource
+    {
+        public int ItemId { get; set; }
+
+        public string Code { get; set; } = string.Empty;
+
+        public string Name { get; set; } = string.Empty;
+
+        public string Category { get; set; } = string.Empty;
+
+        public string BaseUom { get; set; } = string.Empty;
+
+        public decimal QtyOnHand { get; set; }
+
+        public decimal ReorderLevel { get; set; }
+
+        public decimal ReorderQty { get; set; }
+    }
+
+    private static IQueryable<StockOnHandSource> ApplyStockOnHandSort(
+        IQueryable<StockOnHandSource> rows,
         StockOnHandQuery query) =>
         (query.SortColumn?.ToLowerInvariant(), query.SortDirection?.ToLowerInvariant()) switch
         {
@@ -396,8 +472,8 @@ public class InventoryReportService : IInventoryReportService
             ("category", _) => rows.OrderBy(r => r.Category).ThenBy(r => r.Code),
             ("warehouse", "desc") => rows.OrderByDescending(r => r.Warehouse).ThenBy(r => r.Code),
             ("warehouse", _) => rows.OrderBy(r => r.Warehouse).ThenBy(r => r.Code),
-            ("qty", "desc") => rows.OrderByDescending(r => r.QtyOnHand).ThenBy(r => r.Code),
-            ("qty", _) => rows.OrderBy(r => r.QtyOnHand).ThenBy(r => r.Code),
+            ("qtyonhand" or "qty", "desc") => rows.OrderByDescending(r => r.QtyOnHand).ThenBy(r => r.Code),
+            ("qtyonhand" or "qty", _) => rows.OrderBy(r => r.QtyOnHand).ThenBy(r => r.Code),
             ("avgcost", "desc") => rows.OrderByDescending(r => r.AvgCost).ThenBy(r => r.Code),
             ("avgcost", _) => rows.OrderBy(r => r.AvgCost).ThenBy(r => r.Code),
             ("value", "desc") => rows.OrderByDescending(r => r.Value).ThenBy(r => r.Code),
@@ -405,4 +481,32 @@ public class InventoryReportService : IInventoryReportService
             ("code", "desc") => rows.OrderByDescending(r => r.Code).ThenBy(r => r.Warehouse),
             _ => rows.OrderBy(r => r.Code).ThenBy(r => r.Warehouse)
         };
+
+    /// <summary>
+    /// Flat shape of a stock-on-hand row before it is mapped to the report record. Ordering is
+    /// applied to this projection because ordering a record constructor projection is not
+    /// translatable by Npgsql.
+    /// </summary>
+    private sealed class StockOnHandSource
+    {
+        public int ItemId { get; set; }
+
+        public int WarehouseId { get; set; }
+
+        public string Code { get; set; } = string.Empty;
+
+        public string Name { get; set; } = string.Empty;
+
+        public string Category { get; set; } = string.Empty;
+
+        public string Warehouse { get; set; } = string.Empty;
+
+        public string BaseUom { get; set; } = string.Empty;
+
+        public decimal QtyOnHand { get; set; }
+
+        public decimal AvgCost { get; set; }
+
+        public decimal Value { get; set; }
+    }
 }

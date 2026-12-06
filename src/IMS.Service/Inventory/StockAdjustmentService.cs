@@ -10,8 +10,12 @@ using Npgsql;
 
 namespace IMS.Service.Inventory;
 
-/// <summary>One counted item entered on the adjustment sheet.</summary>
-public sealed record AdjustmentLineInput(int ItemId, decimal CountedQty);
+/// <summary>
+/// One item entered on the adjustment sheet. <paramref name="Qty"/> is the quantity to add when the
+/// reason is <see cref="StockAdjustmentReason.Opening"/>, or to write off for every other reason.
+/// <paramref name="UnitCost"/> is used only for stock that is added.
+/// </summary>
+public sealed record AdjustmentLineInput(int ItemId, decimal Qty, decimal UnitCost = 0m);
 
 /// <summary>Row of the count sheet for one active item.</summary>
 public sealed record AdjustmentEntryRow(
@@ -84,9 +88,10 @@ public interface IStockAdjustmentService
     Task<AdjustmentEntry> GetEntryAsync(int warehouseId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Posts a physical count. The caller must pass <paramref name="allowAboveThreshold"/> when the
-    /// current user holds <c>Inventory.AdjustApprove</c>; otherwise a value above the configured
-    /// threshold is rejected (plan §8.3).
+    /// Posts an adjustment. <see cref="StockAdjustmentReason.Opening"/> adds stock (first entry or
+    /// balance forward); every other reason writes stock off. The caller must pass
+    /// <paramref name="allowAboveThreshold"/> when the current user holds <c>Inventory.AdjustApprove</c>;
+    /// otherwise a write-off above the configured threshold is rejected (plan §8.3).
     /// </summary>
     Task<AdjustmentPostResult> PostAsync(
         int warehouseId,
@@ -192,7 +197,7 @@ public class StockAdjustmentService : IStockAdjustmentService
 
         if (lines.Count == 0)
         {
-            throw new BusinessException("Enter a counted quantity for at least one item.");
+            throw new BusinessException("Enter a quantity for at least one item.");
         }
 
         if (lines.Count > MaxLines)
@@ -202,9 +207,14 @@ public class StockAdjustmentService : IStockAdjustmentService
 
         foreach (var line in lines)
         {
-            if (line.CountedQty < 0)
+            if (line.Qty <= 0)
             {
-                throw new BusinessException("Counted quantity cannot be negative.");
+                throw new BusinessException("Adjustment quantity must be greater than zero.");
+            }
+
+            if (line.UnitCost < 0)
+            {
+                throw new BusinessException("Unit cost cannot be negative.");
             }
         }
 
@@ -214,7 +224,7 @@ public class StockAdjustmentService : IStockAdjustmentService
 
         if (duplicate is not null)
         {
-            throw new BusinessException("Each item can appear only once on the count sheet.");
+            throw new BusinessException("Each item can appear only once on the adjustment sheet.");
         }
 
         var itemIds = lines.Select(l => l.ItemId).ToArray();
@@ -238,6 +248,7 @@ public class StockAdjustmentService : IStockAdjustmentService
             .Where(b => b.WarehouseId == warehouseId && itemIds.Contains(b.ItemId))
             .ToDictionaryAsync(b => b.ItemId, cancellationToken);
 
+        var isOpening = reason == StockAdjustmentReason.Opening;
         var entries = new List<AdjustmentComputation>();
 
         foreach (var line in lines)
@@ -245,35 +256,41 @@ public class StockAdjustmentService : IStockAdjustmentService
             balances.TryGetValue(line.ItemId, out var balance);
 
             var systemQty = balance?.QtyOnHand ?? 0m;
-            var diff = line.CountedQty - systemQty;
 
-            if (diff == 0)
+            if (!isOpening && line.Qty > systemQty)
             {
-                continue;
+                var code = items.TryGetValue(line.ItemId, out var item) ? item.Code : line.ItemId.ToString();
+
+                throw new BusinessException(
+                    $"Cannot write off {line.Qty:0.####} of item {code}; only {systemQty:0.####} is on hand.");
             }
 
+            // Opening adds stock, every other reason writes it off.
+            var diff = isOpening ? line.Qty : -line.Qty;
+
             var unitCost = balance?.AvgCost ?? 0m;
+
+            if (isOpening && line.UnitCost > 0)
+            {
+                unitCost = line.UnitCost;
+            }
 
             entries.Add(new AdjustmentComputation(
                 line.ItemId,
                 systemQty,
-                line.CountedQty,
+                systemQty + diff,
                 diff,
                 unitCost,
                 Math.Abs(diff) * unitCost));
-        }
-
-        if (entries.Count == 0)
-        {
-            throw new BusinessException(
-                "None of the counted quantities differs from the system quantity. Nothing to post.");
         }
 
         var totalValue = entries.Sum(e => e.Value);
 
         var threshold = await _settingService.GetDecimalAsync(SettingNames.AdjustmentApprovalThreshold);
 
-        if (!allowAboveThreshold && threshold > 0 && totalValue > threshold)
+        // Opening stock is initial data entry, not a correction, so the write-off approval threshold
+        // does not apply to it.
+        if (!isOpening && !allowAboveThreshold && threshold > 0 && totalValue > threshold)
         {
             throw new BusinessException(
                 "This adjustment is above the approval threshold. A manager with the adjustment approval " +

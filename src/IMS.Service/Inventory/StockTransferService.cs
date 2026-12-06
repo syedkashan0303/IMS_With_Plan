@@ -73,6 +73,11 @@ public sealed class TransferSearchQuery
 
 public interface IStockTransferService
 {
+    /// <summary>
+    /// Creates and immediately posts a transfer (no draft step): stock leaves the source warehouse and
+    /// arrives in the destination warehouse in the same transaction. Throws when the source does not
+    /// hold enough stock.
+    /// </summary>
     Task<TransferCreateResult> CreateAsync(
         int fromWarehouseId,
         int toWarehouseId,
@@ -95,8 +100,9 @@ public interface IStockTransferService
 }
 
 /// <summary>
-/// Stock transfers (plan §8.3): Draft → Posted. Posting writes TransferOut and TransferIn for each line
-/// in one transaction, both at the source warehouse's weighted average cost.
+/// Stock transfers (plan §8.3). A transfer created from the Stock on Hand screen posts immediately:
+/// posting writes TransferOut and TransferIn for each line in one transaction, both at the source
+/// warehouse's weighted average cost. <see cref="PostAsync"/> remains for older draft transfers.
 /// </summary>
 public class StockTransferService : IStockTransferService
 {
@@ -182,6 +188,25 @@ public class StockTransferService : IStockTransferService
             throw new BusinessException("An inactive item cannot be transferred.");
         }
 
+        var sourceBalances = await _dbContext.StockBalances
+            .AsNoTracking()
+            .Where(b => b.WarehouseId == fromWarehouseId && itemIds.Contains(b.ItemId))
+            .ToDictionaryAsync(b => b.ItemId, b => b.QtyOnHand, cancellationToken);
+
+        foreach (var line in lines)
+        {
+            sourceBalances.TryGetValue(line.ItemId, out var onHand);
+
+            if (line.QtyBase > onHand)
+            {
+                var code = items.TryGetValue(line.ItemId, out var item) ? item.Code : line.ItemId.ToString();
+
+                throw new BusinessException(
+                    $"Cannot move {line.QtyBase:0.####} of item {code}; only {onHand:0.####} is on hand " +
+                    "in the source warehouse.");
+            }
+        }
+
         await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
 
         try
@@ -215,9 +240,64 @@ public class StockTransferService : IStockTransferService
             }
 
             await _dbContext.SaveChangesAsync(cancellationToken);
+
+            // Post immediately: the simplified Stock on Hand screen has no separate draft step.
+            foreach (var line in transfer.Lines)
+            {
+                var sourceCost = await _dbContext.StockBalances
+                    .AsNoTracking()
+                    .Where(b => b.ItemId == line.ItemId && b.WarehouseId == fromWarehouseId)
+                    .Select(b => (decimal?)b.AvgCost)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                var cost = sourceCost ?? 0m;
+
+                await _stockService.PostAsync(
+                    new StockPostingRequest
+                    {
+                        ItemId = line.ItemId,
+                        WarehouseId = fromWarehouseId,
+                        Type = MovementType.TransferOut,
+                        QtyBase = -line.QtyBase,
+                        Date = transfer.Date,
+                        ReferenceType = "Transfer",
+                        ReferenceId = transfer.Id,
+                        ReferenceNo = transfer.TransferNo,
+                        Remarks = transfer.Remarks
+                    },
+                    cancellationToken);
+
+                await _stockService.PostAsync(
+                    new StockPostingRequest
+                    {
+                        ItemId = line.ItemId,
+                        WarehouseId = toWarehouseId,
+                        Type = MovementType.TransferIn,
+                        QtyBase = line.QtyBase,
+                        UnitCost = cost,
+                        Date = transfer.Date,
+                        ReferenceType = "Transfer",
+                        ReferenceId = transfer.Id,
+                        ReferenceNo = transfer.TransferNo,
+                        Remarks = transfer.Remarks
+                    },
+                    cancellationToken);
+
+                line.UnitCost = cost;
+            }
+
+            transfer.Status = StockDocumentStatus.Posted;
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
             return new TransferCreateResult(transfer.Id, transferNo);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw new BusinessException(
+                "Another user changed this stock at the same time. Reload the page and try again.");
         }
         catch (DbUpdateException exception)
             when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
