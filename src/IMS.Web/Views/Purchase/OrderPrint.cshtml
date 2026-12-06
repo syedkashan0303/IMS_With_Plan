@@ -1,0 +1,156 @@
+@model PurchaseOrderPrintViewModel
+@{
+    Layout = null;
+    var details = Model.Details;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@details.PoNo · Purchase Order</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body class="bg-body-tertiary">
+    <div class="container py-3 d-print-none" style="max-width: 900px;">
+        <div class="d-flex align-items-center justify-content-between">
+            <a asp-action="OrderDetails" asp-route-id="@details.Id" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to purchase order
+            </a>
+            <button type="button" class="btn btn-sm btn-primary" onclick="window.print();">
+                <i class="bi bi-printer me-1"></i>Print purchase order
+            </button>
+        </div>
+    </div>
+
+    <div class="ims-print-sheet card shadow-sm border p-4 p-md-5">
+        <div class="row border-bottom pb-3 mb-4 align-items-start">
+            <div class="col-7">
+                <h2 class="h4 fw-bold mb-1">@Model.CompanyName</h2>
+                @if (!string.IsNullOrWhiteSpace(Model.CompanyAddress))
+                {
+                    <div class="small text-body-secondary">@Model.CompanyAddress</div>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.CompanyPhone))
+                {
+                    <div class="small text-body-secondary">Phone: @Model.CompanyPhone</div>
+                }
+            </div>
+            <div class="col-5 text-end">
+                <h1 class="h4 fw-bold text-uppercase mb-1">Purchase Order</h1>
+                <div class="fw-semibold">@details.PoNo</div>
+                <div class="small text-body-secondary">Status: @details.Status.DisplayName()</div>
+            </div>
+        </div>
+
+        <div class="row mb-4">
+            <div class="col-6">
+                <div class="text-uppercase small fw-semibold text-body-secondary mb-1">Supplier</div>
+                <div class="fw-semibold">
+                    @(string.IsNullOrWhiteSpace(details.SupplierCode) ? details.Supplier : $"{details.SupplierCode} — {details.Supplier}")
+                </div>
+                @if (!string.IsNullOrWhiteSpace(details.SupplierAddress))
+                {
+                    <div class="small">@details.SupplierAddress</div>
+                }
+                @if (!string.IsNullOrWhiteSpace(details.SupplierPhone))
+                {
+                    <div class="small">Phone: @details.SupplierPhone</div>
+                }
+                @if (!string.IsNullOrWhiteSpace(details.SupplierTaxNo))
+                {
+                    <div class="small">Tax / NTN: @details.SupplierTaxNo</div>
+                }
+            </div>
+            <div class="col-6 text-end">
+                <div><span class="text-body-secondary small">Order Date:</span> <strong>@details.OrderDate.ToString("dd MMM yyyy")</strong></div>
+                <div>
+                    <span class="text-body-secondary small">Expected Delivery:</span>
+                    <strong>@(details.ExpectedDate.HasValue ? details.ExpectedDate.Value.ToString("dd MMM yyyy") : "—")</strong>
+                </div>
+                @if (details.ApprovedAtUtc.HasValue)
+                {
+                    <div class="small text-body-secondary mt-1">
+                        Approved: @details.ApprovedAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")
+                        @if (!string.IsNullOrWhiteSpace(details.ApprovedByName))
+                        {
+                            <span>by @details.ApprovedByName</span>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <table class="table table-sm table-bordered align-middle mb-4">
+            <thead class="table-light">
+                <tr>
+                    <th scope="col" style="width: 45px;">#</th>
+                    <th scope="col" style="width: 140px;">Code</th>
+                    <th scope="col">Description</th>
+                    <th scope="col" class="text-center" style="width: 80px;">UoM</th>
+                    <th scope="col" class="text-end" style="width: 95px;">Qty</th>
+                    <th scope="col" class="text-end" style="width: 110px;">Base Qty</th>
+                    <th scope="col" class="text-end" style="width: 110px;">Unit Price</th>
+                    <th scope="col" class="text-end" style="width: 75px;">Tax %</th>
+                    <th scope="col" class="text-end" style="width: 115px;">Line Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (var i = 0; i < details.Lines.Count; i++)
+                {
+                    var line = details.Lines[i];
+                    <tr>
+                        <td>@(i + 1)</td>
+                        <td class="fw-semibold">@line.Code</td>
+                        <td>@line.Name</td>
+                        <td class="text-center">@line.Uom</td>
+                        <td class="text-end">@line.Qty.ToString("0.####")</td>
+                        <td class="text-end">@line.QtyBase.ToString("0.####") @line.BaseUom</td>
+                        <td class="text-end">@line.UnitPrice.ToString("0.0000")</td>
+                        <td class="text-end">@line.TaxPercent.ToString("0.####")</td>
+                        <td class="text-end">@line.LineTotal.ToString("0.00")</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th colspan="8" class="text-end">Subtotal</th>
+                    <th class="text-end">@details.SubTotal.ToString("0.00")</th>
+                </tr>
+                <tr>
+                    <th colspan="8" class="text-end">Tax</th>
+                    <th class="text-end">@details.TaxTotal.ToString("0.00")</th>
+                </tr>
+                <tr class="table-light">
+                    <th colspan="8" class="text-end fs-6">Total</th>
+                    <th class="text-end fs-6">@details.Total.ToString("0.00")</th>
+                </tr>
+            </tfoot>
+        </table>
+
+        @if (!string.IsNullOrWhiteSpace(details.Remarks))
+        {
+            <div class="mb-4">
+                <div class="text-uppercase small fw-semibold text-body-secondary mb-1">Remarks</div>
+                <div class="small border rounded p-2 bg-light">@details.Remarks</div>
+            </div>
+        }
+
+        <div class="row mt-5 pt-4">
+            <div class="col-4 text-center">
+                <div class="border-top pt-2 small text-body-secondary">Prepared By</div>
+            </div>
+            <div class="col-4 text-center">
+                <div class="border-top pt-2 small text-body-secondary">
+                    Approved By @(!string.IsNullOrWhiteSpace(details.ApprovedByName) ? $"({details.ApprovedByName})" : "")
+                </div>
+            </div>
+            <div class="col-4 text-center">
+                <div class="border-top pt-2 small text-body-secondary">Supplier Acknowledgement</div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

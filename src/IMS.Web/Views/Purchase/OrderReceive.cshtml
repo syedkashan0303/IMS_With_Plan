@@ -1,0 +1,423 @@
+@model PurchaseOrderReceiveViewModel
+@using System.Globalization
+@{
+    var prep = Model.Preparation;
+}
+
+@if (prep is null)
+{
+    <div class="card">
+        <div class="card-header d-flex align-items-center">
+            <h3 class="card-title mb-0"><i class="bi bi-box-arrow-in-down me-2"></i>Select purchase order to receive</h3>
+            <div class="ms-auto">
+                <a asp-action="Receipts" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-arrow-left me-1"></i>Back to receipts
+                </a>
+            </div>
+        </div>
+        <div class="card-body">
+            @if (Model.ReceivableOrders.Count == 0)
+            {
+                <div class="text-body-secondary">
+                    There are currently no approved or partially received purchase orders waiting for goods receipt.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col" style="width: 170px;">PO No</th>
+                                <th scope="col" style="width: 130px;">Order date</th>
+                                <th scope="col">Supplier</th>
+                                <th scope="col" style="width: 160px;">Status</th>
+                                <th scope="col" class="text-end" style="width: 150px;">Pending lines</th>
+                                <th scope="col" class="text-end" style="width: 130px;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var po in Model.ReceivableOrders)
+                            {
+                                var badge = po.Status == PurchaseOrderStatus.PartiallyReceived ? "warning" : "primary";
+                                <tr>
+                                    <td class="fw-semibold">@po.PoNo</td>
+                                    <td>@po.OrderDate.ToString("dd MMM yyyy")</td>
+                                    <td>@po.Supplier</td>
+                                    <td><span class="badge text-bg-@badge">@po.Status.DisplayName()</span></td>
+                                    <td class="text-end">@po.PendingLineCount / @po.TotalLineCount</td>
+                                    <td class="text-end">
+                                        <a asp-action="OrderReceive" asp-route-id="@po.Id" class="btn btn-sm btn-success">
+                                            <i class="bi bi-box-arrow-in-down me-1"></i>Receive
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+else
+{
+    <form asp-action="OrderReceive" asp-route-id="@prep.PoId" method="post" novalidate>
+        <input type="hidden" asp-for="PoId" />
+
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger d-none-empty"></div>
+
+        <div class="card">
+            <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                <h3 class="card-title mb-0">
+                    <i class="bi bi-box-arrow-in-down me-2"></i>Receive items for <strong>@prep.PoNo</strong>
+                </h3>
+                <div class="ms-auto">
+                    <span class="badge text-bg-@(prep.Status == PurchaseOrderStatus.PartiallyReceived ? "warning" : "primary")">
+                        @prep.Status.DisplayName()
+                    </span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Supplier</label>
+                        <input type="text" class="form-control bg-body-tertiary" value="@prep.Supplier" readonly />
+                        <div class="form-text">Order date: @prep.OrderDate.ToString("dd MMM yyyy")</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" asp-for="WarehouseId">Destination warehouse <span class="text-danger">*</span></label>
+                        <select asp-for="WarehouseId" class="form-select">
+                            <option value="">Select warehouse...</option>
+                            @foreach (var warehouse in Model.Warehouses)
+                            {
+                                <option value="@warehouse.Id">@warehouse.Name</option>
+                            }
+                        </select>
+                        <span asp-validation-for="WarehouseId" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" asp-for="ReceiptDate">Receipt date <span class="text-danger">*</span></label>
+                        <input asp-for="ReceiptDate" type="date" class="form-control" />
+                        <span asp-validation-for="ReceiptDate" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" asp-for="SupplierInvoiceNo">Supplier invoice / DC no.</label>
+                        <input asp-for="SupplierInvoiceNo" class="form-control" maxlength="50"
+                               placeholder="Optional bill or challan reference..." />
+                        <span asp-validation-for="SupplierInvoiceNo" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" asp-for="OtherCharges">Freight / other charges</label>
+                        <input asp-for="OtherCharges" type="number" min="0" step="0.01" inputmode="decimal"
+                               class="form-control text-end" id="grn-other-charges" />
+                        <div class="form-text">Allocated across received lines by value.</div>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label" asp-for="Remarks">Remarks</label>
+                        <input asp-for="Remarks" class="form-control" maxlength="500"
+                               placeholder="Optional delivery note or inspection comment..." />
+                        <span asp-validation-for="Remarks" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Purchase order lines</h3>
+                <span class="text-body-secondary small ms-2">
+                    Enter <strong>0</strong> (or uncheck a row) for items not received yet — they will stay pending on the PO.
+                </span>
+                <div class="ms-auto d-flex gap-2">
+                    <button type="button" id="grn-fill-pending" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-check2-all me-1"></i>Fill all pending
+                    </button>
+                    <button type="button" id="grn-clear-all" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-eraser me-1"></i>Set all to 0
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0" id="grn-lines-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col" class="text-center" style="width: 50px;" title="Include in this receipt">Recv</th>
+                                <th scope="col" style="width: 135px;">Code</th>
+                                <th scope="col">Item</th>
+                                <th scope="col" class="text-center" style="width: 75px;">UoM</th>
+                                <th scope="col" class="text-end" style="width: 95px;">Ordered</th>
+                                <th scope="col" class="text-end" style="width: 95px;">Already Recv</th>
+                                <th scope="col" class="text-end" style="width: 95px;">Pending</th>
+                                <th scope="col" class="text-end" style="width: 135px;">Receive now</th>
+                                <th scope="col" class="text-end" style="width: 125px;">Unit price</th>
+                                <th scope="col" class="text-end" style="width: 115px;">Line total</th>
+                                <th scope="col" class="text-center" style="width: 120px;">Result on PO</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < prep.Lines.Count; i++)
+                            {
+                                var line = prep.Lines[i];
+                                var input = Model.Lines[i];
+                                var pendingStr = line.PendingQty.ToString("0.####", CultureInfo.InvariantCulture);
+                                var taxStr = line.TaxPercent.ToString("0.####", CultureInfo.InvariantCulture);
+                                var alreadyBaseStr = line.ReceivedQtyBase.ToString("0.####", CultureInfo.InvariantCulture);
+                                var orderedBaseStr = line.OrderedQtyBase.ToString("0.####", CultureInfo.InvariantCulture);
+                                var factorStr = line.FactorToBase.ToString("0.######", CultureInfo.InvariantCulture);
+
+                                <tr class="grn-line-row @(line.IsFullyReceived ? "table-light text-body-secondary" : "")"
+                                    data-pending="@pendingStr"
+                                    data-tax="@taxStr"
+                                    data-already-base="@alreadyBaseStr"
+                                    data-ordered-base="@orderedBaseStr"
+                                    data-factor="@factorStr"
+                                    data-locked="@(line.IsFullyReceived ? "true" : "false")">
+                                    <td class="text-center">
+                                        <input type="hidden" name="Lines[@i].PoLineId" value="@line.PoLineId" />
+                                        @if (line.IsFullyReceived)
+                                        {
+                                            <i class="bi bi-check-circle-fill text-success" title="Already fully received"></i>
+                                        }
+                                        else
+                                        {
+                                            <input type="checkbox" class="form-check-input grn-row-toggle"
+                                                   @(input.Qty > 0 ? "checked" : null)
+                                                   aria-label="Receive @line.Code" />
+                                        }
+                                    </td>
+                                    <td class="fw-semibold">@line.Code</td>
+                                    <td>@line.Name</td>
+                                    <td class="text-center">@line.Uom</td>
+                                    <td class="text-end">@line.OrderedQty.ToString("0.####")</td>
+                                    <td class="text-end">@line.ReceivedQty.ToString("0.####")</td>
+                                    <td class="text-end fw-semibold">@line.PendingQty.ToString("0.####")</td>
+                                    <td class="text-end">
+                                        @if (line.IsFullyReceived)
+                                        {
+                                            <input type="hidden" name="Lines[@i].Qty" value="0" class="grn-qty" />
+                                            <span class="small text-body-secondary">—</span>
+                                        }
+                                        else
+                                        {
+                                            <input type="number"
+                                                   name="Lines[@i].Qty"
+                                                   value="@input.Qty.ToString("0.####", CultureInfo.InvariantCulture)"
+                                                   min="0"
+                                                   step="0.0001"
+                                                   inputmode="decimal"
+                                                   class="form-control form-control-sm text-end grn-qty" />
+                                        }
+                                    </td>
+                                    <td class="text-end">
+                                        @if (line.IsFullyReceived)
+                                        {
+                                            <input type="hidden" name="Lines[@i].UnitPrice"
+                                                   value="@line.UnitPrice.ToString("0.0000", CultureInfo.InvariantCulture)"
+                                                   class="grn-price" />
+                                            <span>@line.UnitPrice.ToString("0.0000")</span>
+                                        }
+                                        else
+                                        {
+                                            <input type="number"
+                                                   name="Lines[@i].UnitPrice"
+                                                   value="@input.UnitPrice.ToString("0.0000", CultureInfo.InvariantCulture)"
+                                                   min="0"
+                                                   step="0.0001"
+                                                   inputmode="decimal"
+                                                   class="form-control form-control-sm text-end grn-price" />
+                                        }
+                                    </td>
+                                    <td class="text-end fw-semibold grn-line-total">&mdash;</td>
+                                    <td class="text-center grn-outcome-cell">
+                                        <span class="badge text-bg-secondary">@line.LineStatus</span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <th colspan="9" class="text-end">Receipt subtotal</th>
+                                <th class="text-end" id="grn-subtotal">0.00</th>
+                                <th></th>
+                            </tr>
+                            <tr>
+                                <th colspan="9" class="text-end">Tax</th>
+                                <th class="text-end" id="grn-tax">0.00</th>
+                                <th></th>
+                            </tr>
+                            <tr>
+                                <th colspan="9" class="text-end">Freight / other charges</th>
+                                <th class="text-end" id="grn-charges">0.00</th>
+                                <th></th>
+                            </tr>
+                            <tr>
+                                <th colspan="9" class="text-end">Receipt total</th>
+                                <th class="text-end" id="grn-total">0.00</th>
+                                <th class="text-center" id="grn-po-outcome"></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer d-flex flex-wrap align-items-center gap-2">
+                <span class="text-body-secondary small">
+                    Over-receipt tolerance: <strong>@prep.TolerancePercent.ToString("0.##")%</strong>.
+                    Posting immediately updates warehouse stock and the purchase order status.
+                </span>
+                <div class="ms-auto d-flex gap-2">
+                    <a asp-action="OrderDetails" asp-route-id="@prep.PoId" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-check2-circle me-1"></i>Post goods receipt
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    @section Scripts {
+        <script>
+            (function () {
+                var table = document.getElementById('grn-lines-table');
+                if (!table) {
+                    return;
+                }
+
+                var rows = Array.prototype.slice.call(table.querySelectorAll('.grn-line-row'));
+                var otherChargesInput = document.getElementById('grn-other-charges');
+                var fillPendingBtn = document.getElementById('grn-fill-pending');
+                var clearAllBtn = document.getElementById('grn-clear-all');
+
+                function recalc() {
+                    var subtotal = 0;
+                    var tax = 0;
+                    var allLinesReceived = true;
+                    var anyLineHasReceived = false;
+
+                    rows.forEach(function (row) {
+                        var locked = row.getAttribute('data-locked') === 'true';
+                        var qtyInput = row.querySelector('.grn-qty');
+                        var priceInput = row.querySelector('.grn-price');
+                        var toggle = row.querySelector('.grn-row-toggle');
+                        var lineTotalCell = row.querySelector('.grn-line-total');
+                        var outcomeCell = row.querySelector('.grn-outcome-cell');
+
+                        var factor = parseFloat(row.getAttribute('data-factor') || '1') || 1;
+                        var alreadyBase = parseFloat(row.getAttribute('data-already-base') || '0') || 0;
+                        var orderedBase = parseFloat(row.getAttribute('data-ordered-base') || '0') || 0;
+                        var taxPercent = parseFloat(row.getAttribute('data-tax') || '0') || 0;
+
+                        var qty = locked ? 0 : (parseFloat(qtyInput.value || '0') || 0);
+                        var price = parseFloat(priceInput.value || '0') || 0;
+
+                        if (toggle && document.activeElement !== toggle) {
+                            toggle.checked = qty > 0;
+                        }
+
+                        var lineTotal = qty > 0 && price >= 0 ? qty * price : 0;
+                        if (qty > 0) {
+                            lineTotalCell.textContent = lineTotal.toFixed(2);
+                            subtotal += lineTotal;
+                            tax += lineTotal * taxPercent / 100;
+                        } else {
+                            lineTotalCell.innerHTML = '&mdash;';
+                        }
+
+                        var newTotalBase = alreadyBase + (Math.max(0, qty) * factor);
+                        if (newTotalBase > 0.00001) {
+                            anyLineHasReceived = true;
+                        }
+                        if (newTotalBase + 0.0001 < orderedBase) {
+                            allLinesReceived = false;
+                        }
+
+                        if (outcomeCell) {
+                            if (newTotalBase + 0.0001 >= orderedBase) {
+                                outcomeCell.innerHTML = '<span class="badge text-bg-success">Received</span>';
+                            } else if (newTotalBase > 0.00001) {
+                                outcomeCell.innerHTML = '<span class="badge text-bg-warning">Partial</span>';
+                            } else {
+                                outcomeCell.innerHTML = '<span class="badge text-bg-secondary">Pending</span>';
+                            }
+                        }
+                    });
+
+                    var charges = otherChargesInput ? (parseFloat(otherChargesInput.value || '0') || 0) : 0;
+                    if (charges < 0) {
+                        charges = 0;
+                    }
+
+                    document.getElementById('grn-subtotal').textContent = subtotal.toFixed(2);
+                    document.getElementById('grn-tax').textContent = tax.toFixed(2);
+                    document.getElementById('grn-charges').textContent = charges.toFixed(2);
+                    document.getElementById('grn-total').textContent = (subtotal + tax + charges).toFixed(2);
+
+                    var poOutcome = document.getElementById('grn-po-outcome');
+                    if (poOutcome) {
+                        if (allLinesReceived && rows.length > 0) {
+                            poOutcome.innerHTML = '<span class="badge text-bg-success">PO → Received</span>';
+                        } else if (anyLineHasReceived) {
+                            poOutcome.innerHTML = '<span class="badge text-bg-warning">PO → Partially received</span>';
+                        } else {
+                            poOutcome.innerHTML = '<span class="badge text-bg-secondary">No items selected</span>';
+                        }
+                    }
+                }
+
+                rows.forEach(function (row) {
+                    var toggle = row.querySelector('.grn-row-toggle');
+                    var qtyInput = row.querySelector('.grn-qty');
+                    var pending = row.getAttribute('data-pending') || '0';
+
+                    if (toggle && qtyInput) {
+                        toggle.addEventListener('change', function () {
+                            qtyInput.value = toggle.checked ? pending : '0';
+                            recalc();
+                        });
+                    }
+                });
+
+                table.addEventListener('input', function (event) {
+                    if (event.target.matches('.grn-qty, .grn-price')) {
+                        recalc();
+                    }
+                });
+
+                if (otherChargesInput) {
+                    otherChargesInput.addEventListener('input', recalc);
+                }
+
+                if (fillPendingBtn) {
+                    fillPendingBtn.addEventListener('click', function () {
+                        rows.forEach(function (row) {
+                            if (row.getAttribute('data-locked') !== 'true') {
+                                var qtyInput = row.querySelector('.grn-qty');
+                                if (qtyInput) {
+                                    qtyInput.value = row.getAttribute('data-pending') || '0';
+                                }
+                            }
+                        });
+                        recalc();
+                    });
+                }
+
+                if (clearAllBtn) {
+                    clearAllBtn.addEventListener('click', function () {
+                        rows.forEach(function (row) {
+                            if (row.getAttribute('data-locked') !== 'true') {
+                                var qtyInput = row.querySelector('.grn-qty');
+                                if (qtyInput) {
+                                    qtyInput.value = '0';
+                                }
+                            }
+                        });
+                        recalc();
+                    });
+                }
+
+                recalc();
+            })();
+        </script>
+    }
+}

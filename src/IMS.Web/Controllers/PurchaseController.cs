@@ -5,6 +5,7 @@ using IMS.Core.Interfaces;
 using IMS.Service.Configuration;
 using IMS.Service.Masters;
 using IMS.Service.Purchase;
+using IMS.Service.Security;
 using IMS.Web.Authorization;
 using IMS.Web.Infrastructure;
 using IMS.Web.Models;
@@ -15,26 +16,35 @@ using Microsoft.AspNetCore.Mvc;
 namespace IMS.Web.Controllers;
 
 /// <summary>
-/// Purchase module. Purchase orders are implemented; goods receipts and supplier payments follow in
-/// the next step (plan §8.4, D8).
+/// Purchase module: purchase orders (create, edit, approve, close, cancel, print) and goods receipts
+/// against purchase orders (full or partial multi-line receiving, stock IN, reversal).
 /// </summary>
 [Authorize]
 public class PurchaseController : Controller
 {
     private readonly IPurchaseOrderService _orderService;
+    private readonly IGoodsReceiptService _receiptService;
     private readonly ISupplierService _supplierService;
+    private readonly IWarehouseService _warehouseService;
     private readonly ISettingService _settingService;
+    private readonly IPermissionService _permissionService;
     private readonly IWorkContext _workContext;
 
     public PurchaseController(
         IPurchaseOrderService orderService,
+        IGoodsReceiptService receiptService,
         ISupplierService supplierService,
+        IWarehouseService warehouseService,
         ISettingService settingService,
+        IPermissionService permissionService,
         IWorkContext workContext)
     {
         _orderService = orderService;
+        _receiptService = receiptService;
         _supplierService = supplierService;
+        _warehouseService = warehouseService;
         _settingService = settingService;
+        _permissionService = permissionService;
         _workContext = workContext;
     }
 
@@ -95,6 +105,21 @@ public class PurchaseController : Controller
         });
 
         return Json(DataTableResponse<PurchaseOrderListRow>.Create(request.Draw, page.TotalCount, page.ToList()));
+    }
+
+    [HttpPost]
+    [Route("Purchase/SupplierLastPrices")]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.PurchaseCreate)]
+    public async Task<IActionResult> SupplierLastPrices([FromForm] int supplierId)
+    {
+        if (supplierId <= 0)
+        {
+            return Json(new Dictionary<int, decimal>());
+        }
+
+        var prices = await _orderService.GetLastPurchasePricesAsync(supplierId);
+        return Json(prices);
     }
 
     [HttpGet]
@@ -235,6 +260,31 @@ public class PurchaseController : Controller
         return View(new PurchaseOrderDetailsViewModel { Details = details });
     }
 
+    [HttpGet]
+    [Route("Purchase/OrderPrint/{id:int}")]
+    [HasPermission(PermissionNames.PurchaseView)]
+    public async Task<IActionResult> OrderPrint(int id)
+    {
+        var details = await _orderService.GetAsync(id);
+
+        if (details is null)
+        {
+            return NotFound();
+        }
+
+        var companyName = await _settingService.GetValueAsync(SettingNames.CompanyName);
+        var companyAddress = await _settingService.GetValueAsync(SettingNames.CompanyAddress);
+        var companyPhone = await _settingService.GetValueAsync(SettingNames.CompanyPhone);
+
+        return View(new PurchaseOrderPrintViewModel
+        {
+            Details = details,
+            CompanyName = string.IsNullOrWhiteSpace(companyName) ? "Button Company" : companyName,
+            CompanyAddress = companyAddress,
+            CompanyPhone = companyPhone
+        });
+    }
+
     [HttpPost]
     [Route("Purchase/OrderApprove/{id:int}")]
     [ValidateAntiForgeryToken]
@@ -252,6 +302,25 @@ public class PurchaseController : Controller
         {
             await _orderService.ApproveAsync(id, userId.Value);
             TempData.ToastSuccess("The purchase order was approved.");
+        }
+        catch (BusinessException exception)
+        {
+            TempData.ToastError(exception.Message);
+        }
+
+        return RedirectToAction(nameof(OrderDetails), new { id });
+    }
+
+    [HttpPost]
+    [Route("Purchase/OrderClose/{id:int}")]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.PurchaseApprove)]
+    public async Task<IActionResult> OrderClose(int id)
+    {
+        try
+        {
+            await _orderService.CloseAsync(id);
+            TempData.ToastSuccess("The purchase order was closed.");
         }
         catch (BusinessException exception)
         {
@@ -280,12 +349,236 @@ public class PurchaseController : Controller
         return RedirectToAction(nameof(OrderDetails), new { id });
     }
 
-    // ---------------------------------------------------------------- goods receipts and payments
+    // ---------------------------------------------------------------- receiving & goods receipts
+
+    [HttpGet]
+    [Route("Purchase/OrderReceive/{id:int}")]
+    [HasPermission(PermissionNames.PurchaseReceive)]
+    public async Task<IActionResult> OrderReceive(int id)
+    {
+        var prep = await _receiptService.GetPoReceivePreparationAsync(id);
+
+        if (prep is null)
+        {
+            return NotFound();
+        }
+
+        if (prep.Status is not (PurchaseOrderStatus.Approved or PurchaseOrderStatus.PartiallyReceived))
+        {
+            TempData.ToastError("Goods can only be received against an approved or partially received purchase order.");
+            return await CanViewOrdersAsync()
+                ? RedirectToAction(nameof(OrderDetails), new { id })
+                : RedirectToAction(nameof(Receipts));
+        }
+
+        SetHeader($"Receive purchase order {prep.PoNo}");
+
+        var model = new PurchaseOrderReceiveViewModel
+        {
+            PoId = id,
+            ReceiptDate = DateTime.Today < prep.OrderDate.Date ? prep.OrderDate.Date : DateTime.Today,
+            Lines = prep.Lines
+                .Select(l => new PurchaseOrderReceiveLineViewModel
+                {
+                    PoLineId = l.PoLineId,
+                    Qty = l.PendingQty,
+                    UnitPrice = l.UnitPrice
+                })
+                .ToList()
+        };
+
+        return View("OrderReceive", await BuildReceiveModelAsync(model, prep));
+    }
+
+    [HttpGet]
+    [Route("Purchase/ReceiptCreate")]
+    [HasPermission(PermissionNames.PurchaseReceive)]
+    public async Task<IActionResult> ReceiptCreate(int? poId)
+    {
+        if (poId.HasValue && poId.Value > 0)
+        {
+            return RedirectToAction(nameof(OrderReceive), new { id = poId.Value });
+        }
+
+        SetHeader("Receive purchase order");
+
+        var model = new PurchaseOrderReceiveViewModel
+        {
+            ReceivableOrders = await _receiptService.GetReceivableOrdersAsync()
+        };
+
+        return View("OrderReceive", model);
+    }
+
+    [HttpPost]
+    [Route("Purchase/OrderReceive/{id:int}")]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.PurchaseReceive)]
+    public async Task<IActionResult> OrderReceive(int id, PurchaseOrderReceiveViewModel model)
+    {
+        model.PoId = id;
+        var prep = await _receiptService.GetPoReceivePreparationAsync(id);
+
+        if (prep is null)
+        {
+            return NotFound();
+        }
+
+        SetHeader($"Receive purchase order {prep.PoNo}");
+
+        if (!ModelState.IsValid)
+        {
+            return View("OrderReceive", await BuildReceiveModelAsync(model, prep));
+        }
+
+        try
+        {
+            var inputs = model.Lines
+                .Select(l => new PoReceiptLineInput(l.PoLineId, l.Qty, l.UnitPrice))
+                .ToList();
+
+            var result = await _receiptService.PostFromPoAsync(
+                id,
+                model.WarehouseId,
+                model.ReceiptDate,
+                model.SupplierInvoiceNo,
+                model.OtherCharges,
+                model.Remarks,
+                inputs);
+
+            var statusText = result.PoStatus?.DisplayName() ?? "Updated";
+            TempData.ToastSuccess(
+                $"Goods receipt {result.GrnNo} was posted. Purchase order status: {statusText}.");
+
+            return await CanViewOrdersAsync()
+                ? RedirectToAction(nameof(OrderDetails), new { id })
+                : RedirectToAction(nameof(ReceiptDetails), new { id = result.Id });
+        }
+        catch (BusinessException exception)
+        {
+            ModelState.AddModelError(string.Empty, exception.Message);
+            return View("OrderReceive", await BuildReceiveModelAsync(model, prep));
+        }
+    }
 
     [HttpGet]
     [Route("Purchase/Receipts")]
-    [HasPermission(PermissionNames.PurchaseReceive)]
-    public IActionResult Receipts() => Placeholder("Goods Receipts", PermissionNames.PurchaseReceive);
+    public async Task<IActionResult> Receipts()
+    {
+        if (!await CanViewReceiptsAsync())
+        {
+            return Forbid();
+        }
+
+        SetHeader("Goods Receipts");
+
+        var suppliers = await _supplierService.GetActiveAsync();
+        var warehouses = await _warehouseService.GetAllAsync();
+
+        return View(new GoodsReceiptListViewModel
+        {
+            Filter = new FilterBarModel
+            {
+                Placeholder = "Search GRN number, PO number, supplier or invoice...",
+                ClearUrl = Url.Action(nameof(Receipts)),
+                Selects = new[]
+                {
+                    new FilterSelect(
+                        "ims-filter-status",
+                        "Status",
+                        "status",
+                        new[]
+                        {
+                            new FilterOption(GoodsReceiptStatus.Posted.ToString(), GoodsReceiptStatus.Posted.DisplayName()),
+                            new FilterOption(GoodsReceiptStatus.Cancelled.ToString(), GoodsReceiptStatus.Cancelled.DisplayName())
+                        }),
+                    new FilterSelect(
+                        "ims-filter-supplier",
+                        "Supplier",
+                        "supplierId",
+                        suppliers.Select(s => new FilterOption(s.Id.ToString(), s.Name)).ToArray()),
+                    new FilterSelect(
+                        "ims-filter-warehouse",
+                        "Warehouse",
+                        "warehouseId",
+                        warehouses.Select(w => new FilterOption(w.Id.ToString(), w.Name)).ToArray())
+                }
+            }
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReceiptList()
+    {
+        if (!await CanViewReceiptsAsync())
+        {
+            return Forbid();
+        }
+
+        var request = DataTableRequest.FromRequest(Request);
+        var status = Request.Form["status"].ToString();
+
+        var page = await _receiptService.SearchAsync(new GoodsReceiptSearchQuery
+        {
+            Search = string.IsNullOrWhiteSpace(request.SearchValue) ? null : request.SearchValue,
+            Status = string.IsNullOrWhiteSpace(status) ? null : status,
+            SupplierId = ParseFormInt("supplierId"),
+            WarehouseId = ParseFormInt("warehouseId"),
+            PageIndex = request.PageIndex,
+            PageSize = request.PageSize,
+            SortColumn = request.SortColumn,
+            SortDirection = request.SortDirection
+        });
+
+        return Json(DataTableResponse<GoodsReceiptListRow>.Create(request.Draw, page.TotalCount, page.ToList()));
+    }
+
+    [HttpGet]
+    [Route("Purchase/ReceiptDetails/{id:int}")]
+    public async Task<IActionResult> ReceiptDetails(int id)
+    {
+        if (!await CanViewReceiptsAsync())
+        {
+            return Forbid();
+        }
+
+        var details = await _receiptService.GetAsync(id);
+
+        if (details is null)
+        {
+            return NotFound();
+        }
+
+        SetHeader($"Goods receipt {details.GrnNo}");
+
+        return View(new GoodsReceiptDetailsViewModel
+        {
+            Details = details,
+            ShowCost = await CanViewCostAsync()
+        });
+    }
+
+    [HttpPost]
+    [Route("Purchase/ReceiptCancel/{id:int}")]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.PurchaseCancel)]
+    public async Task<IActionResult> ReceiptCancel(int id)
+    {
+        try
+        {
+            await _receiptService.CancelAsync(id);
+            TempData.ToastSuccess("The goods receipt was cancelled and stock was reversed.");
+        }
+        catch (BusinessException exception)
+        {
+            TempData.ToastError(exception.Message);
+        }
+
+        return RedirectToAction(nameof(ReceiptDetails), new { id });
+    }
+
+    // ---------------------------------------------------------------- payments (D8 next)
 
     [HttpGet]
     [Route("Purchase/Payments")]
@@ -298,6 +591,11 @@ public class PurchaseController : Controller
     {
         model.Suppliers = await _supplierService.GetActiveAsync();
         model.Items = await _orderService.GetItemOptionsAsync();
+
+        if (model.SupplierId > 0)
+        {
+            model.LastPricesByItem = await _orderService.GetLastPurchasePricesAsync(model.SupplierId);
+        }
 
         if (model.DefaultTaxPercent == 0)
         {
@@ -312,6 +610,56 @@ public class PurchaseController : Controller
 
         return model;
     }
+
+    private async Task<PurchaseOrderReceiveViewModel> BuildReceiveModelAsync(
+        PurchaseOrderReceiveViewModel model,
+        PoReceivePreparation prep)
+    {
+        var warehouses = await _warehouseService.GetAllAsync();
+
+        model.Preparation = prep;
+        model.Warehouses = warehouses;
+
+        if (model.WarehouseId <= 0 && warehouses.Count > 0)
+        {
+            var rawStore = warehouses.FirstOrDefault(w => w.Type == WarehouseType.RawMaterialStore)
+                           ?? warehouses[0];
+            model.WarehouseId = rawStore.Id;
+        }
+
+        if (model.ReceiptDate == default)
+        {
+            model.ReceiptDate = DateTime.Today;
+        }
+
+        var existingByPoLine = model.Lines.ToDictionary(l => l.PoLineId);
+        model.Lines = prep.Lines
+            .Select(line => existingByPoLine.TryGetValue(line.PoLineId, out var submitted)
+                ? submitted
+                : new PurchaseOrderReceiveLineViewModel
+                {
+                    PoLineId = line.PoLineId,
+                    Qty = line.PendingQty,
+                    UnitPrice = line.UnitPrice
+                })
+            .ToList();
+
+        return model;
+    }
+
+    private async Task<bool> CanViewOrdersAsync() =>
+        _workContext.UserId is { } userId
+        && await _permissionService.AuthorizeAsync(userId, PermissionNames.PurchaseView);
+
+    private async Task<bool> CanViewReceiptsAsync() =>
+        _workContext.UserId is { } userId
+        && (await _permissionService.AuthorizeAsync(userId, PermissionNames.PurchaseView)
+            || await _permissionService.AuthorizeAsync(userId, PermissionNames.PurchaseReceive));
+
+    private async Task<bool> CanViewCostAsync() =>
+        _workContext.UserId is { } userId
+        && (await _permissionService.AuthorizeAsync(userId, PermissionNames.PurchaseView)
+            || await _permissionService.AuthorizeAsync(userId, PermissionNames.ReportsViewCost));
 
     private static List<PurchaseOrderLineInput> ToLineInputs(PurchaseOrderEditorViewModel model) =>
         model.Lines

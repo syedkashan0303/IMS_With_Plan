@@ -1,0 +1,133 @@
+@model GoodsReceiptDetailsViewModel
+@{
+    var details = Model.Details;
+    var isPosted = details.Status == GoodsReceiptStatus.Posted;
+    var canCancel = isPosted && details.PaidAmount <= 0m;
+    var statusVariant = details.Status == GoodsReceiptStatus.Posted ? "success" : "danger";
+}
+
+<div class="card">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+        <h3 class="card-title mb-0"><i class="bi bi-box-arrow-in-down me-2"></i>@details.GrnNo</h3>
+        <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
+            <partial name="_StatusBadge" model="new StatusBadgeModel(details.Status.DisplayName(), statusVariant)" />
+
+            @if (details.PoId.HasValue)
+            {
+                <a asp-action="OrderDetails" asp-route-id="@details.PoId.Value"
+                   class="btn btn-sm btn-outline-primary" ims-permission="Purchase.View">
+                    <i class="bi bi-cart-plus me-1"></i>View @details.PoNo
+                </a>
+            }
+
+            @if (canCancel)
+            {
+                <form asp-action="ReceiptCancel" asp-route-id="@details.Id" method="post" class="d-inline"
+                      data-confirm="Cancel this goods receipt? Stock will be deducted from the warehouse and PO pending quantities will be restored.">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" ims-permission="Purchase.Cancel">
+                        <i class="bi bi-x-circle me-1"></i>Cancel receipt
+                    </button>
+                </form>
+            }
+
+            <a asp-action="Receipts" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to receipts
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Receipt date</dt>
+            <dd class="col-sm-9">@details.ReceiptDate.ToString("dd MMM yyyy")</dd>
+
+            <dt class="col-sm-3">Supplier</dt>
+            <dd class="col-sm-9">@details.Supplier</dd>
+
+            <dt class="col-sm-3">Warehouse</dt>
+            <dd class="col-sm-9">@details.Warehouse</dd>
+
+            <dt class="col-sm-3">Purchase order</dt>
+            <dd class="col-sm-9">@(details.PoNo ?? "—")</dd>
+
+            <dt class="col-sm-3">Supplier invoice / DC</dt>
+            <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(details.SupplierInvoiceNo) ? "—" : details.SupplierInvoiceNo)</dd>
+
+            @if (details.PostedAtUtc.HasValue)
+            {
+                <dt class="col-sm-3">Posted</dt>
+                <dd class="col-sm-9">@details.PostedAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")</dd>
+            }
+
+            <dt class="col-sm-3">Remarks</dt>
+            <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(details.Remarks) ? "—" : details.Remarks)</dd>
+        </dl>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Received items</h3>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col" style="width: 145px;">Code</th>
+                        <th scope="col">Item</th>
+                        <th scope="col" class="text-center" style="width: 85px;">UoM</th>
+                        <th scope="col" class="text-end" style="width: 115px;">Qty received</th>
+                        <th scope="col" class="text-end" style="width: 130px;">Base qty</th>
+                        @if (Model.ShowCost)
+                        {
+                            <th scope="col" class="text-end" style="width: 120px;">Unit price</th>
+                            <th scope="col" class="text-end" style="width: 130px;">Landed / base</th>
+                            <th scope="col" class="text-end" style="width: 85px;">Tax %</th>
+                            <th scope="col" class="text-end" style="width: 125px;">Line total</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in details.Lines)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@line.Code</td>
+                            <td>@line.Name</td>
+                            <td class="text-center">@line.Uom</td>
+                            <td class="text-end">@line.Qty.ToString("0.####")</td>
+                            <td class="text-end">@line.QtyBase.ToString("0.####") @line.BaseUom</td>
+                            @if (Model.ShowCost)
+                            {
+                                <td class="text-end">@line.UnitPrice.ToString("0.0000")</td>
+                                <td class="text-end">@line.LandedUnitCost.ToString("0.0000")</td>
+                                <td class="text-end">@line.TaxPercent.ToString("0.####")</td>
+                                <td class="text-end">@line.LineTotal.ToString("0.00")</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+                @if (Model.ShowCost)
+                {
+                    <tfoot class="table-light">
+                        <tr>
+                            <th colspan="8" class="text-end">Subtotal</th>
+                            <th class="text-end">@details.SubTotal.ToString("0.00")</th>
+                        </tr>
+                        <tr>
+                            <th colspan="8" class="text-end">Tax</th>
+                            <th class="text-end">@details.TaxTotal.ToString("0.00")</th>
+                        </tr>
+                        <tr>
+                            <th colspan="8" class="text-end">Freight / other charges</th>
+                            <th class="text-end">@details.OtherCharges.ToString("0.00")</th>
+                        </tr>
+                        <tr>
+                            <th colspan="8" class="text-end">Total</th>
+                            <th class="text-end">@details.Total.ToString("0.00")</th>
+                        </tr>
+                    </tfoot>
+                }
+            </table>
+        </div>
+    </div>
+</div>

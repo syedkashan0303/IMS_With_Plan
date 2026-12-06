@@ -1,0 +1,42 @@
+@model GoodsReceiptListViewModel
+@{
+    var table = new DataTableModel
+    {
+        Id = "goods-receipts-table",
+        AjaxUrl = Url.Action("ReceiptList", "Purchase")!,
+        OrderColumn = "date",
+        OrderDirection = "desc",
+        EmptyMessage = "No goods receipts have been posted yet.",
+        Columns = new DataTableColumn[]
+        {
+            new("GRN No", "grnNo", Width: "165px"),
+            new("Date", "date", Width: "120px"),
+            new("PO No", "poNo", Orderable: false, Width: "155px"),
+            new("Supplier", "supplier"),
+            new("Warehouse", "warehouse", Width: "180px"),
+            new("Status", "status", Orderable: false, Width: "130px"),
+            new("Lines", "lineCount", "text-end", false, "80px"),
+            new("Total", "total", "text-end", Width: "130px"),
+            new("Actions", "grnActions", "text-end", false, "90px")
+        }
+    };
+}
+
+<partial name="_FilterBar" model="Model.Filter" />
+
+<div class="card">
+    <div class="card-header d-flex align-items-center">
+        <h3 class="card-title mb-0"><i class="bi bi-box-arrow-in-down me-2"></i>Goods Receipts</h3>
+        <div class="ms-auto">
+            <a asp-action="ReceiptCreate" class="btn btn-success btn-sm" ims-permission="Purchase.Receive">
+                <i class="bi bi-plus-lg me-1"></i>Receive purchase order
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <partial name="_DataTable" model="table" />
+    </div>
+</div>
+
+<div id="ims-urls" hidden
+     data-grn-details-url="@Url.Action("ReceiptDetails", "Purchase")"></div>

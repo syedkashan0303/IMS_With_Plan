@@ -25,7 +25,7 @@ public class DataSeeder
         {
             [SettingNames.AllowNegativeStock] = ("false", "Allow stock to go below zero."),
             [SettingNames.OverReceiptTolerancePercent] = ("5", "Allowed over-receipt percentage on GRN against PO."),
-            [SettingNames.PurchaseRequireSeparateApprover] = ("true", "Require a different user than the creator to approve a purchase order."),
+            [SettingNames.PurchaseRequireSeparateApprover] = ("false", "Require a different user than the creator to approve a purchase order."),
             [SettingNames.PurchaseDefaultTaxPercent] = ("0", "Default tax percentage on purchase order lines."),
             [SettingNames.DefaultTaxPercent] = ("0", "Default tax percentage on sales documents."),
             [SettingNames.AdjustmentApprovalThreshold] = ("0", "Stock adjustment value that requires manager approval (0 = never)."),

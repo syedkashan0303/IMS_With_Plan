@@ -34,6 +34,10 @@ public sealed class PurchaseOrderEditorViewModel
 
     public decimal DefaultTaxPercent { get; set; }
 
+    /// <summary>Last received base-unit cost per item for the selected supplier (plan §8.4).</summary>
+    public IReadOnlyDictionary<int, decimal> LastPricesByItem { get; set; } =
+        new Dictionary<int, decimal>();
+
     public List<PurchaseOrderLineEditViewModel> Lines { get; set; } = new();
 }
 
@@ -57,4 +61,68 @@ public sealed class PurchaseOrderLineEditViewModel
 public sealed class PurchaseOrderDetailsViewModel
 {
     public PurchaseOrderDetails Details { get; init; } = null!;
+}
+
+public sealed class PurchaseOrderPrintViewModel
+{
+    public PurchaseOrderDetails Details { get; init; } = null!;
+
+    public string CompanyName { get; init; } = "Button Company";
+
+    public string? CompanyAddress { get; init; }
+
+    public string? CompanyPhone { get; init; }
+}
+
+/// <summary>Screen to receive full or partial lines against an approved purchase order.</summary>
+public sealed class PurchaseOrderReceiveViewModel
+{
+    public int PoId { get; set; }
+
+    [Range(1, int.MaxValue, ErrorMessage = "Select a destination warehouse.")]
+    public int WarehouseId { get; set; }
+
+    public DateTime ReceiptDate { get; set; } = DateTime.Today;
+
+    [StringLength(50, ErrorMessage = "Supplier invoice number cannot exceed 50 characters.")]
+    public string? SupplierInvoiceNo { get; set; }
+
+    [Range(0, double.MaxValue, ErrorMessage = "Other charges cannot be negative.")]
+    public decimal OtherCharges { get; set; }
+
+    [StringLength(500, ErrorMessage = "Remarks cannot be longer than 500 characters.")]
+    public string? Remarks { get; set; }
+
+    public PoReceivePreparation? Preparation { get; set; }
+
+    public IReadOnlyList<Warehouse> Warehouses { get; set; } = Array.Empty<Warehouse>();
+
+    public IReadOnlyList<ReceivablePurchaseOrderOption> ReceivableOrders { get; set; } =
+        Array.Empty<ReceivablePurchaseOrderOption>();
+
+    public List<PurchaseOrderReceiveLineViewModel> Lines { get; set; } = new();
+}
+
+/// <summary>
+/// One line of the PO receive form. Setting <see cref="Qty"/> to 0 keeps the line pending on the PO.
+/// </summary>
+public sealed class PurchaseOrderReceiveLineViewModel
+{
+    public int PoLineId { get; set; }
+
+    public decimal Qty { get; set; }
+
+    public decimal UnitPrice { get; set; }
+}
+
+public sealed class GoodsReceiptListViewModel
+{
+    public FilterBarModel Filter { get; init; } = new();
+}
+
+public sealed class GoodsReceiptDetailsViewModel
+{
+    public GoodsReceiptDetails Details { get; init; } = null!;
+
+    public bool ShowCost { get; init; }
 }

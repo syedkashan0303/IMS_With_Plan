@@ -5,6 +5,7 @@
     var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     var itemsJson = JsonSerializer.Serialize(Model.Items, jsonOptions);
     var linesJson = JsonSerializer.Serialize(Model.Lines, jsonOptions);
+    var lastPricesJson = JsonSerializer.Serialize(Model.LastPricesByItem);
 }
 
 <form asp-action="@(isEdit ? "OrderEdit" : "OrderCreate")"
@@ -124,6 +125,8 @@
         <td>
             <input type="number" min="0" step="0.0001" inputmode="decimal"
                    class="form-control form-control-sm text-end po-price" />
+            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small d-none po-last-price"
+                    title="Click to apply last purchase rate"></button>
         </td>
         <td>
             <input type="number" min="0" max="100" step="0.01" inputmode="decimal"
@@ -140,6 +143,8 @@
 
 <script type="application/json" id="po-items">@Html.Raw(itemsJson)</script>
 <script type="application/json" id="po-lines-data">@Html.Raw(linesJson)</script>
+<script type="application/json" id="po-last-prices">@Html.Raw(lastPricesJson)</script>
+<div id="po-form-urls" hidden data-last-prices-url="@Url.Action("SupplierLastPrices", "Purchase")"></div>
 
 @section Scripts {
     <script>
@@ -156,6 +161,11 @@
 
             var items = JSON.parse(itemsElement.textContent || '[]');
             var initialLines = JSON.parse(linesElement.textContent || '[]');
+            var lastPricesElement = document.getElementById('po-last-prices');
+            var lastPrices = JSON.parse(lastPricesElement ? (lastPricesElement.textContent || '{}') : '{}');
+            var supplierSelect = document.getElementById('SupplierId');
+            var urlsElement = document.getElementById('po-form-urls');
+            var lastPricesUrl = urlsElement ? urlsElement.getAttribute('data-last-prices-url') : '';
             var defaultTaxInput = document.getElementById('po-default-tax');
             var defaultTax = parseFloat(defaultTaxInput ? defaultTaxInput.value : '0') || 0;
 
@@ -224,12 +234,31 @@
                 var tax = 0;
 
                 tbody.querySelectorAll('tr').forEach(function (row) {
+                    var itemId = row.querySelector('.po-item').value;
                     var qty = parseFloat(row.querySelector('.po-qty').value || '0');
                     var price = parseFloat(row.querySelector('.po-price').value || '0');
                     var taxPercent = parseFloat(row.querySelector('.po-tax').value || '0');
                     var factor = factorOf(row);
                     var baseCell = row.querySelector('.po-base-qty');
                     var lineTotalCell = row.querySelector('.po-line-total');
+                    var lastPriceBtn = row.querySelector('.po-last-price');
+
+                    var baseRate = itemId && lastPrices[itemId] !== undefined ? parseFloat(lastPrices[itemId]) : 0;
+                    if (lastPriceBtn) {
+                        if (baseRate > 0 && factor > 0) {
+                            var suggested = (baseRate * factor).toFixed(4).replace(/\.?0+$/, '');
+                            if (suggested.indexOf('.') === -1) {
+                                suggested = (baseRate * factor).toFixed(2);
+                            }
+                            lastPriceBtn.textContent = 'Last: ' + suggested;
+                            lastPriceBtn.setAttribute('data-suggested-price', (baseRate * factor).toFixed(4));
+                            lastPriceBtn.classList.remove('d-none');
+                        } else {
+                            lastPriceBtn.textContent = '';
+                            lastPriceBtn.removeAttribute('data-suggested-price');
+                            lastPriceBtn.classList.add('d-none');
+                        }
+                    }
 
                     if (!isNaN(qty) && qty > 0 && factor > 0) {
                         baseCell.textContent = (qty * factor).toLocaleString('en-US', {
@@ -279,6 +308,21 @@
                     recalc();
                 });
 
+                uomSelect.addEventListener('change', function () {
+                    recalc();
+                });
+
+                var lastPriceBtn = row.querySelector('.po-last-price');
+                if (lastPriceBtn) {
+                    lastPriceBtn.addEventListener('click', function () {
+                        var suggested = lastPriceBtn.getAttribute('data-suggested-price');
+                        if (suggested) {
+                            priceInput.value = parseFloat(suggested);
+                            recalc();
+                        }
+                    });
+                }
+
                 row.querySelector('.po-remove').addEventListener('click', function () {
                     row.remove();
 
@@ -305,6 +349,35 @@
                     recalc();
                 }
             });
+
+            if (supplierSelect && lastPricesUrl) {
+                supplierSelect.addEventListener('change', function () {
+                    var sid = parseInt(supplierSelect.value || '0', 10);
+                    if (!sid) {
+                        lastPrices = {};
+                        recalc();
+                        return;
+                    }
+
+                    var tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+                    var formData = new FormData();
+                    formData.append('supplierId', String(sid));
+                    if (tokenInput) {
+                        formData.append('__RequestVerificationToken', tokenInput.value);
+                    }
+
+                    fetch(lastPricesUrl, { method: 'POST', body: formData })
+                        .then(function (resp) { return resp.ok ? resp.json() : {}; })
+                        .then(function (data) {
+                            lastPrices = data || {};
+                            recalc();
+                        })
+                        .catch(function () {
+                            lastPrices = {};
+                            recalc();
+                        });
+                });
+            }
 
             if (initialLines.length > 0) {
                 initialLines.forEach(function (line) {

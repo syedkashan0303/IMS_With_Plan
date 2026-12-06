@@ -80,6 +80,7 @@ public static class DependencyRegistrar
         services.AddScoped<IStockTransferService, StockTransferService>();
         services.AddScoped<IInventoryReportService, InventoryReportService>();
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
+        services.AddScoped<IGoodsReceiptService, GoodsReceiptService>();
 
         services.AddScoped<DataSeeder>();
         services.AddScoped<DemoDataSeeder>();

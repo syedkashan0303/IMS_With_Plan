@@ -2,7 +2,15 @@
 @{
     var details = Model.Details;
     var isDraft = details.Status == PurchaseOrderStatus.Draft;
-    var isOpen = details.Status is PurchaseOrderStatus.Draft or PurchaseOrderStatus.Approved;
+    var canReceive = details.Status is PurchaseOrderStatus.Approved or PurchaseOrderStatus.PartiallyReceived;
+    var canClose = details.Status is PurchaseOrderStatus.PartiallyReceived or PurchaseOrderStatus.Received;
+    var hasActiveReceipts = details.ReceiptList.Any(r => r.Status != GoodsReceiptStatus.Cancelled);
+    var canCancel = details.Status is PurchaseOrderStatus.Draft or PurchaseOrderStatus.Approved && !hasActiveReceipts;
+
+    var receivedLineCount = details.Lines.Count(l => l.LineStatus == "Received");
+    var partialLineCount = details.Lines.Count(l => l.LineStatus == "Partial");
+    var pendingLineCount = details.Lines.Count(l => l.LineStatus == "Pending");
+
     var statusVariant = details.Status switch
     {
         PurchaseOrderStatus.Draft => "secondary",
@@ -18,8 +26,16 @@
 <div class="card">
     <div class="card-header d-flex flex-wrap align-items-center gap-2">
         <h3 class="card-title mb-0"><i class="bi bi-cart-plus me-2"></i>@details.PoNo</h3>
-        <div class="ms-auto d-flex align-items-center gap-2">
+        <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
             <partial name="_StatusBadge" model="new StatusBadgeModel(details.Status.DisplayName(), statusVariant)" />
+
+            @if (canReceive)
+            {
+                <a asp-action="OrderReceive" asp-route-id="@details.Id"
+                   class="btn btn-sm btn-success" ims-permission="Purchase.Receive">
+                    <i class="bi bi-box-arrow-in-down me-1"></i>@(details.Status == PurchaseOrderStatus.PartiallyReceived ? "Receive remaining items" : "Receive items")
+                </a>
+            }
 
             @if (isDraft)
             {
@@ -35,7 +51,17 @@
                 </form>
             }
 
-            @if (isOpen)
+            @if (canClose)
+            {
+                <form asp-action="OrderClose" asp-route-id="@details.Id" method="post" class="d-inline"
+                      data-confirm="Close this purchase order? No further goods receipts can be posted against a closed order.">
+                    <button type="submit" class="btn btn-sm btn-outline-dark" ims-permission="Purchase.Approve">
+                        <i class="bi bi-lock me-1"></i>Close order
+                    </button>
+                </form>
+            }
+
+            @if (canCancel)
             {
                 <form asp-action="OrderCancel" asp-route-id="@details.Id" method="post" class="d-inline"
                       data-confirm="Cancel this purchase order?">
@@ -45,6 +71,11 @@
                 </form>
             }
 
+            <a asp-action="OrderPrint" asp-route-id="@details.Id" target="_blank"
+               class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-printer me-1"></i>Print
+            </a>
+
             <a asp-action="Orders" class="btn btn-sm btn-outline-secondary">
                 <i class="bi bi-arrow-left me-1"></i>Back to list
             </a>
@@ -53,7 +84,9 @@
     <div class="card-body">
         <dl class="row mb-0">
             <dt class="col-sm-3">Supplier</dt>
-            <dd class="col-sm-9">@details.Supplier</dd>
+            <dd class="col-sm-9">
+                @(string.IsNullOrWhiteSpace(details.SupplierCode) ? details.Supplier : $"{details.SupplierCode} — {details.Supplier}")
+            </dd>
 
             <dt class="col-sm-3">Order date</dt>
             <dd class="col-sm-9">@details.OrderDate.ToString("dd MMM yyyy")</dd>
@@ -66,8 +99,25 @@
             @if (details.ApprovedAtUtc.HasValue)
             {
                 <dt class="col-sm-3">Approved</dt>
-                <dd class="col-sm-9">@details.ApprovedAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")</dd>
+                <dd class="col-sm-9">
+                    @details.ApprovedAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")
+                    @if (!string.IsNullOrWhiteSpace(details.ApprovedByName))
+                    {
+                        <span class="text-body-secondary">by @details.ApprovedByName</span>
+                    }
+                </dd>
             }
+
+            <dt class="col-sm-3">Receiving summary</dt>
+            <dd class="col-sm-9">
+                <span class="badge text-bg-success me-1">@receivedLineCount Received</span>
+                @if (partialLineCount > 0)
+                {
+                    <span class="badge text-bg-warning me-1">@partialLineCount Partial</span>
+                }
+                <span class="badge text-bg-secondary">@pendingLineCount Pending</span>
+                <span class="text-body-secondary small ms-2">(@details.Lines.Count total line(s))</span>
+            </dd>
 
             <dt class="col-sm-3">Remarks</dt>
             <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(details.Remarks) ? "—" : details.Remarks)</dd>
@@ -84,53 +134,127 @@
             <table class="table table-sm table-striped align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th scope="col" style="width: 150px;">Code</th>
+                        <th scope="col" style="width: 140px;">Code</th>
                         <th scope="col">Item</th>
-                        <th scope="col" class="text-center" style="width: 90px;">UoM</th>
-                        <th scope="col" class="text-end" style="width: 110px;">Qty</th>
-                        <th scope="col" class="text-end" style="width: 120px;">Base qty</th>
-                        <th scope="col" class="text-end" style="width: 120px;">Unit price</th>
-                        <th scope="col" class="text-end" style="width: 90px;">Tax %</th>
-                        <th scope="col" class="text-end" style="width: 120px;">Line total</th>
+                        <th scope="col" class="text-center" style="width: 85px;">UoM</th>
+                        <th scope="col" class="text-end" style="width: 115px;">Ordered</th>
                         <th scope="col" class="text-end" style="width: 120px;">Received</th>
                         <th scope="col" class="text-end" style="width: 120px;">Pending</th>
+                        <th scope="col" class="text-center" style="width: 110px;">Line status</th>
+                        <th scope="col" class="text-end" style="width: 115px;">Unit price</th>
+                        <th scope="col" class="text-end" style="width: 80px;">Tax %</th>
+                        <th scope="col" class="text-end" style="width: 120px;">Line total</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var line in details.Lines)
                     {
+                        var lineBadge = line.LineStatus switch
+                        {
+                            "Received" => "success",
+                            "Partial" => "warning",
+                            _ => "secondary"
+                        };
+                        var showBaseConversion = !string.Equals(line.Uom, line.BaseUom, StringComparison.OrdinalIgnoreCase)
+                                                 && !string.IsNullOrWhiteSpace(line.BaseUom);
+
                         <tr>
                             <td class="fw-semibold">@line.Code</td>
                             <td>@line.Name</td>
                             <td class="text-center">@line.Uom</td>
-                            <td class="text-end">@line.Qty.ToString("0.####")</td>
-                            <td class="text-end">@line.QtyBase.ToString("0.####")</td>
+                            <td class="text-end">
+                                <div>@line.Qty.ToString("0.####")</div>
+                                @if (showBaseConversion)
+                                {
+                                    <div class="small text-body-secondary">@line.QtyBase.ToString("0.####") @line.BaseUom</div>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <div class="@(line.ReceivedQtyBase > 0 ? "text-success fw-semibold" : "text-body-secondary")">
+                                    @line.ReceivedQty.ToString("0.####")
+                                </div>
+                                @if (showBaseConversion && line.ReceivedQtyBase > 0)
+                                {
+                                    <div class="small text-body-secondary">@line.ReceivedQtyBase.ToString("0.####") @line.BaseUom</div>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <div class="@(line.PendingQtyBase > 0 ? "fw-semibold" : "text-body-secondary")">
+                                    @line.PendingQty.ToString("0.####")
+                                </div>
+                                @if (showBaseConversion && line.PendingQtyBase > 0)
+                                {
+                                    <div class="small text-body-secondary">@line.PendingQtyBase.ToString("0.####") @line.BaseUom</div>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <span class="badge text-bg-@lineBadge">@line.LineStatus</span>
+                            </td>
                             <td class="text-end">@line.UnitPrice.ToString("0.0000")</td>
                             <td class="text-end">@line.TaxPercent.ToString("0.####")</td>
                             <td class="text-end">@line.LineTotal.ToString("0.00")</td>
-                            <td class="text-end">@line.ReceivedQtyBase.ToString("0.####")</td>
-                            <td class="text-end fw-semibold">@line.PendingQtyBase.ToString("0.####")</td>
                         </tr>
                     }
                 </tbody>
                 <tfoot class="table-light">
                     <tr>
-                        <th colspan="7" class="text-end">Subtotal</th>
+                        <th colspan="9" class="text-end">Subtotal</th>
                         <th class="text-end">@details.SubTotal.ToString("0.00")</th>
-                        <th colspan="2"></th>
                     </tr>
                     <tr>
-                        <th colspan="7" class="text-end">Tax</th>
+                        <th colspan="9" class="text-end">Tax</th>
                         <th class="text-end">@details.TaxTotal.ToString("0.00")</th>
-                        <th colspan="2"></th>
                     </tr>
                     <tr>
-                        <th colspan="7" class="text-end">Total</th>
+                        <th colspan="9" class="text-end">Total</th>
                         <th class="text-end">@details.Total.ToString("0.00")</th>
-                        <th colspan="2"></th>
                     </tr>
                 </tfoot>
             </table>
         </div>
     </div>
 </div>
+
+@if (details.ReceiptList.Count > 0)
+{
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-0"><i class="bi bi-box-arrow-in-down me-2"></i>Goods receipts against this order</h3>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col" style="width: 170px;">GRN No</th>
+                            <th scope="col" style="width: 130px;">Receipt date</th>
+                            <th scope="col">Warehouse</th>
+                            <th scope="col" style="width: 130px;">Status</th>
+                            <th scope="col" class="text-end" style="width: 140px;">Total</th>
+                            <th scope="col" style="width: 90px;" class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var grn in details.ReceiptList)
+                        {
+                            var grnBadge = grn.Status == GoodsReceiptStatus.Posted ? "success" : "danger";
+                            <tr>
+                                <td class="fw-semibold">@grn.GrnNo</td>
+                                <td>@grn.ReceiptDate.ToString("dd MMM yyyy")</td>
+                                <td>@grn.Warehouse</td>
+                                <td><span class="badge text-bg-@grnBadge">@grn.Status.DisplayName()</span></td>
+                                <td class="text-end">@grn.Total.ToString("0.00")</td>
+                                <td class="text-end">
+                                    <a asp-action="ReceiptDetails" asp-route-id="@grn.Id"
+                                       class="btn btn-sm btn-outline-secondary" title="View goods receipt">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}

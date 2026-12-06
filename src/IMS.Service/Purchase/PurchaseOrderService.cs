@@ -28,19 +28,45 @@ public sealed record PurchaseOrderLineRow(
     string Name,
     int UomId,
     string Uom,
+    string BaseUom,
+    decimal FactorToBase,
     decimal Qty,
     decimal QtyBase,
     decimal UnitPrice,
     decimal TaxPercent,
     decimal LineTotal,
     decimal ReceivedQtyBase,
-    decimal PendingQtyBase);
+    decimal PendingQtyBase)
+{
+    public decimal ReceivedQty => FactorToBase > 0 ? decimal.Round(ReceivedQtyBase / FactorToBase, 4) : ReceivedQtyBase;
+
+    public decimal PendingQty => FactorToBase > 0 ? decimal.Round(PendingQtyBase / FactorToBase, 4) : PendingQtyBase;
+
+    public string LineStatus =>
+        ReceivedQtyBase <= 0m
+            ? "Pending"
+            : PendingQtyBase <= 0m
+                ? "Received"
+                : "Partial";
+}
+
+public sealed record PurchaseOrderReceiptSummary(
+    int Id,
+    string GrnNo,
+    DateTime ReceiptDate,
+    string Warehouse,
+    GoodsReceiptStatus Status,
+    decimal Total);
 
 public sealed record PurchaseOrderDetails(
     int Id,
     string PoNo,
     int SupplierId,
     string Supplier,
+    string SupplierCode,
+    string? SupplierPhone,
+    string? SupplierAddress,
+    string? SupplierTaxNo,
     DateTime OrderDate,
     DateTime? ExpectedDate,
     PurchaseOrderStatus Status,
@@ -49,8 +75,14 @@ public sealed record PurchaseOrderDetails(
     decimal Total,
     string? Remarks,
     int? ApprovedByUserId,
+    string? ApprovedByName,
     DateTime? ApprovedAtUtc,
-    IReadOnlyList<PurchaseOrderLineRow> Lines);
+    IReadOnlyList<PurchaseOrderLineRow> Lines,
+    IReadOnlyList<PurchaseOrderReceiptSummary> Receipts = null!)
+{
+    public IReadOnlyList<PurchaseOrderReceiptSummary> ReceiptList =>
+        Receipts ?? Array.Empty<PurchaseOrderReceiptSummary>();
+}
 
 /// <summary>One unit an item can be purchased in, with its factor to the base unit.</summary>
 public sealed record PurchaseItemUomOption(int Id, string Name, decimal FactorToBase);
@@ -115,6 +147,8 @@ public interface IPurchaseOrderService
     Task ApproveAsync(int id, int approverUserId, CancellationToken cancellationToken = default);
 
     Task CancelAsync(int id, CancellationToken cancellationToken = default);
+
+    Task CloseAsync(int id, CancellationToken cancellationToken = default);
 
     Task<PurchaseOrderDetails?> GetAsync(int id, CancellationToken cancellationToken = default);
 
@@ -272,7 +306,7 @@ public class PurchaseOrderService : IPurchaseOrderService
 
         var separateApproverRequired = await _settingService.GetBooleanAsync(
             SettingNames.PurchaseRequireSeparateApprover,
-            defaultValue: true);
+            defaultValue: false);
 
         if (separateApproverRequired
             && order.CreatedByUserId.HasValue
@@ -320,6 +354,27 @@ public class PurchaseOrderService : IPurchaseOrderService
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task CloseAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var order = await _dbContext.PurchaseOrders
+            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+        if (order is null)
+        {
+            throw new BusinessException("The purchase order was not found.");
+        }
+
+        if (order.Status is not (PurchaseOrderStatus.Received or PurchaseOrderStatus.PartiallyReceived))
+        {
+            throw new BusinessException(
+                "Only a received or partially received purchase order can be closed.");
+        }
+
+        order.Status = PurchaseOrderStatus.Closed;
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<PurchaseOrderDetails?> GetAsync(int id, CancellationToken cancellationToken = default)
     {
         var header = await _dbContext.PurchaseOrders
@@ -334,8 +389,18 @@ public class PurchaseOrderService : IPurchaseOrderService
         var supplier = await _dbContext.Suppliers
             .AsNoTracking()
             .Where(s => s.Id == header.SupplierId)
-            .Select(s => s.Name)
-            .FirstOrDefaultAsync(cancellationToken) ?? string.Empty;
+            .Select(s => new { s.Name, s.Code, s.Phone, s.Address, s.TaxNo })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        string? approvedByName = null;
+        if (header.ApprovedByUserId.HasValue)
+        {
+            approvedByName = await _dbContext.Users
+                .AsNoTracking()
+                .Where(u => u.Id == header.ApprovedByUserId.Value)
+                .Select(u => (u.FirstName + " " + u.LastName).Trim() != "" ? (u.FirstName + " " + u.LastName).Trim() : u.UserName)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
 
         var lineData = await _dbContext.PurchaseOrderLines
             .AsNoTracking()
@@ -356,13 +421,17 @@ public class PurchaseOrderService : IPurchaseOrderService
             .ToListAsync(cancellationToken);
 
         var itemIds = lineData.Select(l => l.ItemId).Distinct().ToArray();
-        var uomIds = lineData.Select(l => l.UomId).Distinct().ToArray();
 
         var items = await _dbContext.Items
             .AsNoTracking()
             .Where(i => itemIds.Contains(i.Id))
-            .Select(i => new { i.Id, i.Code, i.Name })
+            .Select(i => new { i.Id, i.Code, i.Name, i.BaseUomId })
             .ToDictionaryAsync(i => i.Id, cancellationToken);
+
+        var uomIds = lineData.Select(l => l.UomId)
+            .Concat(items.Values.Select(i => i.BaseUomId))
+            .Distinct()
+            .ToArray();
 
         var uoms = await _dbContext.UnitsOfMeasure
             .AsNoTracking()
@@ -373,6 +442,11 @@ public class PurchaseOrderService : IPurchaseOrderService
             .Select(l =>
             {
                 items.TryGetValue(l.ItemId, out var item);
+                var baseUomName = item is not null
+                    ? uoms.GetValueOrDefault(item.BaseUomId, string.Empty)
+                    : string.Empty;
+                var factor = l.Qty > 0m ? decimal.Round(l.QtyBase / l.Qty, 6) : 1m;
+                var pendingBase = Math.Max(0m, l.QtyBase - l.ReceivedQtyBase);
 
                 return new PurchaseOrderLineRow(
                     l.Id,
@@ -381,21 +455,41 @@ public class PurchaseOrderService : IPurchaseOrderService
                     item?.Name ?? string.Empty,
                     l.UomId,
                     uoms.GetValueOrDefault(l.UomId, string.Empty),
+                    baseUomName,
+                    factor,
                     l.Qty,
                     l.QtyBase,
                     l.UnitPrice,
                     l.TaxPercent,
                     l.LineTotal,
                     l.ReceivedQtyBase,
-                    l.QtyBase - l.ReceivedQtyBase);
+                    pendingBase);
             })
             .ToList();
+
+        var receipts = await (
+                from g in _dbContext.GoodsReceipts.AsNoTracking()
+                join w in _dbContext.Warehouses.AsNoTracking() on g.WarehouseId equals w.Id
+                where g.PoId == id
+                orderby g.ReceiptDate descending, g.Id descending
+                select new PurchaseOrderReceiptSummary(
+                    g.Id,
+                    g.GrnNo,
+                    g.ReceiptDate,
+                    w.Name,
+                    g.Status,
+                    g.Total))
+            .ToListAsync(cancellationToken);
 
         return new PurchaseOrderDetails(
             header.Id,
             header.PoNo,
             header.SupplierId,
-            supplier,
+            supplier?.Name ?? string.Empty,
+            supplier?.Code ?? string.Empty,
+            supplier?.Phone,
+            supplier?.Address,
+            supplier?.TaxNo,
             header.OrderDate,
             header.ExpectedDate,
             header.Status,
@@ -404,8 +498,10 @@ public class PurchaseOrderService : IPurchaseOrderService
             header.Total,
             header.Remarks,
             header.ApprovedByUserId,
+            approvedByName,
             header.ApprovedAtUtc,
-            lines);
+            lines,
+            receipts);
     }
 
     public async Task<IPagedList<PurchaseOrderListRow>> SearchAsync(

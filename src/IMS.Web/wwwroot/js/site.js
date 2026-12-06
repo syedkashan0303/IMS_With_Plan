@@ -221,7 +221,8 @@
             var variants = {
                 Draft: 'warning',
                 Approved: 'primary',
-                PartiallyReceived: 'info',
+                PartiallyReceived: 'warning',
+                'Partially received': 'warning',
                 Received: 'success',
                 Posted: 'success',
                 Closed: 'dark',
@@ -229,6 +230,18 @@
             };
 
             return badge(data, variants[data] || 'secondary');
+        },
+        grnNo: function (data) {
+            return '<span class="fw-semibold">' + escapeHtml(data) + '</span>';
+        },
+        grnActions: function (data, type, row) {
+            var u = urls();
+            if (!u.grnDetailsUrl) {
+                return '';
+            }
+
+            return '<a class="btn btn-sm btn-outline-secondary" title="View goods receipt" href="' +
+                escapeHtml(u.grnDetailsUrl) + '/' + row.id + '"><i class="bi bi-eye"></i></a>';
         },
         poActions: function (data, type, row) {
             var u = urls();

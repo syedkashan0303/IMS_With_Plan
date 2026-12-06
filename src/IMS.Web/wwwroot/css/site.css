@@ -86,3 +86,24 @@
 .login-logo span {
     color: var(--bs-body-color);
 }
+
+/* Printable document sheet */
+.ims-print-sheet {
+    max-width: 900px;
+    margin: 1.5rem auto;
+    background: #fff;
+    color: #212529;
+}
+
+@media print {
+    body {
+        background: #fff !important;
+    }
+
+    .ims-print-sheet {
+        max-width: 100%;
+        margin: 0;
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+}
