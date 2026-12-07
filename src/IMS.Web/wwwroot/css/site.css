@@ -78,6 +78,97 @@
     border: 0;
 }
 
+/* Global request loader: a top progress bar plus a delayed blocking overlay. */
+.ims-loading-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 2005;
+    width: 100%;
+    height: 3px;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.ims-loading-bar::before {
+    content: "";
+    display: block;
+    width: 35%;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--bs-primary), #6ea8fe);
+    transform: translateX(-100%);
+}
+
+body.ims-busy .ims-loading-bar {
+    opacity: 1;
+}
+
+body.ims-busy .ims-loading-bar::before {
+    animation: ims-loading-bar 1.1s ease-in-out infinite;
+}
+
+@keyframes ims-loading-bar {
+    0% {
+        transform: translateX(-100%);
+    }
+    100% {
+        transform: translateX(320%);
+    }
+}
+
+.ims-loading-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15, 23, 42, 0.18);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.15s ease, visibility 0.15s ease;
+}
+
+.ims-loading-overlay.is-visible {
+    opacity: 1;
+    visibility: visible;
+}
+
+.ims-loading-card {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.9rem 1.25rem;
+    border-radius: 0.75rem;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.2);
+    font-weight: 500;
+}
+
+body.ims-busy {
+    cursor: progress;
+}
+
+/* Row-level receiving on the purchase order detail screen. */
+.ims-receive-toolbar {
+    background: var(--bs-tertiary-bg);
+    border: 1px solid var(--bs-border-color-translucent);
+    border-radius: var(--bs-border-radius);
+    padding: 0.5rem 0.75rem;
+}
+
+.ims-receive-toolbar .form-select {
+    min-width: 200px;
+}
+
+.ims-receive-progress {
+    height: 0.5rem;
+}
+
 /* Login screen */
 .login-page {
     min-height: 100vh;

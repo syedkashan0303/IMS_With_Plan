@@ -15,6 +15,9 @@
     var receiveWarehouseId = Model.Warehouses.FirstOrDefault(w => w.Type == WarehouseType.RawMaterialStore)?.Id
                              ?? Model.Warehouses.FirstOrDefault()?.Id
                              ?? 0;
+    var receivedPercent = details.Lines.Count > 0
+        ? (int)Math.Round(receivedLineCount * 100d / details.Lines.Count)
+        : 0;
 
     var statusVariant = details.Status switch
     {
@@ -49,6 +52,7 @@
                     <i class="bi bi-pencil me-1"></i>Edit
                 </a>
                 <form asp-action="OrderApprove" asp-route-id="@details.Id" method="post" class="d-inline"
+                      data-loading-text="Approving purchase order…"
                       data-confirm="Approve this purchase order? It cannot be edited afterwards.">
                     <button type="submit" class="btn btn-sm btn-primary" ims-permission="Purchase.Approve">
                         <i class="bi bi-check-lg me-1"></i>Approve
@@ -59,6 +63,7 @@
             @if (canClose)
             {
                 <form asp-action="OrderClose" asp-route-id="@details.Id" method="post" class="d-inline"
+                      data-loading-text="Closing purchase order…"
                       data-confirm="Close this purchase order? No further goods receipts can be posted against a closed order.">
                     <button type="submit" class="btn btn-sm btn-outline-dark" ims-permission="Purchase.Approve">
                         <i class="bi bi-lock me-1"></i>Close order
@@ -69,6 +74,7 @@
             @if (canCancel)
             {
                 <form asp-action="OrderCancel" asp-route-id="@details.Id" method="post" class="d-inline"
+                      data-loading-text="Cancelling purchase order…"
                       data-confirm="Cancel this purchase order?">
                     <button type="submit" class="btn btn-sm btn-outline-danger" ims-permission="Purchase.Cancel">
                         <i class="bi bi-x-circle me-1"></i>Cancel
@@ -122,6 +128,15 @@
                 }
                 <span class="badge text-bg-secondary">@pendingLineCount Pending</span>
                 <span class="text-body-secondary small ms-2">(@details.Lines.Count total line(s))</span>
+
+                <div class="d-flex align-items-center gap-2 mt-2" style="max-width: 380px;">
+                    <div class="progress ims-receive-progress flex-grow-1" role="progressbar"
+                         aria-valuenow="@receivedPercent" aria-valuemin="0" aria-valuemax="100"
+                         aria-label="Order lines fully received">
+                        <div class="progress-bar bg-success" style="width: @(receivedPercent)%;"></div>
+                    </div>
+                    <span class="small text-body-secondary text-nowrap">@receivedPercent% received</span>
+                </div>
             </dd>
 
             <dt class="col-sm-3">Remarks</dt>
@@ -137,11 +152,17 @@
         @if (showLineReceive)
         {
             <form id="po-line-receive-form" asp-action="OrderReceiveLine" asp-route-id="@details.Id" method="post"
-                  class="ms-auto d-flex flex-wrap align-items-center gap-2"
+                  class="ms-auto ims-receive-toolbar d-flex flex-wrap align-items-center gap-2"
+                  data-loading-text="Receiving item…"
                   data-confirm="Receive the pending quantity of this item into the selected warehouse? Stock will be updated immediately.">
+                <span class="text-body-secondary small d-none d-md-inline">
+                    <i class="bi bi-info-circle me-1"></i>Pick a warehouse, then click Received on a row.
+                </span>
                 <input type="hidden" name="poLineId" id="po-line-receive-id" value="" />
-                <label class="form-label mb-0 small text-body-secondary" for="po-line-warehouse">Receive into</label>
-                <select name="warehouseId" id="po-line-warehouse" class="form-select form-select-sm" style="width: auto;">
+                <label class="form-label mb-0 small fw-semibold text-nowrap" for="po-line-warehouse">
+                    <i class="bi bi-box-seam me-1"></i>Receive into
+                </label>
+                <select name="warehouseId" id="po-line-warehouse" class="form-select form-select-sm">
                     @foreach (var warehouse in Model.Warehouses)
                     {
                         <option value="@warehouse.Id" selected="@(warehouse.Id == receiveWarehouseId)">@warehouse.Name</option>
@@ -155,20 +176,20 @@
             <table class="table table-sm table-striped align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th scope="col" style="width: 140px;">Code</th>
-                        <th scope="col">Item</th>
-                        <th scope="col" class="text-center" style="width: 85px;">UoM</th>
-                        <th scope="col" class="text-end" style="width: 115px;">Ordered</th>
-                        <th scope="col" class="text-end" style="width: 120px;">Received</th>
-                        <th scope="col" class="text-end" style="width: 120px;">Pending</th>
-                        <th scope="col" class="text-center" style="width: 110px;">Line status</th>
-                        <th scope="col" class="text-end" style="width: 115px;">Unit price</th>
-                        <th scope="col" class="text-end" style="width: 80px;">Tax %</th>
-                        <th scope="col" class="text-end" style="width: 120px;">Line total</th>
                         @if (showLineReceive)
                         {
-                            <th scope="col" class="text-end" style="width: 120px;">Action</th>
+                            <th scope="col" class="text-nowrap" style="width: 120px;">Action</th>
                         }
+                        <th scope="col" class="text-nowrap" style="width: 150px;">Code</th>
+                        <th scope="col" style="min-width: 190px;">Item</th>
+                        <th scope="col" class="text-center text-nowrap" style="width: 85px;">UoM</th>
+                        <th scope="col" class="text-end text-nowrap" style="width: 115px;">Ordered</th>
+                        <th scope="col" class="text-end text-nowrap" style="width: 120px;">Received</th>
+                        <th scope="col" class="text-end text-nowrap" style="width: 120px;">Pending</th>
+                        <th scope="col" class="text-center text-nowrap" style="width: 110px;">Line status</th>
+                        <th scope="col" class="text-end text-nowrap" style="width: 110px;">Unit price</th>
+                        <th scope="col" class="text-end text-nowrap" style="width: 80px;">Tax %</th>
+                        <th scope="col" class="text-end text-nowrap" style="width: 115px;">Line total</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -184,9 +205,32 @@
                                                  && !string.IsNullOrWhiteSpace(line.BaseUom);
 
                         <tr>
-                            <td class="fw-semibold">@line.Code</td>
+                            @if (showLineReceive)
+                            {
+                                <td>
+                                    @if (line.PendingQtyBase > 0m)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-success text-nowrap"
+                                                data-receive-line="@line.Id"
+                                                data-receive-code="@line.Code"
+                                                data-receive-qty="@line.PendingQty.ToString("0.####")"
+                                                data-receive-uom="@line.Uom"
+                                                title="Receive the remaining @line.PendingQty.ToString("0.####") @line.Uom">
+                                            <i class="bi bi-box-arrow-in-down me-1"></i>Received
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-success small text-nowrap">
+                                            <i class="bi bi-check2-circle me-1"></i>Received
+                                        </span>
+                                    }
+                                </td>
+                            }
+                            <td class="fw-semibold text-nowrap">@line.Code</td>
                             <td>@line.Name</td>
-                            <td class="text-center">@line.Uom</td>
+                            <td class="text-center text-nowrap">@line.Uom</td>
                             <td class="text-end">
                                 <div>@line.Qty.ToString("0.####")</div>
                                 @if (showBaseConversion)
@@ -194,7 +238,7 @@
                                     <div class="small text-body-secondary">@line.QtyBase.ToString("0.####") @line.BaseUom</div>
                                 }
                             </td>
-                            <td class="text-end">
+                            <td class="text-end text-nowrap">
                                 <div class="@(line.ReceivedQtyBase > 0 ? "text-success fw-semibold" : "text-body-secondary")">
                                     @line.ReceivedQty.ToString("0.####")
                                 </div>
@@ -203,7 +247,7 @@
                                     <div class="small text-body-secondary">@line.ReceivedQtyBase.ToString("0.####") @line.BaseUom</div>
                                 }
                             </td>
-                            <td class="text-end">
+                            <td class="text-end text-nowrap">
                                 <div class="@(line.PendingQtyBase > 0 ? "fw-semibold" : "text-body-secondary")">
                                     @line.PendingQty.ToString("0.####")
                                 </div>
@@ -213,32 +257,11 @@
                                 }
                             </td>
                             <td class="text-center">
-                                <span class="badge text-bg-@lineBadge">@line.LineStatus</span>
+                                <span class="badge text-bg-@lineBadge text-nowrap">@line.LineStatus</span>
                             </td>
-                            <td class="text-end">@line.UnitPrice.ToString("0.0000")</td>
-                            <td class="text-end">@line.TaxPercent.ToString("0.####")</td>
-                            <td class="text-end">@line.LineTotal.ToString("0.00")</td>
-                            @if (showLineReceive)
-                            {
-                                <td class="text-end">
-                                    @if (line.PendingQtyBase > 0m)
-                                    {
-                                        <button type="button"
-                                                class="btn btn-sm btn-outline-success"
-                                                data-receive-line="@line.Id"
-                                                data-receive-code="@line.Code"
-                                                title="Receive the remaining @line.PendingQty.ToString("0.####") @line.Uom">
-                                            <i class="bi bi-box-arrow-in-down me-1"></i>Received
-                                        </button>
-                                    }
-                                    else
-                                    {
-                                        <span class="text-success small">
-                                            <i class="bi bi-check2-circle me-1"></i>Received
-                                        </span>
-                                    }
-                                </td>
-                            }
+                            <td class="text-end text-nowrap">@line.UnitPrice.ToString("0.0000")</td>
+                            <td class="text-end text-nowrap">@line.TaxPercent.ToString("0.####")</td>
+                            <td class="text-end text-nowrap">@line.LineTotal.ToString("0.00")</td>
                         </tr>
                     }
                 </tbody>
@@ -318,14 +341,25 @@
 
             Array.prototype.forEach.call(buttons, function (button) {
                 button.addEventListener('click', function () {
+                    if (button.disabled) {
+                        return;
+                    }
+
                     lineInput.value = button.getAttribute('data-receive-line');
 
                     var code = button.getAttribute('data-receive-code');
+                    var qty = button.getAttribute('data-receive-qty');
+                    var uom = button.getAttribute('data-receive-uom');
+
                     if (code) {
                         form.setAttribute(
                             'data-confirm',
-                            'Receive the pending quantity of ' + code +
+                            'Receive ' + qty + ' ' + uom + ' of ' + code +
                             ' into the selected warehouse? Stock will be updated immediately.');
+                    }
+
+                    if (window.imsSetPendingTrigger) {
+                        window.imsSetPendingTrigger(button);
                     }
 
                     form.requestSubmit();

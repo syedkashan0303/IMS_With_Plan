@@ -10,7 +10,8 @@
 
 <form asp-action="@(isEdit ? "OrderEdit" : "OrderCreate")"
       asp-route-id="@(isEdit ? Model.Id : (int?)null)"
-      method="post" novalidate>
+      method="post" novalidate
+      data-loading-text="@(isEdit ? "Updating purchase order…" : "Saving purchase order…")">
     <input type="hidden" asp-for="Id" />
     <input type="hidden" id="po-default-tax"
            value="@Model.DefaultTaxPercent.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" />

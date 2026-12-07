@@ -62,7 +62,8 @@
 }
 else
 {
-    <form asp-action="OrderReceive" asp-route-id="@prep.PoId" method="post" novalidate>
+    <form asp-action="OrderReceive" asp-route-id="@prep.PoId" method="post" novalidate
+          data-loading-text="Posting goods receipt…">
         <input type="hidden" asp-for="PoId" />
 
         <div asp-validation-summary="ModelOnly" class="alert alert-danger d-none-empty"></div>

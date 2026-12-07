@@ -23,6 +23,7 @@
             @if (canCancel)
             {
                 <form asp-action="ReceiptCancel" asp-route-id="@details.Id" method="post" class="d-inline"
+                      data-loading-text="Cancelling goods receipt…"
                       data-confirm="Cancel this goods receipt? Stock will be deducted from the warehouse and PO pending quantities will be restored.">
                     <button type="submit" class="btn btn-sm btn-outline-danger" ims-permission="Purchase.Cancel">
                         <i class="bi bi-x-circle me-1"></i>Cancel receipt

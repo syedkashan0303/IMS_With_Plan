@@ -755,9 +755,115 @@
         });
     }
 
+    function initRequestLoader() {
+        if (!document.body) {
+            return;
+        }
+
+        var bar = document.createElement('div');
+        bar.className = 'ims-loading-bar';
+        bar.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(bar);
+
+        var overlay = document.createElement('div');
+        overlay.className = 'ims-loading-overlay';
+        overlay.innerHTML =
+            '<div class="ims-loading-card" role="status" aria-live="polite">' +
+            '<span class="spinner-border text-primary" aria-hidden="true"></span>' +
+            '<span class="ims-loading-text">Working…</span>' +
+            '</div>';
+        document.body.appendChild(overlay);
+
+        var overlayText = overlay.querySelector('.ims-loading-text');
+        var overlayTimer = null;
+        var busy = false;
+
+        function start(message, trigger) {
+            if (busy) {
+                return;
+            }
+
+            busy = true;
+            overlayText.textContent = message || 'Working…';
+            document.body.classList.add('ims-busy');
+
+            // Fast requests never flash the overlay; the top bar still shows immediately.
+            overlayTimer = window.setTimeout(function () {
+                if (busy) {
+                    overlay.classList.add('is-visible');
+                }
+            }, 150);
+
+            if (trigger && trigger.tagName === 'BUTTON' && !trigger.disabled) {
+                trigger.setAttribute('data-ims-busy', 'true');
+                trigger.disabled = true;
+            }
+        }
+
+        function reset() {
+            busy = false;
+            window.clearTimeout(overlayTimer);
+            document.body.classList.remove('ims-busy');
+            overlay.classList.remove('is-visible');
+
+            Array.prototype.forEach.call(
+                document.querySelectorAll('[data-ims-busy="true"]'),
+                function (button) {
+                    button.removeAttribute('data-ims-busy');
+                    button.disabled = false;
+                });
+        }
+
+        document.addEventListener('submit', function (event) {
+            if (event.defaultPrevented) {
+                return;
+            }
+
+            var form = event.target;
+            if (!form || form.tagName !== 'FORM') {
+                return;
+            }
+
+            var trigger = event.submitter || window.imsPendingTrigger || null;
+            window.imsPendingTrigger = null;
+
+            start(form.getAttribute('data-loading-text') || 'Saving…', trigger);
+        });
+
+        document.addEventListener('click', function (event) {
+            if (event.defaultPrevented || event.button !== 0
+                || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+            }
+
+            var link = event.target.closest ? event.target.closest('a[href]') : null;
+            if (!link || link.target === '_blank' || link.hasAttribute('download')
+                || link.hasAttribute('data-no-loader')) {
+                return;
+            }
+
+            var href = link.getAttribute('href');
+            if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0) {
+                return;
+            }
+
+            start(link.getAttribute('data-loading-text') || 'Loading…', null);
+        });
+
+        // Restoring a page from the back/forward cache must not leave the overlay visible.
+        window.addEventListener('pageshow', reset);
+
+        window.imsSetPendingTrigger = function (element) {
+            window.imsPendingTrigger = element;
+        };
+
+        window.imsResetLoading = reset;
+    }
+
     function init() {
         initToasts();
         initConfirmations();
+        initRequestLoader();
         initSelect2();
         initPermissionTree();
         initDataTables();
