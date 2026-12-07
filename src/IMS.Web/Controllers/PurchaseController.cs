@@ -1,4 +1,5 @@
 using IMS.Core.Constants;
+using IMS.Core.Domain.Masters;
 using IMS.Core.Enums;
 using IMS.Core.Exceptions;
 using IMS.Core.Interfaces;
@@ -257,7 +258,21 @@ public class PurchaseController : Controller
 
         SetHeader($"Purchase order {details.PoNo}");
 
-        return View(new PurchaseOrderDetailsViewModel { Details = details });
+        var canReceive = details.Status is PurchaseOrderStatus.Approved or PurchaseOrderStatus.PartiallyReceived;
+
+        var canReceiveLines = canReceive
+                              && _workContext.UserId is { } userId
+                              && await _permissionService.AuthorizeAsync(
+                                  userId, PermissionNames.PurchaseReceive);
+
+        return View(new PurchaseOrderDetailsViewModel
+        {
+            Details = details,
+            CanReceiveLines = canReceiveLines,
+            Warehouses = canReceiveLines
+                ? await _warehouseService.GetAllAsync()
+                : Array.Empty<Warehouse>()
+        });
     }
 
     [HttpGet]
@@ -459,6 +474,28 @@ public class PurchaseController : Controller
             ModelState.AddModelError(string.Empty, exception.Message);
             return View("OrderReceive", await BuildReceiveModelAsync(model, prep));
         }
+    }
+
+    [HttpPost]
+    [Route("Purchase/OrderReceiveLine/{id:int}")]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.PurchaseReceive)]
+    public async Task<IActionResult> OrderReceiveLine(int id, int poLineId, int warehouseId)
+    {
+        try
+        {
+            var result = await _receiptService.ReceivePendingLineAsync(id, poLineId, warehouseId);
+
+            var statusText = result.PoStatus?.DisplayName() ?? "Updated";
+            TempData.ToastSuccess(
+                $"Item received on goods receipt {result.GrnNo}. Purchase order status: {statusText}.");
+        }
+        catch (BusinessException exception)
+        {
+            TempData.ToastError(exception.Message);
+        }
+
+        return RedirectToAction(nameof(OrderDetails), new { id });
     }
 
     [HttpGet]

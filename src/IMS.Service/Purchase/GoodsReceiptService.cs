@@ -160,6 +160,16 @@ public interface IGoodsReceiptService
         IReadOnlyList<PoReceiptLineInput> lines,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Receives the whole pending quantity of a single purchase order line, posting stock immediately.
+    /// Used by the per-row "Received" button so one item can be booked without touching the other rows.
+    /// </summary>
+    Task<GoodsReceiptResult> ReceivePendingLineAsync(
+        int poId,
+        int poLineId,
+        int warehouseId,
+        CancellationToken cancellationToken = default);
+
     Task CancelAsync(int id, CancellationToken cancellationToken = default);
 
     Task<GoodsReceiptDetails?> GetAsync(int id, CancellationToken cancellationToken = default);
@@ -311,6 +321,65 @@ public class GoodsReceiptService : IGoodsReceiptService
             header.Status,
             tolerance,
             lines);
+    }
+
+    public async Task<GoodsReceiptResult> ReceivePendingLineAsync(
+        int poId,
+        int poLineId,
+        int warehouseId,
+        CancellationToken cancellationToken = default)
+    {
+        if (warehouseId <= 0)
+        {
+            throw new BusinessException("Select a destination warehouse.");
+        }
+
+        var order = await _dbContext.PurchaseOrders
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == poId, cancellationToken);
+
+        if (order is null)
+        {
+            throw new BusinessException("The purchase order was not found.");
+        }
+
+        if (order.Status is not (PurchaseOrderStatus.Approved or PurchaseOrderStatus.PartiallyReceived))
+        {
+            throw new BusinessException(
+                "Goods can only be received against an approved or partially received purchase order.");
+        }
+
+        var line = await _dbContext.PurchaseOrderLines
+            .AsNoTracking()
+            .FirstOrDefaultAsync(l => l.Id == poLineId && l.PoId == poId, cancellationToken);
+
+        if (line is null)
+        {
+            throw new BusinessException("The purchase order line was not found.");
+        }
+
+        var pendingBase = decimal.Round(line.QtyBase - line.ReceivedQtyBase, 4);
+
+        if (pendingBase <= 0m)
+        {
+            throw new BusinessException("This item has already been fully received.");
+        }
+
+        // Send the pending quantity in the ordered UoM; PostFromPoAsync converts it back to base units
+        // with the same factor, so the whole remaining balance is received in one go.
+        var factor = line.Qty > 0m ? line.QtyBase / line.Qty : 1m;
+        var pendingQty = factor > 0m ? pendingBase / factor : pendingBase;
+        var receiptDate = DateTime.Today < order.OrderDate.Date ? order.OrderDate.Date : DateTime.Today;
+
+        return await PostFromPoAsync(
+            poId,
+            warehouseId,
+            receiptDate,
+            supplierInvoiceNo: null,
+            otherCharges: 0m,
+            remarks: null,
+            new[] { new PoReceiptLineInput(poLineId, pendingQty, line.UnitPrice) },
+            cancellationToken);
     }
 
     public async Task<GoodsReceiptResult> PostFromPoAsync(

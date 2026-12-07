@@ -61,6 +61,12 @@ public sealed class PurchaseOrderLineEditViewModel
 public sealed class PurchaseOrderDetailsViewModel
 {
     public PurchaseOrderDetails Details { get; init; } = null!;
+
+    /// <summary>True when the signed-in user may book a single line as received from this screen.</summary>
+    public bool CanReceiveLines { get; init; }
+
+    /// <summary>Warehouses offered for one-click line receiving; empty when the order cannot receive.</summary>
+    public IReadOnlyList<Warehouse> Warehouses { get; init; } = Array.Empty<Warehouse>();
 }
 
 public sealed class PurchaseOrderPrintViewModel

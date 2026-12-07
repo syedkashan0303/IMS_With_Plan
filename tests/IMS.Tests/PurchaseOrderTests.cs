@@ -350,6 +350,60 @@ public class PurchaseOrderTests
         Assert.Equal(100m, Assert.Single(poAfterCancel.Lines).PendingQtyBase);
     }
 
+    [Fact]
+    public async Task Receiving_one_line_through_the_row_action_updates_only_that_line_and_stock()
+    {
+        using var db = _database.CreateContext();
+        var item1 = await StockTestData.CreateItemAsync(db, itemType: ItemType.RawMaterial);
+        var item2 = await StockTestData.CreateItemAsync(db, itemType: ItemType.RawMaterial);
+        var warehouse = await StockTestData.CreateWarehouseAsync(db);
+        var supplier = await CreateSupplierAsync(db);
+
+        var poService = CreateService(db);
+        var grnService = CreateReceiptService(db);
+        var stockService = new StockService(db, new SettingService(db));
+
+        var po = await poService.CreateAsync(
+            supplier.Id,
+            DateTime.Today,
+            null,
+            null,
+            new[]
+            {
+                new PurchaseOrderLineInput(item1.Id, item1.BaseUomId, 10m, 25m, 0m),
+                new PurchaseOrderLineInput(item2.Id, item2.BaseUomId, 4m, 50m, 0m)
+            });
+
+        await poService.ApproveAsync(po.Id, 42);
+
+        var lines = (await poService.GetAsync(po.Id))!.Lines;
+
+        var first = await grnService.ReceivePendingLineAsync(po.Id, lines[0].Id, warehouse.Id);
+
+        Assert.StartsWith("GRN-", first.GrnNo);
+        Assert.Equal(PurchaseOrderStatus.PartiallyReceived, first.PoStatus);
+
+        var afterFirst = await poService.GetAsync(po.Id);
+
+        Assert.Equal("Received", afterFirst!.Lines[0].LineStatus);
+        Assert.Equal("Pending", afterFirst.Lines[1].LineStatus);
+        Assert.Equal(4m, afterFirst.Lines[1].PendingQty);
+
+        var balance1 = await stockService.GetBalanceAsync(item1.Id, warehouse.Id);
+        Assert.Equal(10m, balance1!.QtyOnHand);
+        Assert.Null(await stockService.GetBalanceAsync(item2.Id, warehouse.Id));
+
+        // A fully received line cannot be booked again through the row action.
+        await Assert.ThrowsAsync<BusinessException>(() =>
+            grnService.ReceivePendingLineAsync(po.Id, lines[0].Id, warehouse.Id));
+
+        // Receiving the remaining line completes the whole order.
+        var second = await grnService.ReceivePendingLineAsync(po.Id, lines[1].Id, warehouse.Id);
+
+        Assert.Equal(PurchaseOrderStatus.Received, second.PoStatus);
+        Assert.Equal(PurchaseOrderStatus.Received, (await poService.GetAsync(po.Id))!.Status);
+    }
+
     private static PurchaseOrderService CreateService(AppDbContext dbContext) =>
         new(dbContext, new DocumentSequenceService(dbContext), new SettingService(dbContext));
 

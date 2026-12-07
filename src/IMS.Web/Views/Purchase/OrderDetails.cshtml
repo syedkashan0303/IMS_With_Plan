@@ -11,6 +11,11 @@
     var partialLineCount = details.Lines.Count(l => l.LineStatus == "Partial");
     var pendingLineCount = details.Lines.Count(l => l.LineStatus == "Pending");
 
+    var showLineReceive = Model.CanReceiveLines && Model.Warehouses.Count > 0;
+    var receiveWarehouseId = Model.Warehouses.FirstOrDefault(w => w.Type == WarehouseType.RawMaterialStore)?.Id
+                             ?? Model.Warehouses.FirstOrDefault()?.Id
+                             ?? 0;
+
     var statusVariant = details.Status switch
     {
         PurchaseOrderStatus.Draft => "secondary",
@@ -126,8 +131,24 @@
 </div>
 
 <div class="card">
-    <div class="card-header">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
         <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Order items</h3>
+
+        @if (showLineReceive)
+        {
+            <form id="po-line-receive-form" asp-action="OrderReceiveLine" asp-route-id="@details.Id" method="post"
+                  class="ms-auto d-flex flex-wrap align-items-center gap-2"
+                  data-confirm="Receive the pending quantity of this item into the selected warehouse? Stock will be updated immediately.">
+                <input type="hidden" name="poLineId" id="po-line-receive-id" value="" />
+                <label class="form-label mb-0 small text-body-secondary" for="po-line-warehouse">Receive into</label>
+                <select name="warehouseId" id="po-line-warehouse" class="form-select form-select-sm" style="width: auto;">
+                    @foreach (var warehouse in Model.Warehouses)
+                    {
+                        <option value="@warehouse.Id" selected="@(warehouse.Id == receiveWarehouseId)">@warehouse.Name</option>
+                    }
+                </select>
+            </form>
+        }
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">
@@ -144,6 +165,10 @@
                         <th scope="col" class="text-end" style="width: 115px;">Unit price</th>
                         <th scope="col" class="text-end" style="width: 80px;">Tax %</th>
                         <th scope="col" class="text-end" style="width: 120px;">Line total</th>
+                        @if (showLineReceive)
+                        {
+                            <th scope="col" class="text-end" style="width: 120px;">Action</th>
+                        }
                     </tr>
                 </thead>
                 <tbody>
@@ -193,20 +218,41 @@
                             <td class="text-end">@line.UnitPrice.ToString("0.0000")</td>
                             <td class="text-end">@line.TaxPercent.ToString("0.####")</td>
                             <td class="text-end">@line.LineTotal.ToString("0.00")</td>
+                            @if (showLineReceive)
+                            {
+                                <td class="text-end">
+                                    @if (line.PendingQtyBase > 0m)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-success"
+                                                data-receive-line="@line.Id"
+                                                data-receive-code="@line.Code"
+                                                title="Receive the remaining @line.PendingQty.ToString("0.####") @line.Uom">
+                                            <i class="bi bi-box-arrow-in-down me-1"></i>Received
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-success small">
+                                            <i class="bi bi-check2-circle me-1"></i>Received
+                                        </span>
+                                    }
+                                </td>
+                            }
                         </tr>
                     }
                 </tbody>
                 <tfoot class="table-light">
                     <tr>
-                        <th colspan="9" class="text-end">Subtotal</th>
+                        <th colspan="@(showLineReceive ? 10 : 9)" class="text-end">Subtotal</th>
                         <th class="text-end">@details.SubTotal.ToString("0.00")</th>
                     </tr>
                     <tr>
-                        <th colspan="9" class="text-end">Tax</th>
+                        <th colspan="@(showLineReceive ? 10 : 9)" class="text-end">Tax</th>
                         <th class="text-end">@details.TaxTotal.ToString("0.00")</th>
                     </tr>
                     <tr>
-                        <th colspan="9" class="text-end">Total</th>
+                        <th colspan="@(showLineReceive ? 10 : 9)" class="text-end">Total</th>
                         <th class="text-end">@details.Total.ToString("0.00")</th>
                     </tr>
                 </tfoot>
@@ -257,4 +303,34 @@
             </div>
         </div>
     </div>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var form = document.getElementById('po-line-receive-form');
+            if (!form) {
+                return;
+            }
+
+            var lineInput = document.getElementById('po-line-receive-id');
+            var buttons = document.querySelectorAll('[data-receive-line]');
+
+            Array.prototype.forEach.call(buttons, function (button) {
+                button.addEventListener('click', function () {
+                    lineInput.value = button.getAttribute('data-receive-line');
+
+                    var code = button.getAttribute('data-receive-code');
+                    if (code) {
+                        form.setAttribute(
+                            'data-confirm',
+                            'Receive the pending quantity of ' + code +
+                            ' into the selected warehouse? Stock will be updated immediately.');
+                    }
+
+                    form.requestSubmit();
+                });
+            });
+        })();
+    </script>
 }
