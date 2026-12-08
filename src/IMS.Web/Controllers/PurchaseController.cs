@@ -25,6 +25,7 @@ public class PurchaseController : Controller
 {
     private readonly IPurchaseOrderService _orderService;
     private readonly IGoodsReceiptService _receiptService;
+    private readonly ISupplierPaymentService _paymentService;
     private readonly ISupplierService _supplierService;
     private readonly IWarehouseService _warehouseService;
     private readonly ISettingService _settingService;
@@ -34,6 +35,7 @@ public class PurchaseController : Controller
     public PurchaseController(
         IPurchaseOrderService orderService,
         IGoodsReceiptService receiptService,
+        ISupplierPaymentService paymentService,
         ISupplierService supplierService,
         IWarehouseService warehouseService,
         ISettingService settingService,
@@ -42,6 +44,7 @@ public class PurchaseController : Controller
     {
         _orderService = orderService;
         _receiptService = receiptService;
+        _paymentService = paymentService;
         _supplierService = supplierService;
         _warehouseService = warehouseService;
         _settingService = settingService;
@@ -615,14 +618,211 @@ public class PurchaseController : Controller
         return RedirectToAction(nameof(ReceiptDetails), new { id });
     }
 
-    // ---------------------------------------------------------------- payments (D8 next)
+    // ---------------------------------------------------------------- supplier payments
 
     [HttpGet]
     [Route("Purchase/Payments")]
     [HasPermission(PermissionNames.PaymentsManage)]
-    public IActionResult Payments() => Placeholder("Supplier Payments", PermissionNames.PaymentsManage);
+    public async Task<IActionResult> Payments()
+    {
+        SetHeader("Supplier Payments");
+
+        var suppliers = await _supplierService.GetActiveAsync();
+
+        return View(new SupplierPaymentListViewModel
+        {
+            Filter = new FilterBarModel
+            {
+                Placeholder = "Search payment number, supplier or reference...",
+                ClearUrl = Url.Action(nameof(Payments)),
+                Selects = new[]
+                {
+                    new FilterSelect(
+                        "ims-filter-supplier",
+                        "Supplier",
+                        "supplierId",
+                        suppliers.Select(s => new FilterOption(s.Id.ToString(), s.Name)).ToArray()),
+                    new FilterSelect(
+                        "ims-filter-method",
+                        "Method",
+                        "method",
+                        Enum.GetValues<PaymentMethod>()
+                            .Select(m => new FilterOption(m.ToString(), m.DisplayName()))
+                            .ToArray())
+                }
+            }
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.PaymentsManage)]
+    public async Task<IActionResult> PaymentList()
+    {
+        var request = DataTableRequest.FromRequest(Request);
+        var method = Request.Form["method"].ToString();
+
+        var page = await _paymentService.SearchAsync(new SupplierPaymentSearchQuery
+        {
+            Search = string.IsNullOrWhiteSpace(request.SearchValue) ? null : request.SearchValue,
+            SupplierId = ParseFormInt("supplierId"),
+            Method = string.IsNullOrWhiteSpace(method) ? null : method,
+            PageIndex = request.PageIndex,
+            PageSize = request.PageSize,
+            SortColumn = request.SortColumn,
+            SortDirection = request.SortDirection
+        });
+
+        return Json(DataTableResponse<SupplierPaymentListRow>.Create(
+            request.Draw,
+            page.TotalCount,
+            page.ToList()));
+    }
+
+    [HttpGet]
+    [Route("Purchase/PaymentCreate")]
+    [HasPermission(PermissionNames.PaymentsManage)]
+    public async Task<IActionResult> PaymentCreate(int? supplierId)
+    {
+        SetHeader("New supplier payment");
+
+        var model = new SupplierPaymentEditorViewModel
+        {
+            SupplierId = supplierId ?? 0
+        };
+
+        return View(await BuildPaymentEditorAsync(model));
+    }
+
+    [HttpPost]
+    [Route("Purchase/PaymentCreate")]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.PaymentsManage)]
+    public async Task<IActionResult> PaymentCreate(SupplierPaymentEditorViewModel model)
+    {
+        SetHeader("New supplier payment");
+
+        if (!ModelState.IsValid)
+        {
+            return View(await BuildPaymentEditorAsync(model));
+        }
+
+        try
+        {
+            var result = await _paymentService.CreateAsync(
+                model.SupplierId,
+                model.Date,
+                model.Amount,
+                model.Method,
+                model.RefNo,
+                model.Remarks,
+                model.Allocations
+                    .Where(a => a.GrnId > 0 && a.Amount > 0m)
+                    .Select(a => new SupplierPaymentAllocationInput(a.GrnId, a.Amount))
+                    .ToList());
+
+            TempData.ToastSuccess($"Supplier payment {result.PayNo} was saved.");
+            return RedirectToAction(nameof(PaymentDetails), new { id = result.Id });
+        }
+        catch (BusinessException exception)
+        {
+            ModelState.AddModelError(string.Empty, exception.Message);
+            return View(await BuildPaymentEditorAsync(model));
+        }
+    }
+
+    [HttpGet]
+    [Route("Purchase/PaymentDetails/{id:int}")]
+    [HasPermission(PermissionNames.PaymentsManage)]
+    public async Task<IActionResult> PaymentDetails(int id)
+    {
+        var details = await _paymentService.GetAsync(id);
+
+        if (details is null)
+        {
+            return NotFound();
+        }
+
+        SetHeader($"Supplier payment {details.PayNo}");
+
+        return View(new SupplierPaymentDetailsViewModel { Details = details });
+    }
+
+    [HttpPost]
+    [Route("Purchase/PaymentCancel/{id:int}")]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.PaymentsManage)]
+    public async Task<IActionResult> PaymentCancel(int id)
+    {
+        try
+        {
+            await _paymentService.CancelAsync(id);
+            TempData.ToastSuccess("The supplier payment was cancelled and its allocations were reversed.");
+        }
+        catch (BusinessException exception)
+        {
+            TempData.ToastError(exception.Message);
+        }
+
+        return RedirectToAction(nameof(PaymentDetails), new { id });
+    }
+
+    [HttpGet]
+    [Route("Purchase/SupplierLedger")]
+    [HasPermission(PermissionNames.PaymentsManage)]
+    public async Task<IActionResult> SupplierLedger(int? supplierId, DateTime? from, DateTime? to)
+    {
+        SetHeader("Supplier Ledger");
+
+        var suppliers = await _supplierService.GetActiveAsync();
+        SupplierLedgerPage? page = null;
+
+        if (supplierId is > 0)
+        {
+            try
+            {
+                page = await _paymentService.GetLedgerAsync(new SupplierLedgerQuery
+                {
+                    SupplierId = supplierId.Value,
+                    From = from,
+                    To = to
+                });
+            }
+            catch (BusinessException exception)
+            {
+                ViewData["LedgerError"] = exception.Message;
+            }
+        }
+
+        return View(new SupplierLedgerViewModel
+        {
+            SupplierId = supplierId ?? 0,
+            From = from,
+            To = to,
+            Suppliers = suppliers,
+            Page = page
+        });
+    }
 
     // ---------------------------------------------------------------- helpers
+
+    private async Task<SupplierPaymentEditorViewModel> BuildPaymentEditorAsync(
+        SupplierPaymentEditorViewModel model)
+    {
+        model.Suppliers = await _supplierService.GetActiveAsync();
+
+        if (model.Date == default)
+        {
+            model.Date = DateTime.Today;
+        }
+
+        if (model.SupplierId > 0)
+        {
+            model.OutstandingReceipts = await _paymentService.GetOutstandingGrnsAsync(model.SupplierId);
+        }
+
+        return model;
+    }
 
     private async Task<PurchaseOrderEditorViewModel> BuildEditorAsync(PurchaseOrderEditorViewModel model)
     {
@@ -711,13 +911,6 @@ public class PurchaseController : Controller
 
     private int? ParseFormInt(string key) =>
         int.TryParse(Request.Form[key], out var value) ? value : null;
-
-    private IActionResult Placeholder(string title, string permission)
-    {
-        ViewData["Title"] = title;
-        ViewData["Breadcrumbs"] = new List<BreadcrumbItem> { new("Home", "/"), new("Purchase"), new(title) };
-        return View("~/Views/Placeholder/ModulePage.cshtml", new PlaceholderViewModel(title, "Purchase", permission));
-    }
 
     private void SetHeader(string title)
     {

@@ -135,7 +135,8 @@ public class MenuService : IMenuService
             {
                 new() { Title = "Purchase Orders", Icon = "bi-circle", Url = "/Purchase/Orders", Permission = PermissionNames.PurchaseView },
                 new() { Title = "Goods Receipts", Icon = "bi-circle", Url = "/Purchase/Receipts", Permission = PermissionNames.PurchaseReceive },
-                new() { Title = "Supplier Payments", Icon = "bi-circle", Url = "/Purchase/Payments", Permission = PermissionNames.PaymentsManage }
+                new() { Title = "Supplier Payments", Icon = "bi-circle", Url = "/Purchase/Payments", Permission = PermissionNames.PaymentsManage },
+                new() { Title = "Supplier Ledger", Icon = "bi-circle", Url = "/Purchase/SupplierLedger", Permission = PermissionNames.PaymentsManage }
             }
         },
         new MenuItem

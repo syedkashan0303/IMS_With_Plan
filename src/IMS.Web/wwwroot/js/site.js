@@ -70,6 +70,7 @@
             case 'adjustmentActions': return 'adjustmentDetailsUrl';
             case 'transferActions': return 'transferDetailsUrl';
             case 'poActions': return 'poDetailsUrl';
+            case 'payActions': return 'paymentDetailsUrl';
             default: return null;
         }
     }
@@ -204,6 +205,8 @@
         total: formatMoney,
         subTotal: formatMoney,
         taxTotal: formatMoney,
+        amount: formatMoney,
+        grnCount: formatQty,
         qtyOnHand: formatQty,
         totalQty: formatQty,
         reorderLevel: formatQty,
@@ -242,6 +245,21 @@
 
             return '<a class="btn btn-sm btn-outline-secondary" title="View goods receipt" href="' +
                 escapeHtml(u.grnDetailsUrl) + '/' + row.id + '"><i class="bi bi-eye"></i></a>';
+        },
+        payNo: function (data) {
+            return '<span class="fw-semibold">' + escapeHtml(data) + '</span>';
+        },
+        isCancelled: function (data) {
+            return data ? badge('Cancelled', 'danger') : badge('Posted', 'success');
+        },
+        payActions: function (data, type, row) {
+            var u = urls();
+            if (!u.paymentDetailsUrl) {
+                return '';
+            }
+
+            return '<a class="btn btn-sm btn-outline-secondary" title="View supplier payment" href="' +
+                escapeHtml(u.paymentDetailsUrl) + '/' + row.id + '"><i class="bi bi-eye"></i></a>';
         },
         poActions: function (data, type, row) {
             var u = urls();

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using IMS.Core.Domain.Masters;
+using IMS.Core.Enums;
 using IMS.Service.Purchase;
 using IMS.Web.Models;
 
@@ -131,4 +132,64 @@ public sealed class GoodsReceiptDetailsViewModel
     public GoodsReceiptDetails Details { get; init; } = null!;
 
     public bool ShowCost { get; init; }
+}
+
+/// <summary>Supplier payment grid.</summary>
+public sealed class SupplierPaymentListViewModel
+{
+    public FilterBarModel Filter { get; init; } = new();
+}
+
+/// <summary>Create screen of a supplier payment.</summary>
+public sealed class SupplierPaymentEditorViewModel
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Select a supplier.")]
+    public int SupplierId { get; set; }
+
+    public DateTime Date { get; set; } = DateTime.Today;
+
+    [Range(0.01, double.MaxValue, ErrorMessage = "The payment amount must be greater than zero.")]
+    public decimal Amount { get; set; }
+
+    public PaymentMethod Method { get; set; } = PaymentMethod.Cash;
+
+    [StringLength(50, ErrorMessage = "Reference cannot be longer than 50 characters.")]
+    public string? RefNo { get; set; }
+
+    [StringLength(500, ErrorMessage = "Remarks cannot be longer than 500 characters.")]
+    public string? Remarks { get; set; }
+
+    public IReadOnlyList<Supplier> Suppliers { get; set; } = Array.Empty<Supplier>();
+
+    public IReadOnlyList<SupplierOutstandingGrn> OutstandingReceipts { get; set; } =
+        Array.Empty<SupplierOutstandingGrn>();
+
+    public List<SupplierPaymentAllocationEditViewModel> Allocations { get; set; } = new();
+}
+
+/// <summary>Amount of the payment entered against one outstanding goods receipt.</summary>
+public sealed class SupplierPaymentAllocationEditViewModel
+{
+    public int GrnId { get; set; }
+
+    public decimal Amount { get; set; }
+}
+
+public sealed class SupplierPaymentDetailsViewModel
+{
+    public SupplierPaymentDetails Details { get; init; } = null!;
+}
+
+/// <summary>Supplier ledger with opening, running and closing payable.</summary>
+public sealed class SupplierLedgerViewModel
+{
+    public int SupplierId { get; init; }
+
+    public DateTime? From { get; init; }
+
+    public DateTime? To { get; init; }
+
+    public IReadOnlyList<Supplier> Suppliers { get; init; } = Array.Empty<Supplier>();
+
+    public SupplierLedgerPage? Page { get; init; }
 }

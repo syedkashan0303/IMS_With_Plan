@@ -1,0 +1,144 @@
+@model SupplierLedgerViewModel
+@{
+    var ledger = Model.Page;
+}
+
+<div class="card">
+    <div class="card-header d-flex align-items-center">
+        <h3 class="card-title mb-0"><i class="bi bi-journal-text me-2"></i>Supplier Ledger</h3>
+        <div class="ms-auto">
+            <a asp-action="Payments" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to payments
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <form asp-action="SupplierLedger" method="get" class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label" for="ledger-supplier">Supplier <span class="text-danger">*</span></label>
+                <select id="ledger-supplier" name="supplierId" class="form-select">
+                    <option value="">Select supplier...</option>
+                    @foreach (var supplier in Model.Suppliers)
+                    {
+                        if (supplier.Id == Model.SupplierId)
+                        {
+                            <option value="@supplier.Id" selected>@supplier.Code — @supplier.Name</option>
+                        }
+                        else
+                        {
+                            <option value="@supplier.Id">@supplier.Code — @supplier.Name</option>
+                        }
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="ledger-from">From</label>
+                <input id="ledger-from" type="date" name="from" class="form-control"
+                       value="@(Model.From?.ToString("yyyy-MM-dd"))" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="ledger-to">To</label>
+                <input id="ledger-to" type="date" name="to" class="form-control"
+                       value="@(Model.To?.ToString("yyyy-MM-dd"))" />
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-search me-1"></i>Show
+                </button>
+                <a asp-action="SupplierLedger" class="btn btn-outline-secondary">Clear</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (ViewData["LedgerError"] is string ledgerError)
+{
+    <div class="alert alert-danger">@ledgerError</div>
+}
+
+@if (ledger is null)
+{
+    if (Model.SupplierId <= 0 && ViewData["LedgerError"] is null)
+    {
+        <div class="alert alert-info">Select a supplier to view the ledger.</div>
+    }
+}
+else
+{
+    <div class="card">
+        <div class="card-header d-flex flex-wrap align-items-center gap-2">
+            <h3 class="card-title mb-0">@ledger.Supplier</h3>
+            <div class="ms-auto text-body-secondary small">
+                @if (ledger.From.HasValue || ledger.To.HasValue)
+                {
+                    <span>
+                        @(ledger.From?.ToString("dd MMM yyyy") ?? "Beginning")
+                        to
+                        @(ledger.To?.ToString("dd MMM yyyy") ?? "today")
+                    </span>
+                }
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col" style="width: 125px;">Date</th>
+                            <th scope="col" style="width: 115px;">Type</th>
+                            <th scope="col" style="width: 165px;">Reference</th>
+                            <th scope="col">Description</th>
+                            <th scope="col" class="text-end" style="width: 125px;">Payment (Dr)</th>
+                            <th scope="col" class="text-end" style="width: 125px;">Purchase (Cr)</th>
+                            <th scope="col" class="text-end" style="width: 140px;">Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="table-light">
+                            <td colspan="4" class="fw-semibold">Opening balance</td>
+                            <td class="text-end">—</td>
+                            <td class="text-end">—</td>
+                            <td class="text-end fw-semibold">@ledger.OpeningBalance.ToString("0.00")</td>
+                        </tr>
+
+                        @foreach (var row in ledger.Rows)
+                        {
+                            <tr>
+                                <td>@row.Date.ToString("dd MMM yyyy")</td>
+                                <td>
+                                    <span class="badge text-bg-@(row.Type == "Payment" ? "primary" : "secondary")">@row.Type</span>
+                                </td>
+                                <td class="fw-semibold">@row.Reference</td>
+                                <td>@row.Description</td>
+                                <td class="text-end">@(row.Debit > 0m ? row.Debit.ToString("0.00") : "—")</td>
+                                <td class="text-end">@(row.Credit > 0m ? row.Credit.ToString("0.00") : "—")</td>
+                                <td class="text-end fw-semibold">@row.Balance.ToString("0.00")</td>
+                            </tr>
+                        }
+
+                        @if (ledger.Rows.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="7" class="text-center text-body-secondary py-4">
+                                    No purchases or payments in this period.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr>
+                            <th colspan="4" class="text-end">Period totals</th>
+                            <th class="text-end">@ledger.TotalDebit.ToString("0.00")</th>
+                            <th class="text-end">@ledger.TotalCredit.ToString("0.00")</th>
+                            <th class="text-end">@ledger.ClosingBalance.ToString("0.00")</th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer text-body-secondary small">
+            Balance = opening payable + posted goods receipts (credit) − supplier payments (debit).
+            Cancelled payments and cancelled receipts are excluded.
+        </div>
+    </div>
+}

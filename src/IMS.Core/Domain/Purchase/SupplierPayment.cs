@@ -24,6 +24,11 @@ public class SupplierPayment : BaseEntity
 
     public string? Remarks { get; set; }
 
+    /// <summary>Cancelled payments stay in the ledger history but no longer reduce the payable.</summary>
+    public bool IsCancelled { get; set; }
+
+    public DateTime? CancelledAtUtc { get; set; }
+
     public ICollection<SupplierPaymentAllocation> Allocations { get; set; } =
         new List<SupplierPaymentAllocation>();
 }
