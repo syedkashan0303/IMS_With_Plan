@@ -5,6 +5,7 @@ using IMS.Core.Exceptions;
 using IMS.Core.PagedList;
 using IMS.Service.Configuration;
 using IMS.Service.Data;
+using IMS.Service.Validation;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -778,6 +779,9 @@ public class SalesOrderService : ISalesOrderService
             {
                 throw new BusinessException("Tax percentage must be between 0 and 100.");
             }
+
+            EntryLimits.Qty(line.Qty, "Ordered quantity");
+            EntryLimits.UnitPrice(line.UnitPrice);
         }
 
         var duplicate = lines
@@ -894,6 +898,8 @@ public class SalesOrderService : ISalesOrderService
         order.SubTotal = lines.Sum(l => l.LineTotal);
         order.TaxTotal = lines.Sum(l => l.TaxAmount);
         order.Total = order.SubTotal + order.TaxTotal;
+
+        EntryLimits.Total(order.Total, "The order total");
     }
 
     private static void AddLines(SalesOrder order, IReadOnlyList<BuiltLine> lines)

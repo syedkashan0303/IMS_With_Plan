@@ -109,28 +109,28 @@
                     </div>
                     <div class="col-md-3 mb-3">
                         <label asp-for="Holes" class="form-label"></label>
-                        <input asp-for="Holes" class="form-control text-end" min="0" step="1" />
+                        <input asp-for="Holes" class="form-control text-end" min="0" max="1000000" step="1" />
                         <span asp-validation-for="Holes" class="text-danger small"></span>
                     </div>
 
                     <div class="col-md-3 mb-3">
                         <label asp-for="ReorderLevel" class="form-label"></label>
-                        <input asp-for="ReorderLevel" class="form-control text-end" step="0.0001" />
+                        <input asp-for="ReorderLevel" class="form-control text-end" min="0" max="1000000" step="0.0001" />
                         <span asp-validation-for="ReorderLevel" class="text-danger small"></span>
                     </div>
                     <div class="col-md-3 mb-3">
                         <label asp-for="ReorderQty" class="form-label"></label>
-                        <input asp-for="ReorderQty" class="form-control text-end" step="0.0001" />
+                        <input asp-for="ReorderQty" class="form-control text-end" min="0" max="1000000" step="0.0001" />
                         <span asp-validation-for="ReorderQty" class="text-danger small"></span>
                     </div>
                     <div class="col-md-3 mb-3">
                         <label asp-for="StandardCost" class="form-label"></label>
-                        <input asp-for="StandardCost" class="form-control text-end" step="0.0001" />
+                        <input asp-for="StandardCost" class="form-control text-end" min="0" max="100000000" step="0.0001" />
                         <span asp-validation-for="StandardCost" class="text-danger small"></span>
                     </div>
                     <div class="col-md-3 mb-3">
                         <label asp-for="SalePrice" class="form-label"></label>
-                        <input asp-for="SalePrice" class="form-control text-end" step="0.0001" />
+                        <input asp-for="SalePrice" class="form-control text-end" min="0" max="100000000" step="0.0001" />
                         <span asp-validation-for="SalePrice" class="text-danger small"></span>
                     </div>
                 </div>
@@ -185,7 +185,7 @@
                             <td>
                                 <input type="number" class="form-control text-end" data-field="FactorToBase"
                                        value="@row.FactorToBase.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                                       min="0.0001" step="0.0001" />
+                                       min="0.0001" max="100000000" step="0.0001" />
                             </td>
                             <td class="text-end">
                                 <button type="button" class="btn btn-sm btn-outline-danger ims-item-uom-remove" title="Remove">
@@ -237,7 +237,7 @@
             </select>
         </td>
         <td>
-            <input type="number" class="form-control text-end" data-field="FactorToBase" value="1" min="0.0001" step="0.0001" />
+            <input type="number" class="form-control text-end" data-field="FactorToBase" value="1" min="0.0001" max="100000000" step="0.0001" />
         </td>
         <td class="text-end">
             <button type="button" class="btn btn-sm btn-outline-danger ims-item-uom-remove" title="Remove">

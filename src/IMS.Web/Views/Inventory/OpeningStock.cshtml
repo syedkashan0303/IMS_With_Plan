@@ -110,7 +110,7 @@ else if (hasWarehouses)
                                         }
                                         else
                                         {
-                                            <input asp-for="Lines[i].QtyBase" type="number" min="0"
+                                            <input asp-for="Lines[i].QtyBase" type="number" min="0" max="1000000"
                                                    step="0.0001" inputmode="decimal"
                                                    class="form-control form-control-sm text-end opening-qty" />
                                             <span asp-validation-for="Lines[i].QtyBase" class="text-danger small"></span>
@@ -124,7 +124,7 @@ else if (hasWarehouses)
                                         }
                                         else
                                         {
-                                            <input asp-for="Lines[i].UnitCost" type="number" min="0"
+                                            <input asp-for="Lines[i].UnitCost" type="number" min="0" max="100000000"
                                                    step="0.0001" inputmode="decimal"
                                                    class="form-control form-control-sm text-end opening-cost" />
                                             <span asp-validation-for="Lines[i].UnitCost" class="text-danger small"></span>

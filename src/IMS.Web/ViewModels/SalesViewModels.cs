@@ -151,7 +151,7 @@ public sealed class CustomerPaymentEditorViewModel
 
     public DateTime Date { get; set; } = DateTime.Today;
 
-    [Range(0.01, double.MaxValue, ErrorMessage = "The payment amount must be greater than zero.")]
+    [Range(0.01, 1000000000d, ErrorMessage = "The payment amount must be more than zero and not more than 1,000,000,000.")]
     public decimal Amount { get; set; }
 
     public PaymentMethod Method { get; set; } = PaymentMethod.Cash;

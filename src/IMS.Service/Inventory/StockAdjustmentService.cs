@@ -5,6 +5,7 @@ using IMS.Core.Exceptions;
 using IMS.Core.PagedList;
 using IMS.Service.Configuration;
 using IMS.Service.Data;
+using IMS.Service.Validation;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -216,6 +217,9 @@ public class StockAdjustmentService : IStockAdjustmentService
             {
                 throw new BusinessException("Unit cost cannot be negative.");
             }
+
+            EntryLimits.Qty(line.Qty, "Adjustment quantity");
+            EntryLimits.UnitPrice(line.UnitCost, "Unit cost");
         }
 
         var duplicate = lines

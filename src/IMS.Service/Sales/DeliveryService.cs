@@ -6,6 +6,7 @@ using IMS.Core.PagedList;
 using IMS.Service.Configuration;
 using IMS.Service.Data;
 using IMS.Service.Inventory;
+using IMS.Service.Validation;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -336,6 +337,8 @@ public class DeliveryService : IDeliveryService
         {
             throw new BusinessException("Delivery quantity cannot be negative.");
         }
+
+        EntryLimits.Qty(lines.Max(l => l.Qty), "Delivery quantity");
 
         var activeInputs = lines.Where(l => l.Qty > 0m).ToList();
 

@@ -2,6 +2,7 @@ using IMS.Core.Domain.Masters;
 using IMS.Core.Exceptions;
 using IMS.Core.PagedList;
 using IMS.Service.Data;
+using IMS.Service.Validation;
 using Microsoft.EntityFrameworkCore;
 
 namespace IMS.Service.Masters;
@@ -179,6 +180,8 @@ public class UomService : IUomService
         {
             throw new BusinessException("The quantity cannot be negative.");
         }
+
+        EntryLimits.Qty(quantity, "The quantity");
 
         var fromFactor = await GetFactorToBaseAsync(itemId, fromUomId);
         var toFactor = await GetFactorToBaseAsync(itemId, toUomId);

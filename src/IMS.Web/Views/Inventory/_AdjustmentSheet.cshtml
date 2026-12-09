@@ -48,12 +48,12 @@ else
                                 <td class="text-center">@line.BaseUom</td>
                                 <td class="text-end">@line.SystemQty.ToString("0.####")</td>
                                 <td class="text-end">
-                                    <input name="Lines[@i].Qty" type="number" min="0" step="0.0001"
+                                    <input name="Lines[@i].Qty" type="number" min="0" max="1000000" step="0.0001"
                                            inputmode="decimal" value="@(line.Qty?.ToString("0.####"))"
                                            class="form-control form-control-sm text-end adjustment-qty" />
                                 </td>
                                 <td class="text-end">
-                                    <input name="Lines[@i].UnitCost" type="number" min="0" step="0.0001"
+                                    <input name="Lines[@i].UnitCost" type="number" min="0" max="100000000" step="0.0001"
                                            inputmode="decimal"
                                            value="@line.UnitCost.ToString("0.####")"
                                            class="form-control form-control-sm text-end adjustment-cost"

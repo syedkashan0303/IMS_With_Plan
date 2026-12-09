@@ -15,6 +15,8 @@ public sealed class ItemUomRowViewModel
 {
     public int UomId { get; set; }
 
+    [Range(typeof(decimal), "0.0001", "100000000",
+        ErrorMessage = "The conversion factor must be between 0.0001 and 100,000,000.")]
     public decimal FactorToBase { get; set; } = 1m;
 }
 
@@ -62,18 +64,23 @@ public sealed class ItemSaveViewModel
     [Display(Name = "Material")]
     public string? Material { get; set; }
 
+    [Range(0, 1000000, ErrorMessage = "The number of holes cannot be more than 1,000,000.")]
     [Display(Name = "Holes")]
     public int? Holes { get; set; }
 
+    [Range(typeof(decimal), "0", "1000000", ErrorMessage = "The reorder level cannot be negative or more than 1,000,000.")]
     [Display(Name = "Reorder level")]
     public decimal ReorderLevel { get; set; }
 
+    [Range(typeof(decimal), "0", "1000000", ErrorMessage = "The reorder quantity cannot be negative or more than 1,000,000.")]
     [Display(Name = "Reorder quantity")]
     public decimal ReorderQty { get; set; }
 
+    [Range(typeof(decimal), "0", "100000000", ErrorMessage = "The standard cost cannot be negative or more than 100,000,000.")]
     [Display(Name = "Standard cost")]
     public decimal StandardCost { get; set; }
 
+    [Range(typeof(decimal), "0", "100000000", ErrorMessage = "The sale price cannot be negative or more than 100,000,000.")]
     [Display(Name = "Sale price")]
     public decimal SalePrice { get; set; }
 
@@ -168,7 +175,7 @@ public sealed class SupplierSaveViewModel
     [Display(Name = "Payment terms (days)")]
     public int PaymentTermsDays { get; set; }
 
-    [Range(typeof(decimal), "0", "1000000000000", ErrorMessage = "The opening balance cannot be negative.")]
+    [Range(typeof(decimal), "0", "1000000000", ErrorMessage = "The opening balance cannot be negative or more than 1,000,000,000.")]
     [Display(Name = "Opening balance")]
     public decimal OpeningBalance { get; set; }
 
@@ -217,11 +224,11 @@ public sealed class CustomerSaveViewModel
     [Display(Name = "Payment terms (days)")]
     public int PaymentTermsDays { get; set; }
 
-    [Range(typeof(decimal), "0", "1000000000000", ErrorMessage = "The credit limit cannot be negative.")]
+    [Range(typeof(decimal), "0", "1000000000", ErrorMessage = "The credit limit cannot be negative or more than 1,000,000,000.")]
     [Display(Name = "Credit limit")]
     public decimal CreditLimit { get; set; }
 
-    [Range(typeof(decimal), "0", "1000000000000", ErrorMessage = "The opening balance cannot be negative.")]
+    [Range(typeof(decimal), "0", "1000000000", ErrorMessage = "The opening balance cannot be negative or more than 1,000,000,000.")]
     [Display(Name = "Opening balance")]
     public decimal OpeningBalance { get; set; }
 

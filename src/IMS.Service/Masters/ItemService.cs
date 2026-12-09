@@ -3,6 +3,7 @@ using IMS.Core.Enums;
 using IMS.Core.Exceptions;
 using IMS.Core.PagedList;
 using IMS.Service.Data;
+using IMS.Service.Validation;
 using Microsoft.EntityFrameworkCore;
 
 namespace IMS.Service.Masters;
@@ -345,6 +346,11 @@ public class ItemService : IItemService
             throw new BusinessException("Reorder levels, costs and prices cannot be negative.");
         }
 
+        EntryLimits.Qty(request.ReorderLevel, "Reorder level");
+        EntryLimits.Qty(request.ReorderQty, "Reorder quantity");
+        EntryLimits.UnitPrice(request.StandardCost, "Standard cost");
+        EntryLimits.UnitPrice(request.SalePrice, "Sale price");
+
         return (code, name);
     }
 
@@ -390,6 +396,8 @@ public class ItemService : IItemService
             {
                 throw new BusinessException("Conversion factors must be greater than zero.");
             }
+
+            EntryLimits.Factor(row.FactorToBase);
 
             result.Add(row);
         }

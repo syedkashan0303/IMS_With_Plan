@@ -49,13 +49,13 @@
                     </div>
                     <div class="col-md-3 mb-3">
                         <label asp-for="CreditLimit" class="form-label"></label>
-                        <input asp-for="CreditLimit" class="form-control text-end" min="0" step="0.0001" />
+                        <input asp-for="CreditLimit" class="form-control text-end" min="0" max="1000000000" step="0.0001" />
                         <span asp-validation-for="CreditLimit" class="text-danger small"></span>
                         <div class="form-text">0 = no credit.</div>
                     </div>
                     <div class="col-md-3 mb-3">
                         <label asp-for="OpeningBalance" class="form-label"></label>
-                        <input asp-for="OpeningBalance" class="form-control text-end" min="0" step="0.0001" />
+                        <input asp-for="OpeningBalance" class="form-control text-end" min="0" max="1000000000" step="0.0001" />
                         <span asp-validation-for="OpeningBalance" class="text-danger small"></span>
                     </div>
                     <div class="col-md-3 d-flex align-items-center">

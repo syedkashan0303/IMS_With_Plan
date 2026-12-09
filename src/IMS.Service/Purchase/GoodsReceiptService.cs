@@ -6,6 +6,7 @@ using IMS.Core.PagedList;
 using IMS.Service.Configuration;
 using IMS.Service.Data;
 using IMS.Service.Inventory;
+using IMS.Service.Validation;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -402,6 +403,8 @@ public class GoodsReceiptService : IGoodsReceiptService
             throw new BusinessException("Other charges cannot be negative.");
         }
 
+        EntryLimits.Amount(otherCharges, "Other charges");
+
         if (lines is null || lines.Count == 0)
         {
             throw new BusinessException("Enter a received quantity for at least one purchase order line.");
@@ -411,6 +414,8 @@ public class GoodsReceiptService : IGoodsReceiptService
         {
             throw new BusinessException("Received quantity cannot be negative.");
         }
+
+        EntryLimits.Qty(lines.Max(l => l.Qty), "Received quantity");
 
         var activeInputs = lines.Where(l => l.Qty > 0m).ToList();
 
@@ -488,6 +493,8 @@ public class GoodsReceiptService : IGoodsReceiptService
                 {
                     throw new BusinessException("Unit price cannot be negative.");
                 }
+
+                EntryLimits.UnitPrice(unitPrice);
 
                 var factor = poLine.Qty > 0m ? poLine.QtyBase / poLine.Qty : 1m;
                 var qtyBase = decimal.Round(input.Qty * factor, 4);

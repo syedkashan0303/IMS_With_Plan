@@ -5,6 +5,7 @@ using IMS.Core.Exceptions;
 using IMS.Core.PagedList;
 using IMS.Service.Configuration;
 using IMS.Service.Data;
+using IMS.Service.Validation;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -217,6 +218,8 @@ public class CustomerPaymentService : ICustomerPaymentService
         {
             throw new BusinessException("The payment amount must be greater than zero.");
         }
+
+        EntryLimits.Amount(amount, "The payment amount");
 
         if (!Enum.IsDefined(method))
         {

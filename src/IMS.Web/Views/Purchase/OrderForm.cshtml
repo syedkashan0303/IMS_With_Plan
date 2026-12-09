@@ -119,12 +119,12 @@
         <td><select class="form-select form-select-sm po-item"></select></td>
         <td><select class="form-select form-select-sm po-uom"></select></td>
         <td>
-            <input type="number" min="0" step="0.0001" inputmode="decimal"
+            <input type="number" min="0" max="1000000" step="0.0001" inputmode="decimal"
                    class="form-control form-control-sm text-end po-qty" />
         </td>
         <td class="text-end text-body-secondary po-base-qty">&mdash;</td>
         <td>
-            <input type="number" min="0" step="0.0001" inputmode="decimal"
+            <input type="number" min="0" max="100000000" step="0.0001" inputmode="decimal"
                    class="form-control form-control-sm text-end po-price" />
             <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small d-none po-last-price"
                     title="Click to apply last purchase rate"></button>

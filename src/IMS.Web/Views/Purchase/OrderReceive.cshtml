@@ -110,7 +110,7 @@ else
                     </div>
                     <div class="col-md-3">
                         <label class="form-label" asp-for="OtherCharges">Freight / other charges</label>
-                        <input asp-for="OtherCharges" type="number" min="0" step="0.01" inputmode="decimal"
+                        <input asp-for="OtherCharges" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal"
                                class="form-control text-end" id="grn-other-charges" />
                         <div class="form-text">Allocated across received lines by value.</div>
                     </div>
@@ -206,6 +206,7 @@ else
                                                    name="Lines[@i].Qty"
                                                    value="@input.Qty.ToString("0.####", CultureInfo.InvariantCulture)"
                                                    min="0"
+                                                   max="1000000"
                                                    step="0.0001"
                                                    inputmode="decimal"
                                                    class="form-control form-control-sm text-end grn-qty" />
@@ -225,6 +226,7 @@ else
                                                    name="Lines[@i].UnitPrice"
                                                    value="@input.UnitPrice.ToString("0.0000", CultureInfo.InvariantCulture)"
                                                    min="0"
+                                                   max="100000000"
                                                    step="0.0001"
                                                    inputmode="decimal"
                                                    class="form-control form-control-sm text-end grn-price" />
