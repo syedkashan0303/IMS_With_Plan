@@ -146,8 +146,8 @@ public class MenuService : IMenuService
             Children = new List<MenuItem>
             {
                 new() { Title = "Sales Orders", Icon = "bi-circle", Url = "/Sales/Orders", Permission = PermissionNames.SalesView },
-                new() { Title = "Deliveries", Icon = "bi-circle", Url = "/Sales/Deliveries", Permission = PermissionNames.SalesDeliver },
-                new() { Title = "Invoices", Icon = "bi-circle", Url = "/Sales/Invoices", Permission = PermissionNames.SalesInvoice },
+                new() { Title = "Deliveries", Icon = "bi-circle", Url = "/Sales/Deliveries", Permission = PermissionNames.SalesView },
+                new() { Title = "Invoices", Icon = "bi-circle", Url = "/Sales/Invoices", Permission = PermissionNames.SalesView },
                 new() { Title = "Customer Payments", Icon = "bi-circle", Url = "/Sales/Payments", Permission = PermissionNames.PaymentsManage }
             }
         },

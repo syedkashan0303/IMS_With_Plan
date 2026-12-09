@@ -1,0 +1,415 @@
+@model SalesOrderEditorViewModel
+@using System.Text.Json
+@{
+    var isEdit = Model.Id > 0;
+    var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    var itemsJson = JsonSerializer.Serialize(Model.Items, jsonOptions);
+    var linesJson = JsonSerializer.Serialize(Model.Lines, jsonOptions);
+    var customersJson = JsonSerializer.Serialize(Model.Customers, jsonOptions);
+}
+
+<form asp-action="@(isEdit ? "OrderEdit" : "OrderCreate")"
+      asp-route-id="@(isEdit ? Model.Id : (int?)null)"
+      method="post" novalidate
+      data-loading-text="@(isEdit ? "Updating sales order…" : "Saving sales order…")">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" id="so-default-tax"
+           value="@Model.DefaultTaxPercent.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" />
+
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger d-none-empty"></div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-0"><i class="bi bi-receipt me-2"></i>Sales order</h3>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <label class="form-label" asp-for="CustomerId">Customer <span class="text-danger">*</span></label>
+                    <select asp-for="CustomerId" class="form-select">
+                        <option value="">Select customer...</option>
+                        @foreach (var customer in Model.Customers)
+                        {
+                            <option value="@customer.Id">@customer.Code — @customer.Name</option>
+                        }
+                    </select>
+                    <span asp-validation-for="CustomerId" class="text-danger small"></span>
+                    <div id="so-credit" class="form-text"></div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" asp-for="OrderDate">Order date</label>
+                    <input asp-for="OrderDate" type="date" class="form-control" />
+                    <span asp-validation-for="OrderDate" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" asp-for="DeliveryDate">Requested delivery date</label>
+                    <input asp-for="DeliveryDate" type="date" class="form-control" />
+                    <div class="form-text">Optional.</div>
+                </div>
+                <div class="col-md-12">
+                    <label class="form-label" asp-for="Remarks">Remarks</label>
+                    <input asp-for="Remarks" class="form-control" maxlength="500"
+                           placeholder="Optional note for the customer..." />
+                    <span asp-validation-for="Remarks" class="text-danger small"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header d-flex align-items-center">
+            <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Items</h3>
+            <div class="ms-auto">
+                <button type="button" id="so-add-line" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-plus-lg me-1"></i>Add item
+                </button>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col">Item</th>
+                            <th scope="col" style="width: 110px;">UoM</th>
+                            <th scope="col" class="text-end" style="width: 110px;">Qty</th>
+                            <th scope="col" class="text-end" style="width: 110px;">Base qty</th>
+                            <th scope="col" class="text-end" style="width: 105px;">Available</th>
+                            <th scope="col" class="text-end" style="width: 105px;">Shortfall</th>
+                            <th scope="col" class="text-end" style="width: 130px;">Unit price</th>
+                            <th scope="col" class="text-end" style="width: 90px;">Disc %</th>
+                            <th scope="col" class="text-end" style="width: 90px;">Tax %</th>
+                            <th scope="col" class="text-end" style="width: 120px;">Line total</th>
+                            <th scope="col" style="width: 50px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="so-lines"></tbody>
+                    <tfoot class="table-light">
+                        <tr>
+                            <th colspan="9" class="text-end">Subtotal</th>
+                            <th class="text-end" id="so-subtotal">0.00</th>
+                            <th></th>
+                        </tr>
+                        <tr>
+                            <th colspan="9" class="text-end">Tax</th>
+                            <th class="text-end" id="so-tax">0.00</th>
+                            <th></th>
+                        </tr>
+                        <tr>
+                            <th colspan="9" class="text-end">Total</th>
+                            <th class="text-end" id="so-total">0.00</th>
+                            <th></th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer d-flex flex-wrap align-items-center gap-2">
+            <span class="text-body-secondary small">
+                Prices are entered in the selected UoM. Totals are calculated on the server when you save.
+            </span>
+            <div class="ms-auto d-flex gap-2">
+                <a asp-action="Orders" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-save me-1"></i>Save draft
+                </button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<template id="so-line-template">
+    <tr>
+        <td><select class="form-select form-select-sm so-item"></select></td>
+        <td><select class="form-select form-select-sm so-uom"></select></td>
+        <td>
+            <input type="number" min="0" step="0.0001" inputmode="decimal"
+                   class="form-control form-control-sm text-end so-qty" />
+        </td>
+        <td class="text-end text-body-secondary so-base-qty">&mdash;</td>
+        <td class="text-end text-body-secondary so-available">&mdash;</td>
+        <td class="text-end so-shortfall">&mdash;</td>
+        <td>
+            <input type="number" min="0" step="0.0001" inputmode="decimal"
+                   class="form-control form-control-sm text-end so-price" />
+        </td>
+        <td>
+            <input type="number" min="0" max="100" step="0.01" inputmode="decimal"
+                   class="form-control form-control-sm text-end so-disc" />
+        </td>
+        <td>
+            <input type="number" min="0" max="100" step="0.01" inputmode="decimal"
+                   class="form-control form-control-sm text-end so-tax" />
+        </td>
+        <td class="text-end fw-semibold so-line-total">&mdash;</td>
+        <td class="text-end">
+            <button type="button" class="btn btn-sm btn-outline-danger so-remove" title="Remove line">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </td>
+    </tr>
+</template>
+
+<script type="application/json" id="so-items">@Html.Raw(itemsJson)</script>
+<script type="application/json" id="so-lines-data">@Html.Raw(linesJson)</script>
+<script type="application/json" id="so-customers">@Html.Raw(customersJson)</script>
+
+@section Scripts {
+    <script>
+        (function () {
+            var itemsElement = document.getElementById('so-items');
+            var linesElement = document.getElementById('so-lines-data');
+            var tbody = document.getElementById('so-lines');
+            var template = document.getElementById('so-line-template');
+            var addButton = document.getElementById('so-add-line');
+
+            if (!itemsElement || !linesElement || !tbody || !template) {
+                return;
+            }
+
+            var items = JSON.parse(itemsElement.textContent || '[]');
+            var initialLines = JSON.parse(linesElement.textContent || '[]');
+            var customersElement = document.getElementById('so-customers');
+            var customers = JSON.parse(customersElement ? (customersElement.textContent || '[]') : '[]');
+            var customerSelect = document.getElementById('CustomerId');
+            var creditBox = document.getElementById('so-credit');
+            var defaultTaxInput = document.getElementById('so-default-tax');
+            var defaultTax = parseFloat(defaultTaxInput ? defaultTaxInput.value : '0') || 0;
+
+            function itemById(id) {
+                return items.filter(function (item) {
+                    return String(item.id) === String(id);
+                })[0];
+            }
+
+            function fillItems(select, selectedId) {
+                select.innerHTML = '';
+                select.appendChild(new Option('Select item...', ''));
+
+                items.forEach(function (item) {
+                    var option = new Option(item.code + ' — ' + item.name, item.id);
+                    if (String(item.id) === String(selectedId)) {
+                        option.selected = true;
+                    }
+                    select.appendChild(option);
+                });
+            }
+
+            function fillUoms(select, item, selectedUomId) {
+                select.innerHTML = '';
+
+                if (!item) {
+                    return;
+                }
+
+                item.uoms.forEach(function (uom) {
+                    var option = new Option(uom.name, uom.id);
+                    if (String(uom.id) === String(selectedUomId || item.defaultUomId)) {
+                        option.selected = true;
+                    }
+                    select.appendChild(option);
+                });
+            }
+
+            function factorOf(row) {
+                var item = itemById(row.querySelector('.so-item').value);
+                var uomId = row.querySelector('.so-uom').value;
+
+                if (!item) {
+                    return 0;
+                }
+
+                var uom = item.uoms.filter(function (candidate) {
+                    return String(candidate.id) === String(uomId);
+                })[0];
+
+                return uom ? parseFloat(uom.factorToBase) || 0 : 0;
+            }
+
+            function reindex() {
+                Array.prototype.forEach.call(tbody.querySelectorAll('tr'), function (row, index) {
+                    row.querySelector('.so-item').name = 'Lines[' + index + '].ItemId';
+                    row.querySelector('.so-uom').name = 'Lines[' + index + '].UomId';
+                    row.querySelector('.so-qty').name = 'Lines[' + index + '].Qty';
+                    row.querySelector('.so-price').name = 'Lines[' + index + '].UnitPrice';
+                    row.querySelector('.so-disc').name = 'Lines[' + index + '].DiscountPercent';
+                    row.querySelector('.so-tax').name = 'Lines[' + index + '].TaxPercent';
+                });
+            }
+
+            function recalc() {
+                var subtotal = 0;
+                var tax = 0;
+
+                tbody.querySelectorAll('tr').forEach(function (row) {
+                    var itemId = row.querySelector('.so-item').value;
+                    var item = itemById(itemId);
+                    var qty = parseFloat(row.querySelector('.so-qty').value || '0');
+                    var price = parseFloat(row.querySelector('.so-price').value || '0');
+                    var discount = parseFloat(row.querySelector('.so-disc').value || '0');
+                    var taxPercent = parseFloat(row.querySelector('.so-tax').value || '0');
+                    var factor = factorOf(row);
+                    var baseCell = row.querySelector('.so-base-qty');
+                    var availableCell = row.querySelector('.so-available');
+                    var shortfallCell = row.querySelector('.so-shortfall');
+                    var lineTotalCell = row.querySelector('.so-line-total');
+
+                    if (!isNaN(qty) && qty > 0 && factor > 0) {
+                        baseCell.textContent = (qty * factor).toLocaleString('en-US', {
+                            maximumFractionDigits: 4
+                        });
+                    } else {
+                        baseCell.innerHTML = '&mdash;';
+                    }
+
+                    if (item) {
+                        var available = parseFloat(item.availableQtyBase) || 0;
+                        availableCell.textContent = factor > 0
+                            ? (available / factor).toLocaleString('en-US', { maximumFractionDigits: 4 })
+                            : available.toLocaleString('en-US', { maximumFractionDigits: 4 });
+
+                        var need = qty > 0 && factor > 0 ? qty * factor : 0;
+                        var shortfall = need > available ? need - available : 0;
+
+                        if (shortfall > 0 && factor > 0) {
+                            shortfallCell.textContent = (shortfall / factor).toLocaleString('en-US', {
+                                maximumFractionDigits: 4
+                            });
+                            shortfallCell.className = 'text-end text-danger fw-semibold so-shortfall';
+                        } else {
+                            shortfallCell.innerHTML = '&mdash;';
+                            shortfallCell.className = 'text-end so-shortfall';
+                        }
+                    } else {
+                        availableCell.innerHTML = '&mdash;';
+                        shortfallCell.innerHTML = '&mdash;';
+                    }
+
+                    var lineTotal = isNaN(qty) || isNaN(price)
+                        ? 0
+                        : qty * price * (1 - (isNaN(discount) ? 0 : discount) / 100);
+
+                    if (lineTotal > 0) {
+                        lineTotalCell.textContent = lineTotal.toFixed(2);
+                    } else {
+                        lineTotalCell.innerHTML = '&mdash;';
+                    }
+
+                    subtotal += lineTotal;
+                    tax += lineTotal * (isNaN(taxPercent) ? 0 : taxPercent) / 100;
+                });
+
+                document.getElementById('so-subtotal').textContent = subtotal.toFixed(2);
+                document.getElementById('so-tax').textContent = tax.toFixed(2);
+                document.getElementById('so-total').textContent = (subtotal + tax).toFixed(2);
+
+                reindex();
+            }
+
+            function addRow(line) {
+                var fragment = template.content.cloneNode(true);
+                var row = fragment.querySelector('tr');
+                var itemSelect = row.querySelector('.so-item');
+                var uomSelect = row.querySelector('.so-uom');
+                var qtyInput = row.querySelector('.so-qty');
+                var priceInput = row.querySelector('.so-price');
+                var discInput = row.querySelector('.so-disc');
+                var taxInput = row.querySelector('.so-tax');
+
+                fillItems(itemSelect, line ? line.itemId : '');
+                fillUoms(uomSelect, itemById(line ? line.itemId : ''), line ? line.uomId : '');
+
+                qtyInput.value = line ? line.qty : '';
+                priceInput.value = line ? line.unitPrice : '';
+                discInput.value = line && line.discountPercent !== undefined ? line.discountPercent : 0;
+                taxInput.value = line && line.taxPercent !== undefined ? line.taxPercent : defaultTax;
+
+                itemSelect.addEventListener('change', function () {
+                    var item = itemById(itemSelect.value);
+                    fillUoms(uomSelect, item, '');
+
+                    if (item && !parseFloat(priceInput.value || '0')) {
+                        var uomId = uomSelect.value;
+                        var uom = item.uoms.filter(function (candidate) {
+                            return String(candidate.id) === String(uomId);
+                        })[0];
+                        if (uom) {
+                            priceInput.value = (parseFloat(item.salePrice || 0) * (parseFloat(uom.factorToBase) || 0)).toFixed(4);
+                        }
+                    }
+
+                    recalc();
+                });
+
+                uomSelect.addEventListener('change', recalc);
+
+                row.querySelector('.so-remove').addEventListener('click', function () {
+                    row.remove();
+
+                    if (!tbody.querySelector('tr')) {
+                        addRow(null);
+                        return;
+                    }
+
+                    recalc();
+                });
+
+                tbody.appendChild(row);
+                recalc();
+            }
+
+            function showCredit() {
+                if (!creditBox || !customerSelect) {
+                    return;
+                }
+
+                var customer = customers.filter(function (candidate) {
+                    return String(candidate.id) === String(customerSelect.value);
+                })[0];
+
+                if (!customer) {
+                    creditBox.textContent = '';
+                    return;
+                }
+
+                var text = 'Outstanding: ' + (parseFloat(customer.outstanding) || 0).toFixed(2) +
+                    ' · Credit limit: ' + (parseFloat(customer.creditLimit) || 0 > 0
+                        ? (parseFloat(customer.creditLimit) || 0).toFixed(2)
+                        : 'no limit') +
+                    ' · Payment terms: ' + (parseInt(customer.paymentTermsDays, 10) || 0) + ' day(s)';
+
+                creditBox.textContent = text;
+                creditBox.className = (parseFloat(customer.creditLimit) > 0 &&
+                    (parseFloat(customer.outstanding) || 0) > parseFloat(customer.creditLimit))
+                    ? 'form-text text-danger'
+                    : 'form-text';
+            }
+
+            if (addButton) {
+                addButton.addEventListener('click', function () {
+                    addRow(null);
+                });
+            }
+
+            tbody.addEventListener('input', function (event) {
+                if (event.target.matches('.so-qty, .so-price, .so-disc, .so-tax')) {
+                    recalc();
+                }
+            });
+
+            if (customerSelect) {
+                customerSelect.addEventListener('change', showCredit);
+            }
+
+            showCredit();
+
+            if (initialLines.length > 0) {
+                initialLines.forEach(function (line) {
+                    addRow(line);
+                });
+            } else {
+                addRow(null);
+            }
+        })();
+    </script>
+}

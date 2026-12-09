@@ -1,0 +1,42 @@
+@model DeliveryListViewModel
+@{
+    var table = new DataTableModel
+    {
+        Id = "deliveries-table",
+        AjaxUrl = Url.Action("DeliveryList", "Sales")!,
+        OrderColumn = "date",
+        OrderDirection = "desc",
+        EmptyMessage = "No deliveries have been posted yet.",
+        Columns = new DataTableColumn[]
+        {
+            new("Delivery No", "deliveryNo", Width: "165px"),
+            new("Date", "date", Width: "120px"),
+            new("SO No", "soNo", Orderable: false, Width: "160px"),
+            new("Customer", "customer"),
+            new("Warehouse", "warehouse", Width: "180px"),
+            new("Status", "status", Orderable: false, Width: "130px"),
+            new("Lines", "lineCount", "text-end", false, "80px"),
+            new("Total", "total", "text-end", false, "130px"),
+            new("Actions", "delActions", "text-end", false, "90px")
+        }
+    };
+}
+
+<partial name="_FilterBar" model="Model.Filter" />
+
+<div class="card">
+    <div class="card-header d-flex align-items-center">
+        <h3 class="card-title mb-0"><i class="bi bi-truck me-2"></i>Deliveries</h3>
+        <div class="ms-auto">
+            <a asp-action="DeliveryCreate" class="btn btn-success btn-sm" ims-permission="Sales.Deliver">
+                <i class="bi bi-plus-lg me-1"></i>Deliver sales order
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <partial name="_DataTable" model="table" />
+    </div>
+</div>
+
+<div id="ims-urls" hidden
+     data-del-details-url="@Url.Action("DeliveryDetails", "Sales")"></div>

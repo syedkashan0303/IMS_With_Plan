@@ -1,0 +1,41 @@
+@model SalesOrderListViewModel
+@{
+    var table = new DataTableModel
+    {
+        Id = "sales-orders-table",
+        AjaxUrl = Url.Action("OrderList", "Sales")!,
+        OrderColumn = "orderDate",
+        OrderDirection = "desc",
+        EmptyMessage = "No sales orders have been created yet.",
+        Columns = new DataTableColumn[]
+        {
+            new("SO No", "soNo", Width: "170px"),
+            new("Date", "orderDate", Width: "120px"),
+            new("Customer", "customer"),
+            new("Delivery date", "deliveryDate", Width: "130px"),
+            new("Status", "status", Width: "160px"),
+            new("Lines", "lineCount", "text-end", false, "90px"),
+            new("Total", "total", "text-end", false, "130px"),
+            new("Actions", "soActions", "text-end", false, "90px")
+        }
+    };
+}
+
+<partial name="_FilterBar" model="Model.Filter" />
+
+<div class="card">
+    <div class="card-header d-flex align-items-center">
+        <h3 class="card-title mb-0"><i class="bi bi-receipt me-2"></i>Sales Orders</h3>
+        <div class="ms-auto">
+            <a asp-action="OrderCreate" class="btn btn-primary btn-sm" ims-permission="Sales.Create">
+                <i class="bi bi-plus-lg me-1"></i>New sales order
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <partial name="_DataTable" model="table" />
+    </div>
+</div>
+
+<div id="ims-urls" hidden
+     data-so-details-url="@Url.Action("OrderDetails", "Sales")"></div>

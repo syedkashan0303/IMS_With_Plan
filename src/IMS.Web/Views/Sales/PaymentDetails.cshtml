@@ -1,0 +1,95 @@
+@model CustomerPaymentDetailsViewModel
+@{
+    var details = Model.Details;
+    var statusVariant = details.IsCancelled ? "danger" : "success";
+    var statusText = details.IsCancelled ? "Cancelled" : "Posted";
+    var allocationTotal = details.Allocations.Sum(a => a.Amount);
+}
+
+<div class="card">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+        <h3 class="card-title mb-0"><i class="bi bi-cash-coin me-2"></i>@details.PayNo</h3>
+        <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
+            <partial name="_StatusBadge" model="new StatusBadgeModel(statusText, statusVariant)" />
+
+            @if (!details.IsCancelled)
+            {
+                <form asp-action="PaymentCancel" asp-route-id="@details.Id" method="post" class="d-inline"
+                      data-loading-text="Cancelling payment…"
+                      data-confirm="Cancel this customer payment? Its allocations will be reversed and the invoices will become outstanding again.">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                        <i class="bi bi-x-circle me-1"></i>Cancel payment
+                    </button>
+                </form>
+            }
+
+            <a asp-action="Payments" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to payments
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Customer</dt>
+            <dd class="col-sm-9">@details.Customer</dd>
+
+            <dt class="col-sm-3">Payment date</dt>
+            <dd class="col-sm-9">@details.Date.ToString("dd MMM yyyy")</dd>
+
+            <dt class="col-sm-3">Amount</dt>
+            <dd class="col-sm-9 fw-semibold">@details.Amount.ToString("0.00")</dd>
+
+            <dt class="col-sm-3">Method</dt>
+            <dd class="col-sm-9">@details.Method.DisplayName()</dd>
+
+            <dt class="col-sm-3">Reference</dt>
+            <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(details.RefNo) ? "—" : details.RefNo)</dd>
+
+            <dt class="col-sm-3">Remarks</dt>
+            <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(details.Remarks) ? "—" : details.Remarks)</dd>
+
+            @if (details.CancelledAtUtc.HasValue)
+            {
+                <dt class="col-sm-3">Cancelled</dt>
+                <dd class="col-sm-9">@details.CancelledAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")</dd>
+            }
+        </dl>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Allocated invoices</h3>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col" style="width: 170px;">Invoice No</th>
+                        <th scope="col" style="width: 140px;">Invoice date</th>
+                        <th scope="col" class="text-end" style="width: 150px;">Invoice total</th>
+                        <th scope="col" class="text-end" style="width: 150px;">Allocated</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var allocation in details.Allocations)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@allocation.InvoiceNo</td>
+                            <td>@allocation.InvoiceDate.ToString("dd MMM yyyy")</td>
+                            <td class="text-end">@allocation.InvoiceTotal.ToString("0.00")</td>
+                            <td class="text-end">@allocation.Amount.ToString("0.00")</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot class="table-light">
+                    <tr>
+                        <th colspan="3" class="text-end">Total allocated</th>
+                        <th class="text-end">@allocationTotal.ToString("0.00")</th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>

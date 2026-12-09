@@ -1,0 +1,260 @@
+@model CustomerPaymentEditorViewModel
+@using System.Globalization
+@{
+    var enteredAmounts = Model.Allocations
+        .GroupBy(a => a.InvoiceId)
+        .ToDictionary(g => g.Key, g => g.Sum(a => a.Amount));
+
+    var hasOutstanding = Model.CustomerId > 0 && Model.OutstandingInvoices.Count > 0;
+}
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title mb-0"><i class="bi bi-cash-coin me-2"></i>Select customer</h3>
+    </div>
+    <div class="card-body">
+        <form asp-action="PaymentCreate" method="get" class="row g-3 align-items-end">
+            <div class="col-md-6">
+                <label class="form-label" for="payment-customer">Customer <span class="text-danger">*</span></label>
+                <select id="payment-customer" name="customerId" class="form-select" onchange="this.form.submit()">
+                    <option value="">Select customer...</option>
+                    @foreach (var customer in Model.Customers)
+                    {
+                        if (customer.Id == Model.CustomerId)
+                        {
+                            <option value="@customer.Id" selected>@customer.Code — @customer.Name</option>
+                        }
+                        else
+                        {
+                            <option value="@customer.Id">@customer.Code — @customer.Name</option>
+                        }
+                    }
+                </select>
+                <span asp-validation-for="CustomerId" class="text-danger small"></span>
+                <div class="form-text">Only invoices with an outstanding balance are shown.</div>
+            </div>
+            <div class="col-md-3">
+                <a asp-action="Payments" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left me-1"></i>Back to payments
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (Model.CustomerId > 0 && !hasOutstanding)
+{
+    <div class="alert alert-info">
+        This customer has no unpaid invoices.
+    </div>
+}
+
+@if (hasOutstanding)
+{
+    <form asp-action="PaymentCreate" method="post" novalidate
+          data-loading-text="Saving customer payment…" id="customer-payment-form">
+        <input type="hidden" asp-for="CustomerId" />
+
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger d-none-empty"></div>
+
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title mb-0"><i class="bi bi-wallet2 me-2"></i>Payment details</h3>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label" asp-for="Date">Payment date <span class="text-danger">*</span></label>
+                        <input asp-for="Date" type="date" class="form-control" />
+                        <span asp-validation-for="Date" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" asp-for="Amount">Amount <span class="text-danger">*</span></label>
+                        <input asp-for="Amount" id="customer-payment-amount" type="number" min="0.01" step="0.01"
+                               inputmode="decimal" class="form-control text-end" />
+                        <span asp-validation-for="Amount" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" asp-for="Method">Method</label>
+                        <select asp-for="Method" class="form-select">
+                            @foreach (var method in Enum.GetValues<PaymentMethod>())
+                            {
+                                if (method == Model.Method)
+                                {
+                                    <option value="@method" selected>@method.DisplayName()</option>
+                                }
+                                else
+                                {
+                                    <option value="@method">@method.DisplayName()</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" asp-for="RefNo">Reference</label>
+                        <input asp-for="RefNo" class="form-control" maxlength="50"
+                               placeholder="Cheque, bank or transfer reference..." />
+                        <span asp-validation-for="RefNo" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label" asp-for="Remarks">Remarks</label>
+                        <input asp-for="Remarks" class="form-control" maxlength="500"
+                               placeholder="Optional note..." />
+                        <span asp-validation-for="Remarks" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Outstanding invoices</h3>
+                <div class="ms-auto d-flex gap-2">
+                    <button type="button" id="customer-payment-fill-fifo" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-sort-numeric-down me-1"></i>Fill oldest first
+                    </button>
+                    <button type="button" id="customer-payment-clear-alloc" class="btn btn-outline-secondary btn-sm">
+                        Clear allocations
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col" style="width: 165px;">Invoice No</th>
+                                <th scope="col" style="width: 120px;">Date</th>
+                                <th scope="col" style="width: 130px;">Due</th>
+                                <th scope="col" style="width: 160px;">Delivery / SO</th>
+                                <th scope="col" class="text-end" style="width: 125px;">Total</th>
+                                <th scope="col" class="text-end" style="width: 125px;">Paid</th>
+                                <th scope="col" class="text-end" style="width: 130px;">Outstanding</th>
+                                <th scope="col" class="text-end" style="width: 160px;">Allocate</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < Model.OutstandingInvoices.Count; i++)
+                            {
+                                var invoice = Model.OutstandingInvoices[i];
+                                var amount = enteredAmounts.TryGetValue(invoice.InvoiceId, out var entered)
+                                    ? entered
+                                    : 0m;
+
+                                <tr class="customer-alloc-row" data-outstanding="@invoice.Outstanding.ToString("0.00", CultureInfo.InvariantCulture)">
+                                    <td class="fw-semibold">
+                                        @invoice.InvoiceNo
+                                        <input type="hidden" name="Allocations[@i].InvoiceId" value="@invoice.InvoiceId" />
+                                    </td>
+                                    <td>@invoice.InvoiceDate.ToString("dd MMM yyyy")</td>
+                                    <td class="@(invoice.DueDate < DateTime.Today ? "text-danger" : "")">
+                                        @invoice.DueDate.ToString("dd MMM yyyy")
+                                    </td>
+                                    <td>
+                                        <span>@invoice.DeliveryNo</span>
+                                        <div class="small text-body-secondary">SO: @invoice.SoNo</div>
+                                    </td>
+                                    <td class="text-end">@invoice.Total.ToString("0.00")</td>
+                                    <td class="text-end">@invoice.PaidAmount.ToString("0.00")</td>
+                                    <td class="text-end fw-semibold">@invoice.Outstanding.ToString("0.00")</td>
+                                    <td>
+                                        <input name="Allocations[@i].Amount" type="number" min="0" step="0.01"
+                                               inputmode="decimal" class="form-control form-control-sm text-end customer-alloc-amount"
+                                               value="@amount.ToString("0.00", CultureInfo.InvariantCulture)" />
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <th colspan="7" class="text-end">Allocated</th>
+                                <th class="text-end" id="customer-payment-allocated">0.00</th>
+                            </tr>
+                            <tr>
+                                <th colspan="7" class="text-end">Unallocated</th>
+                                <th class="text-end" id="customer-payment-unallocated">0.00</th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer d-flex flex-wrap align-items-center gap-2">
+                <span class="text-body-secondary small">
+                    The payment must be fully allocated. Amounts cannot exceed each invoice's outstanding balance.
+                </span>
+                <div class="ms-auto d-flex gap-2">
+                    <a asp-action="Payments" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save me-1"></i>Save payment
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var form = document.getElementById('customer-payment-form');
+            if (!form) {
+                return;
+            }
+
+            var amountInput = document.getElementById('customer-payment-amount');
+            var rows = Array.prototype.slice.call(form.querySelectorAll('.customer-alloc-row'));
+            var allocatedCell = document.getElementById('customer-payment-allocated');
+            var unallocatedCell = document.getElementById('customer-payment-unallocated');
+
+            function number(value) {
+                var parsed = Number(value);
+                return isNaN(parsed) ? 0 : parsed;
+            }
+
+            function refreshTotals() {
+                var allocated = rows.reduce(function (sum, row) {
+                    return sum + number(row.querySelector('.customer-alloc-amount').value);
+                }, 0);
+
+                var payment = number(amountInput.value);
+
+                allocatedCell.textContent = allocated.toFixed(2);
+                unallocatedCell.textContent = (payment - allocated).toFixed(2);
+                unallocatedCell.className = Math.abs(payment - allocated) > 0.004
+                    ? 'text-end text-danger'
+                    : 'text-end';
+            }
+
+            form.querySelectorAll('.customer-alloc-amount').forEach(function (input) {
+                input.addEventListener('input', refreshTotals);
+            });
+
+            amountInput.addEventListener('input', refreshTotals);
+
+            document.getElementById('customer-payment-fill-fifo').addEventListener('click', function () {
+                var remaining = number(amountInput.value);
+
+                rows.forEach(function (row) {
+                    var input = row.querySelector('.customer-alloc-amount');
+                    var outstanding = number(row.dataset.outstanding);
+                    var amount = Math.min(Math.max(remaining, 0), outstanding);
+
+                    input.value = amount.toFixed(2);
+                    remaining -= amount;
+                });
+
+                refreshTotals();
+            });
+
+            document.getElementById('customer-payment-clear-alloc').addEventListener('click', function () {
+                rows.forEach(function (row) {
+                    row.querySelector('.customer-alloc-amount').value = '0.00';
+                });
+
+                refreshTotals();
+            });
+
+            refreshTotals();
+        })();
+    </script>
+}

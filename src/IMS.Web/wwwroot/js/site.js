@@ -70,6 +70,10 @@
             case 'adjustmentActions': return 'adjustmentDetailsUrl';
             case 'transferActions': return 'transferDetailsUrl';
             case 'poActions': return 'poDetailsUrl';
+            case 'soActions': return 'soDetailsUrl';
+            case 'delActions': return 'delDetailsUrl';
+            case 'invActions': return 'invDetailsUrl';
+            case 'custPayActions': return 'custPayDetailsUrl';
             case 'payActions': return 'paymentDetailsUrl';
             default: return null;
         }
@@ -207,6 +211,10 @@
         taxTotal: formatMoney,
         amount: formatMoney,
         grnCount: formatQty,
+        invoiceCount: formatQty,
+        dueDate: formatDate,
+        paidAmount: formatMoney,
+        outstanding: formatMoney,
         qtyOnHand: formatQty,
         totalQty: formatQty,
         reorderLevel: formatQty,
@@ -229,7 +237,16 @@
                 Received: 'success',
                 Posted: 'success',
                 Closed: 'dark',
-                Cancelled: 'danger'
+                Cancelled: 'danger',
+                Confirmed: 'primary',
+                PartiallyDelivered: 'warning',
+                'Partially delivered': 'warning',
+                Delivered: 'success',
+                Invoiced: 'info',
+                Paid: 'success',
+                Unpaid: 'warning',
+                Partial: 'warning',
+                'Partially paid': 'warning'
             };
 
             return badge(data, variants[data] || 'secondary');
@@ -260,6 +277,61 @@
 
             return '<a class="btn btn-sm btn-outline-secondary" title="View supplier payment" href="' +
                 escapeHtml(u.paymentDetailsUrl) + '/' + row.id + '"><i class="bi bi-eye"></i></a>';
+        },
+        soNo: function (data) {
+            return '<span class="fw-semibold">' + escapeHtml(data) + '</span>';
+        },
+        soActions: function (data, type, row) {
+            var u = urls();
+            if (!u.soDetailsUrl) {
+                return '';
+            }
+
+            return '<a class="btn btn-sm btn-outline-secondary" title="View sales order" href="' +
+                escapeHtml(u.soDetailsUrl) + '/' + row.id + '"><i class="bi bi-eye"></i></a>';
+        },
+        deliveryNo: function (data) {
+            return '<span class="fw-semibold">' + escapeHtml(data) + '</span>';
+        },
+        delActions: function (data, type, row) {
+            var u = urls();
+            if (!u.delDetailsUrl) {
+                return '';
+            }
+
+            return '<a class="btn btn-sm btn-outline-secondary" title="View delivery" href="' +
+                escapeHtml(u.delDetailsUrl) + '/' + row.id + '"><i class="bi bi-eye"></i></a>';
+        },
+        invoiceNo: function (data) {
+            return '<span class="fw-semibold">' + escapeHtml(data) + '</span>';
+        },
+        invoiceStatus: function (data) {
+            var variants = {
+                Unpaid: 'warning',
+                'Partially paid': 'warning',
+                Paid: 'success',
+                Cancelled: 'danger'
+            };
+
+            return badge(data, variants[data] || 'secondary');
+        },
+        invActions: function (data, type, row) {
+            var u = urls();
+            if (!u.invDetailsUrl) {
+                return '';
+            }
+
+            return '<a class="btn btn-sm btn-outline-secondary" title="View invoice" href="' +
+                escapeHtml(u.invDetailsUrl) + '/' + row.id + '"><i class="bi bi-eye"></i></a>';
+        },
+        custPayActions: function (data, type, row) {
+            var u = urls();
+            if (!u.custPayDetailsUrl) {
+                return '';
+            }
+
+            return '<a class="btn btn-sm btn-outline-secondary" title="View customer payment" href="' +
+                escapeHtml(u.custPayDetailsUrl) + '/' + row.id + '"><i class="bi bi-eye"></i></a>';
         },
         poActions: function (data, type, row) {
             var u = urls();

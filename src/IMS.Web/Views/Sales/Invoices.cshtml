@@ -1,0 +1,43 @@
+@model InvoiceListViewModel
+@{
+    var table = new DataTableModel
+    {
+        Id = "invoices-table",
+        AjaxUrl = Url.Action("InvoiceList", "Sales")!,
+        OrderColumn = "date",
+        OrderDirection = "desc",
+        EmptyMessage = "No invoices have been created yet.",
+        Columns = new DataTableColumn[]
+        {
+            new("Invoice No", "invoiceNo", Width: "160px"),
+            new("Date", "date", Width: "115px"),
+            new("Due date", "dueDate", "text-nowrap", true, "115px"),
+            new("Delivery", "deliveryNo", Orderable: false, Width: "150px"),
+            new("Customer", "customer"),
+            new("Status", "invoiceStatus", Orderable: false, Width: "130px"),
+            new("Total", "total", "text-end", false, "120px"),
+            new("Paid", "paidAmount", "text-end", false, "120px"),
+            new("Outstanding", "outstanding", "text-end", false, "125px"),
+            new("Actions", "invActions", "text-end", false, "90px")
+        }
+    };
+}
+
+<partial name="_FilterBar" model="Model.Filter" />
+
+<div class="card">
+    <div class="card-header d-flex align-items-center">
+        <h3 class="card-title mb-0"><i class="bi bi-file-earmark-text me-2"></i>Invoices</h3>
+        <div class="ms-auto">
+            <a asp-action="InvoiceCreate" class="btn btn-primary btn-sm" ims-permission="Sales.Invoice">
+                <i class="bi bi-plus-lg me-1"></i>New invoice
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <partial name="_DataTable" model="table" />
+    </div>
+</div>
+
+<div id="ims-urls" hidden
+     data-inv-details-url="@Url.Action("InvoiceDetails", "Sales")"></div>

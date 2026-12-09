@@ -1,0 +1,174 @@
+@model InvoiceDetailsViewModel
+@{
+    var details = Model.Details;
+    var statusVariant = details.Status switch
+    {
+        InvoiceStatus.Paid => "success",
+        InvoiceStatus.Partial => "warning",
+        InvoiceStatus.Cancelled => "danger",
+        _ => "secondary"
+    };
+    var canCancel = details.Status != InvoiceStatus.Cancelled && details.PaidAmount <= 0m;
+    var grossProfit = details.GrossProfit;
+}
+
+<div class="card">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+        <h3 class="card-title mb-0"><i class="bi bi-file-earmark-text me-2"></i>@details.InvoiceNo</h3>
+        <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
+            <partial name="_StatusBadge" model="new StatusBadgeModel(details.Status.DisplayName(), statusVariant)" />
+
+            <a asp-action="DeliveryDetails" asp-route-id="@details.DeliveryId"
+               class="btn btn-sm btn-outline-primary" ims-permission="Sales.View">
+                <i class="bi bi-truck me-1"></i>@details.DeliveryNo
+            </a>
+
+            <a asp-action="OrderDetails" asp-route-id="@details.SoId"
+               class="btn btn-sm btn-outline-primary" ims-permission="Sales.View">
+                <i class="bi bi-receipt me-1"></i>@details.SoNo
+            </a>
+
+            @if (details.Status != InvoiceStatus.Cancelled && details.Status != InvoiceStatus.Paid)
+            {
+                <a asp-action="PaymentCreate" asp-route-customerId="@details.CustomerId"
+                   asp-route-invoiceId="@details.Id" class="btn btn-sm btn-primary"
+                   ims-permission="Payments.Manage">
+                    <i class="bi bi-cash-coin me-1"></i>Receive payment
+                </a>
+            }
+
+            @if (canCancel)
+            {
+                <form asp-action="InvoiceCancel" asp-route-id="@details.Id" method="post" class="d-inline"
+                      data-loading-text="Cancelling invoice…"
+                      data-confirm="Cancel this invoice? The delivery stays posted and the order goes back to Delivered.">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" ims-permission="Sales.Cancel">
+                        <i class="bi bi-x-circle me-1"></i>Cancel invoice
+                    </button>
+                </form>
+            }
+
+            <a asp-action="Invoices" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to invoices
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Customer</dt>
+            <dd class="col-sm-9">@details.Customer</dd>
+
+            <dt class="col-sm-3">Invoice date</dt>
+            <dd class="col-sm-9">@details.Date.ToString("dd MMM yyyy")</dd>
+
+            <dt class="col-sm-3">Due date</dt>
+            <dd class="col-sm-9">
+                @details.DueDate.ToString("dd MMM yyyy")
+                @if (details.Outstanding > 0m && details.DueDate < DateTime.Today
+                     && details.Status != InvoiceStatus.Cancelled)
+                {
+                    <span class="badge text-bg-danger ms-2">
+                        @(DateTime.Today.Subtract(details.DueDate).Days) day(s) overdue
+                    </span>
+                }
+            </dd>
+
+            <dt class="col-sm-3">Paid / outstanding</dt>
+            <dd class="col-sm-9">
+                <span class="fw-semibold">@details.PaidAmount.ToString("0.00")</span>
+                <span class="text-body-secondary">paid ·</span>
+                <span class="fw-semibold">@details.Outstanding.ToString("0.00")</span>
+                <span class="text-body-secondary">outstanding</span>
+            </dd>
+
+            @if (details.PostedAtUtc.HasValue)
+            {
+                <dt class="col-sm-3">Created</dt>
+                <dd class="col-sm-9">@details.PostedAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")</dd>
+            }
+
+            <dt class="col-sm-3">Remarks</dt>
+            <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(details.Remarks) ? "—" : details.Remarks)</dd>
+        </dl>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Invoice items</h3>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col" style="width: 145px;">Code</th>
+                        <th scope="col">Item</th>
+                        <th scope="col" class="text-center" style="width: 85px;">UoM</th>
+                        <th scope="col" class="text-end" style="width: 110px;">Qty</th>
+                        <th scope="col" class="text-end" style="width: 120px;">Unit price</th>
+                        <th scope="col" class="text-end" style="width: 85px;">Tax %</th>
+                        <th scope="col" class="text-end" style="width: 125px;">Line total</th>
+                        @if (Model.ShowCost)
+                        {
+                            <th scope="col" class="text-end" style="width: 125px;">Line cost</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in details.Lines)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@line.Code</td>
+                            <td>@line.Name</td>
+                            <td class="text-center">@line.Uom</td>
+                            <td class="text-end">@line.Qty.ToString("0.####")</td>
+                            <td class="text-end">@line.UnitPrice.ToString("0.0000")</td>
+                            <td class="text-end">@line.TaxPercent.ToString("0.####")</td>
+                            <td class="text-end">@line.LineTotal.ToString("0.00")</td>
+                            @if (Model.ShowCost)
+                            {
+                                <td class="text-end">@line.LineCost.ToString("0.00")</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+                <tfoot class="table-light">
+                    <tr>
+                        <th colspan="6" class="text-end">Subtotal</th>
+                        <th class="text-end">@details.SubTotal.ToString("0.00")</th>
+                        @if (Model.ShowCost)
+                        {
+                            <th></th>
+                        }
+                    </tr>
+                    <tr>
+                        <th colspan="6" class="text-end">Tax</th>
+                        <th class="text-end">@details.TaxTotal.ToString("0.00")</th>
+                        @if (Model.ShowCost)
+                        {
+                            <th></th>
+                        }
+                    </tr>
+                    <tr>
+                        <th colspan="6" class="text-end">Total</th>
+                        <th class="text-end">@details.Total.ToString("0.00")</th>
+                        @if (Model.ShowCost)
+                        {
+                            <th></th>
+                        }
+                    </tr>
+                    @if (Model.ShowCost)
+                    {
+                        <tr>
+                            <th colspan="7" class="text-end">Gross profit (excl. tax)</th>
+                            <th class="text-end @(grossProfit >= 0 ? "text-success" : "text-danger")">
+                                @grossProfit.ToString("0.00")
+                            </th>
+                        </tr>
+                    }
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>

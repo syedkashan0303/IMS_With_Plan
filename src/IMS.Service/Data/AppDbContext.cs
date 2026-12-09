@@ -6,6 +6,7 @@ using IMS.Core.Domain.Configuration;
 using IMS.Core.Domain.Inventory;
 using IMS.Core.Domain.Masters;
 using IMS.Core.Domain.Purchase;
+using IMS.Core.Domain.Sales;
 using IMS.Core.Domain.Security;
 using IMS.Core.Domain.Users;
 using IMS.Core.Enums;
@@ -95,6 +96,22 @@ public class AppDbContext : IdentityDbContext<User, Role, int>
     public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
 
     public DbSet<SupplierPaymentAllocation> SupplierPaymentAllocations => Set<SupplierPaymentAllocation>();
+
+    public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
+
+    public DbSet<SalesOrderLine> SalesOrderLines => Set<SalesOrderLine>();
+
+    public DbSet<Delivery> Deliveries => Set<Delivery>();
+
+    public DbSet<DeliveryLine> DeliveryLines => Set<DeliveryLine>();
+
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+
+    public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
+
+    public DbSet<CustomerPayment> CustomerPayments => Set<CustomerPayment>();
+
+    public DbSet<CustomerPaymentAllocation> CustomerPaymentAllocations => Set<CustomerPaymentAllocation>();
 
     public override int SaveChanges()
     {

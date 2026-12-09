@@ -1,0 +1,225 @@
+@model SalesOrderDetailsViewModel
+@{
+    var details = Model.Details;
+    var isDraft = details.Status == SalesOrderStatus.Draft;
+    var canCancel = details.Status is SalesOrderStatus.Draft or SalesOrderStatus.Confirmed;
+
+    var deliveredLineCount = details.Lines.Count(l => l.LineStatus == "Delivered");
+    var partialLineCount = details.Lines.Count(l => l.LineStatus == "Partial");
+    var pendingLineCount = details.Lines.Count(l => l.LineStatus == "Pending");
+
+    var statusVariant = details.Status switch
+    {
+        SalesOrderStatus.Draft => "secondary",
+        SalesOrderStatus.Confirmed => "primary",
+        SalesOrderStatus.PartiallyDelivered => "warning",
+        SalesOrderStatus.Delivered => "success",
+        SalesOrderStatus.Invoiced => "info",
+        SalesOrderStatus.Paid => "dark",
+        SalesOrderStatus.Cancelled => "danger",
+        _ => "secondary"
+    };
+
+    var creditVariant = details.Credit.IsOverLimit ? "danger" : "secondary";
+}
+
+<div class="card">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+        <h3 class="card-title mb-0"><i class="bi bi-receipt me-2"></i>@details.SoNo</h3>
+        <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
+            <partial name="_StatusBadge" model="new StatusBadgeModel(details.Status.DisplayName(), statusVariant)" />
+
+            @if (isDraft)
+            {
+                <a asp-action="OrderEdit" asp-route-id="@details.Id"
+                   class="btn btn-sm btn-outline-primary" ims-permission="Sales.Create">
+                    <i class="bi bi-pencil me-1"></i>Edit
+                </a>
+                <form asp-action="OrderConfirm" asp-route-id="@details.Id" method="post" class="d-inline"
+                      data-loading-text="Confirming sales order…"
+                      data-confirm="Confirm this sales order? It cannot be edited afterwards.">
+                    <button type="submit" class="btn btn-sm btn-primary" ims-permission="Sales.Confirm">
+                        <i class="bi bi-check-lg me-1"></i>Confirm
+                    </button>
+                </form>
+            }
+
+            @if (details.Status is SalesOrderStatus.Confirmed or SalesOrderStatus.PartiallyDelivered)
+            {
+                <a asp-action="OrderDeliver" asp-route-id="@details.Id"
+                   class="btn btn-sm btn-success" ims-permission="Sales.Deliver">
+                    <i class="bi bi-truck me-1"></i>Deliver items
+                </a>
+            }
+
+            @if (canCancel)
+            {
+                <form asp-action="OrderCancel" asp-route-id="@details.Id" method="post" class="d-inline"
+                      data-loading-text="Cancelling sales order…"
+                      data-confirm="Cancel this sales order?">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" ims-permission="Sales.Cancel">
+                        <i class="bi bi-x-circle me-1"></i>Cancel
+                    </button>
+                </form>
+            }
+
+            <a asp-action="Orders" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to list
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Customer</dt>
+            <dd class="col-sm-9">
+                @(string.IsNullOrWhiteSpace(details.CustomerCode) ? details.Customer : $"{details.CustomerCode} — {details.Customer}")
+            </dd>
+
+            <dt class="col-sm-3">Order date</dt>
+            <dd class="col-sm-9">@details.OrderDate.ToString("dd MMM yyyy")</dd>
+
+            <dt class="col-sm-3">Delivery date</dt>
+            <dd class="col-sm-9">
+                @(details.DeliveryDate.HasValue ? details.DeliveryDate.Value.ToString("dd MMM yyyy") : "—")
+            </dd>
+
+            @if (details.ConfirmedAtUtc.HasValue)
+            {
+                <dt class="col-sm-3">Confirmed</dt>
+                <dd class="col-sm-9">
+                    @details.ConfirmedAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")
+                    @if (!string.IsNullOrWhiteSpace(details.ConfirmedByName))
+                    {
+                        <span class="text-body-secondary">by @details.ConfirmedByName</span>
+                    }
+                </dd>
+            }
+
+            <dt class="col-sm-3">Credit</dt>
+            <dd class="col-sm-9">
+                <span class="badge text-bg-@creditVariant me-2">
+                    Outstanding @details.Credit.Outstanding.ToString("0.00")
+                </span>
+                <span class="text-body-secondary">
+                    Limit: @(details.Credit.CreditLimit > 0 ? details.Credit.CreditLimit.ToString("0.00") : "no limit")
+                    · Payment terms: @details.Credit.PaymentTermsDays day(s)
+                </span>
+                @if (details.Credit.IsOverLimit)
+                {
+                    <div class="text-danger small mt-1">
+                        <i class="bi bi-exclamation-triangle me-1"></i>The customer is over the credit limit.
+                    </div>
+                }
+            </dd>
+
+            <dt class="col-sm-3">Delivery summary</dt>
+            <dd class="col-sm-9">
+                <span class="badge text-bg-success me-1">@deliveredLineCount Delivered</span>
+                @if (partialLineCount > 0)
+                {
+                    <span class="badge text-bg-warning me-1">@partialLineCount Partial</span>
+                }
+                <span class="badge text-bg-secondary">@pendingLineCount Pending</span>
+                <span class="text-body-secondary small ms-2">(@details.Lines.Count total line(s))</span>
+            </dd>
+
+            <dt class="col-sm-3">Remarks</dt>
+            <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(details.Remarks) ? "—" : details.Remarks)</dd>
+        </dl>
+    </div>
+</div>
+
+@if (details.HasShortfall)
+{
+    <div class="alert alert-warning d-flex align-items-start gap-2">
+        <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+        <div>
+            <strong>Finished goods stock is short for this order.</strong>
+            The shortfall is shown per line below. A production order for the missing quantity can be made
+            when the production module is available (D11–D12).
+        </div>
+    </div>
+}
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Order items</h3>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col" class="text-nowrap" style="width: 150px;">Code</th>
+                        <th scope="col" style="min-width: 190px;">Item</th>
+                        <th scope="col" class="text-center text-nowrap" style="width: 85px;">UoM</th>
+                        <th scope="col" class="text-end text-nowrap" style="width: 110px;">Ordered</th>
+                        <th scope="col" class="text-end text-nowrap" style="width: 110px;">Delivered</th>
+                        <th scope="col" class="text-end text-nowrap" style="width: 110px;">Available</th>
+                        <th scope="col" class="text-end text-nowrap" style="width: 110px;">Shortfall</th>
+                        <th scope="col" class="text-end text-nowrap" style="width: 110px;">Unit price</th>
+                        <th scope="col" class="text-end text-nowrap" style="width: 85px;">Disc %</th>
+                        <th scope="col" class="text-end text-nowrap" style="width: 80px;">Tax %</th>
+                        <th scope="col" class="text-end text-nowrap" style="width: 115px;">Line total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in details.Lines)
+                    {
+                        var showBaseConversion = !string.Equals(line.Uom, line.BaseUom, StringComparison.OrdinalIgnoreCase)
+                                                 && !string.IsNullOrWhiteSpace(line.BaseUom);
+
+                        <tr>
+                            <td class="fw-semibold text-nowrap">@line.Code</td>
+                            <td>@line.Name</td>
+                            <td class="text-center text-nowrap">@line.Uom</td>
+                            <td class="text-end">
+                                <div>@line.Qty.ToString("0.####")</div>
+                                @if (showBaseConversion)
+                                {
+                                    <div class="small text-body-secondary">@line.QtyBase.ToString("0.####") @line.BaseUom</div>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <div class="@(line.DeliveredQtyBase > 0 ? "text-success fw-semibold" : "text-body-secondary")">
+                                    @line.DeliveredQty.ToString("0.####")
+                                </div>
+                            </td>
+                            <td class="text-end text-nowrap @(line.AvailableQtyBase > 0 ? "" : "text-body-secondary")">
+                                @line.AvailableQty.ToString("0.####")
+                            </td>
+                            <td class="text-end text-nowrap">
+                                @if (line.HasShortfall)
+                                {
+                                    <span class="text-danger fw-semibold">@line.ShortfallQty.ToString("0.####")</span>
+                                }
+                                else
+                                {
+                                    <span class="text-success"><i class="bi bi-check2"></i></span>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">@line.UnitPrice.ToString("0.0000")</td>
+                            <td class="text-end text-nowrap">@line.DiscountPercent.ToString("0.####")</td>
+                            <td class="text-end text-nowrap">@line.TaxPercent.ToString("0.####")</td>
+                            <td class="text-end text-nowrap">@line.LineTotal.ToString("0.00")</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot class="table-light">
+                    <tr>
+                        <th colspan="10" class="text-end">Subtotal</th>
+                        <th class="text-end">@details.SubTotal.ToString("0.00")</th>
+                    </tr>
+                    <tr>
+                        <th colspan="10" class="text-end">Tax</th>
+                        <th class="text-end">@details.TaxTotal.ToString("0.00")</th>
+                    </tr>
+                    <tr>
+                        <th colspan="10" class="text-end">Total</th>
+                        <th class="text-end">@details.Total.ToString("0.00")</th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>

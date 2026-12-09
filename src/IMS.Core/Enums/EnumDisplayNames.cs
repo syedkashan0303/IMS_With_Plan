@@ -32,6 +32,27 @@ public static class EnumDisplayNames
         _ => status.ToString()
     };
 
+    public static string DisplayName(this SalesOrderStatus status) => status switch
+    {
+        SalesOrderStatus.Draft => "Draft",
+        SalesOrderStatus.Confirmed => "Confirmed",
+        SalesOrderStatus.PartiallyDelivered => "Partially delivered",
+        SalesOrderStatus.Delivered => "Delivered",
+        SalesOrderStatus.Invoiced => "Invoiced",
+        SalesOrderStatus.Paid => "Paid",
+        SalesOrderStatus.Cancelled => "Cancelled",
+        _ => status.ToString()
+    };
+
+    public static string DisplayName(this InvoiceStatus status) => status switch
+    {
+        InvoiceStatus.Unpaid => "Unpaid",
+        InvoiceStatus.Partial => "Partially paid",
+        InvoiceStatus.Paid => "Paid",
+        InvoiceStatus.Cancelled => "Cancelled",
+        _ => status.ToString()
+    };
+
     public static string DisplayName(this GoodsReceiptStatus status) => status switch
     {
         GoodsReceiptStatus.Draft => "Draft",

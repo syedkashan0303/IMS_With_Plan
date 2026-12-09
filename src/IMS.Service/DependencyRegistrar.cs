@@ -6,6 +6,7 @@ using IMS.Service.Inventory;
 using IMS.Service.Logging;
 using IMS.Service.Masters;
 using IMS.Service.Purchase;
+using IMS.Service.Sales;
 using IMS.Service.Security;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -82,6 +83,10 @@ public static class DependencyRegistrar
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
         services.AddScoped<IGoodsReceiptService, GoodsReceiptService>();
         services.AddScoped<ISupplierPaymentService, SupplierPaymentService>();
+        services.AddScoped<ISalesOrderService, SalesOrderService>();
+        services.AddScoped<IDeliveryService, DeliveryService>();
+        services.AddScoped<IInvoiceService, InvoiceService>();
+        services.AddScoped<ICustomerPaymentService, CustomerPaymentService>();
 
         services.AddScoped<DataSeeder>();
         services.AddScoped<DemoDataSeeder>();

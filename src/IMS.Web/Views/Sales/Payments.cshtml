@@ -1,0 +1,45 @@
+@model CustomerPaymentListViewModel
+@{
+    var table = new DataTableModel
+    {
+        Id = "customer-payments-table",
+        AjaxUrl = Url.Action("PaymentList", "Sales")!,
+        OrderColumn = "date",
+        OrderDirection = "desc",
+        EmptyMessage = "No customer payments have been recorded yet.",
+        Columns = new DataTableColumn[]
+        {
+            new("Payment No", "payNo", Width: "165px"),
+            new("Date", "date", Width: "120px"),
+            new("Customer", "customer"),
+            new("Method", "method", Orderable: false, Width: "140px"),
+            new("Reference", "refNo", Orderable: false, Width: "150px"),
+            new("Invoices", "invoiceCount", "text-end", false, "90px"),
+            new("Amount", "amount", "text-end", Width: "140px"),
+            new("Status", "isCancelled", "text-center", false, "120px"),
+            new("Actions", "custPayActions", "text-end", false, "90px")
+        }
+    };
+}
+
+<partial name="_FilterBar" model="Model.Filter" />
+
+<div class="card">
+    <div class="card-header d-flex align-items-center">
+        <h3 class="card-title mb-0"><i class="bi bi-cash-coin me-2"></i>Customer Payments</h3>
+        <div class="ms-auto d-flex gap-2">
+            <a asp-action="CustomerLedger" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-journal-text me-1"></i>Customer ledger
+            </a>
+            <a asp-action="PaymentCreate" class="btn btn-success btn-sm">
+                <i class="bi bi-plus-lg me-1"></i>New payment
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <partial name="_DataTable" model="table" />
+    </div>
+</div>
+
+<div id="ims-urls" hidden
+     data-cust-pay-details-url="@Url.Action("PaymentDetails", "Sales")"></div>

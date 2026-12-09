@@ -1,0 +1,396 @@
+@model SalesOrderDeliverViewModel
+@using System.Globalization
+@{
+    var prep = Model.Preparation;
+}
+
+@if (prep is null)
+{
+    <div class="card">
+        <div class="card-header d-flex align-items-center">
+            <h3 class="card-title mb-0"><i class="bi bi-truck me-2"></i>Select sales order to deliver</h3>
+            <div class="ms-auto">
+                <a asp-action="Deliveries" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-arrow-left me-1"></i>Back to deliveries
+                </a>
+            </div>
+        </div>
+        <div class="card-body">
+            @if (Model.DeliverableOrders.Count == 0)
+            {
+                <div class="text-body-secondary">
+                    There are no confirmed or partially delivered sales orders waiting for delivery.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col" style="width: 170px;">SO No</th>
+                                <th scope="col" style="width: 130px;">Order date</th>
+                                <th scope="col"></th>
+                                <th scope="col" style="width: 130px;">Next delivery</th>
+                                <th scope="col" style="width: 170px;">Status</th>
+                                <th scope="col" class="text-end" style="width: 150px;">Pending lines</th>
+                                <th scope="col" class="text-end" style="width: 130px;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var order in Model.DeliverableOrders)
+                            {
+                                var badge = order.Status == SalesOrderStatus.PartiallyDelivered ? "warning" : "primary";
+                                <tr>
+                                    <td class="fw-semibold">@order.SoNo</td>
+                                    <td>@order.OrderDate.ToString("dd MMM yyyy")</td>
+                                    <td>@order.Customer</td>
+                                    <td>@(order.DeliveryDate.HasValue ? order.DeliveryDate.Value.ToString("dd MMM yyyy") : "—")</td>
+                                    <td><span class="badge text-bg-@badge">@order.Status.DisplayName()</span></td>
+                                    <td class="text-end">@order.PendingLineCount / @order.TotalLineCount</td>
+                                    <td class="text-end">
+                                        <a asp-action="OrderDeliver" asp-route-id="@order.Id" class="btn btn-sm btn-success">
+                                            <i class="bi bi-truck me-1"></i>Deliver
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+else
+{
+    <form asp-action="OrderDeliver" asp-route-id="@prep.SoId" method="post" novalidate
+          data-loading-text="Posting delivery…">
+        <input type="hidden" asp-for="SoId" />
+
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger d-none-empty"></div>
+
+        <div class="card">
+            <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                <h3 class="card-title mb-0">
+                    <i class="bi bi-truck me-2"></i>Deliver items for <strong>@prep.SoNo</strong>
+                </h3>
+                <div class="ms-auto">
+                    <span class="badge text-bg-@(prep.Status == SalesOrderStatus.PartiallyDelivered ? "warning" : "primary")">
+                        @prep.Status.DisplayName()
+                    </span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Customer</label>
+                        <input type="text" class="form-control bg-body-tertiary" value="@prep.Customer" readonly />
+                        <div class="form-text">
+                            Order date: @prep.OrderDate.ToString("dd MMM yyyy")
+                            @if (prep.DeliveryDate.HasValue)
+                            {
+                                <span>· Requested: @prep.DeliveryDate.Value.ToString("dd MMM yyyy")</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" asp-for="WarehouseId">Issue from warehouse <span class="text-danger">*</span></label>
+                        <select asp-for="WarehouseId" class="form-select">
+                            <option value="">Select warehouse...</option>
+                            @foreach (var warehouse in Model.Warehouses)
+                            {
+                                <option value="@warehouse.Id">@warehouse.Name</option>
+                            }
+                        </select>
+                        <span asp-validation-for="WarehouseId" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" asp-for="Date">Delivery date <span class="text-danger">*</span></label>
+                        <input asp-for="Date" type="date" class="form-control" />
+                        <span asp-validation-for="Date" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" asp-for="VehicleNo">Vehicle no.</label>
+                        <input asp-for="VehicleNo" class="form-control" maxlength="50"
+                               placeholder="Optional truck or rickshaw number..." />
+                        <span asp-validation-for="VehicleNo" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label" asp-for="Remarks">Remarks</label>
+                        <input asp-for="Remarks" class="form-control" maxlength="500"
+                               placeholder="Optional delivery note..." />
+                        <span asp-validation-for="Remarks" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Sales order lines</h3>
+                <span class="text-body-secondary small ms-2">
+                    Enter <strong>0</strong> for items not going out now — they stay pending on the order.
+                </span>
+                <div class="ms-auto d-flex gap-2">
+                    <button type="button" id="del-fill-pending" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-check2-all me-1"></i>Fill all pending
+                    </button>
+                    <button type="button" id="del-clear-all" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-eraser me-1"></i>Set all to 0
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0" id="del-lines-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col" class="text-center" style="width: 50px;" title="Include in this delivery">Ship</th>
+                                <th scope="col" style="width: 135px;">Code</th>
+                                <th scope="col">Item</th>
+                                <th scope="col" class="text-center" style="width: 75px;">UoM</th>
+                                <th scope="col" class="text-end" style="width: 95px;">Ordered</th>
+                                <th scope="col" class="text-end" style="width: 95px;">Delivered</th>
+                                <th scope="col" class="text-end" style="width: 95px;">Pending</th>
+                                <th scope="col" class="text-end" style="width: 135px;">Deliver now</th>
+                                <th scope="col" class="text-end" style="width: 120px;">Unit price</th>
+                                <th scope="col" class="text-end" style="width: 115px;">Line total</th>
+                                <th scope="col" class="text-center" style="width: 110px;">Line status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < prep.Lines.Count; i++)
+                            {
+                                var line = prep.Lines[i];
+                                var input = Model.Lines[i];
+                                var pendingStr = line.PendingQty.ToString("0.####", CultureInfo.InvariantCulture);
+                                var taxStr = line.TaxPercent.ToString("0.####", CultureInfo.InvariantCulture);
+                                var priceStr = line.UnitPrice.ToString("0.0000", CultureInfo.InvariantCulture);
+                                var discountStr = line.DiscountPercent.ToString("0.####", CultureInfo.InvariantCulture);
+                                var deliveredStr = line.DeliveredQtyBase.ToString("0.####", CultureInfo.InvariantCulture);
+                                var orderedStr = line.OrderedQtyBase.ToString("0.####", CultureInfo.InvariantCulture);
+                                var factorStr = line.FactorToBase.ToString("0.######", CultureInfo.InvariantCulture);
+
+                                <tr class="del-line-row @(line.IsFullyDelivered ? "table-light text-body-secondary" : "")"
+                                    data-pending="@pendingStr"
+                                    data-price="@priceStr"
+                                    data-discount="@discountStr"
+                                    data-tax="@taxStr"
+                                    data-delivered-base="@deliveredStr"
+                                    data-ordered-base="@orderedStr"
+                                    data-factor="@factorStr"
+                                    data-locked="@(line.IsFullyDelivered ? "true" : "false")">
+                                    <td class="text-center">
+                                        <input type="hidden" name="Lines[@i].SoLineId" value="@line.SoLineId" />
+                                        @if (line.IsFullyDelivered)
+                                        {
+                                            <i class="bi bi-check-circle-fill text-success" title="Already fully delivered"></i>
+                                        }
+                                        else
+                                        {
+                                            <input type="checkbox" class="form-check-input del-row-toggle"
+                                                   @(input.Qty > 0 ? "checked" : null)
+                                                   aria-label="Deliver @line.Code" />
+                                        }
+                                    </td>
+                                    <td class="fw-semibold">@line.Code</td>
+                                    <td>@line.Name</td>
+                                    <td class="text-center">@line.Uom</td>
+                                    <td class="text-end">@line.OrderedQty.ToString("0.####")</td>
+                                    <td class="text-end">@line.DeliveredQty.ToString("0.####")</td>
+                                    <td class="text-end fw-semibold">@line.PendingQty.ToString("0.####")</td>
+                                    <td class="text-end">
+                                        @if (line.IsFullyDelivered)
+                                        {
+                                            <input type="hidden" name="Lines[@i].Qty" value="0" class="del-qty" />
+                                            <span class="small text-body-secondary">—</span>
+                                        }
+                                        else
+                                        {
+                                            <input type="number"
+                                                   name="Lines[@i].Qty"
+                                                   value="@input.Qty.ToString("0.####", CultureInfo.InvariantCulture)"
+                                                   min="0"
+                                                   step="0.0001"
+                                                   inputmode="decimal"
+                                                   class="form-control form-control-sm text-end del-qty" />
+                                        }
+                                    </td>
+                                    <td class="text-end">@line.UnitPrice.ToString("0.0000")</td>
+                                    <td class="text-end fw-semibold del-line-total">&mdash;</td>
+                                    <td class="text-center del-outcome-cell">
+                                        <span class="badge text-bg-secondary">@line.LineStatus</span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <th colspan="9" class="text-end">Delivery subtotal</th>
+                                <th class="text-end" id="del-subtotal">0.00</th>
+                                <th></th>
+                            </tr>
+                            <tr>
+                                <th colspan="9" class="text-end">Tax</th>
+                                <th class="text-end" id="del-tax">0.00</th>
+                                <th></th>
+                            </tr>
+                            <tr>
+                                <th colspan="9" class="text-end">Delivery total</th>
+                                <th class="text-end" id="del-total">0.00</th>
+                                <th class="text-center" id="del-so-outcome"></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer d-flex flex-wrap align-items-center gap-2">
+                <span class="text-body-secondary small">
+                    Posting issues stock out of the warehouse. Stock cannot go below zero.
+                </span>
+                <div class="ms-auto d-flex gap-2">
+                    <a asp-action="OrderDetails" asp-route-id="@prep.SoId" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-check2-circle me-1"></i>Post delivery
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    @section Scripts {
+        <script>
+            (function () {
+                var table = document.getElementById('del-lines-table');
+                if (!table) {
+                    return;
+                }
+
+                var rows = Array.prototype.slice.call(table.querySelectorAll('.del-line-row'));
+
+                function recalc() {
+                    var subtotal = 0;
+                    var tax = 0;
+                    var allDelivered = true;
+                    var anyDelivered = false;
+
+                    rows.forEach(function (row) {
+                        var locked = row.getAttribute('data-locked') === 'true';
+                        var qtyInput = row.querySelector('.del-qty');
+                        var toggle = row.querySelector('.del-row-toggle');
+                        var lineTotalCell = row.querySelector('.del-line-total');
+                        var outcomeCell = row.querySelector('.del-outcome-cell');
+
+                        var factor = parseFloat(row.getAttribute('data-factor') || '1') || 1;
+                        var deliveredBase = parseFloat(row.getAttribute('data-delivered-base') || '0') || 0;
+                        var orderedBase = parseFloat(row.getAttribute('data-ordered-base') || '0') || 0;
+                        var price = parseFloat(row.getAttribute('data-price') || '0') || 0;
+                        var discount = parseFloat(row.getAttribute('data-discount') || '0') || 0;
+                        var taxPercent = parseFloat(row.getAttribute('data-tax') || '0') || 0;
+
+                        var qty = locked ? 0 : (parseFloat(qtyInput.value || '0') || 0);
+
+                        if (toggle && document.activeElement !== toggle) {
+                            toggle.checked = qty > 0;
+                        }
+
+                        var lineTotal = qty > 0 ? qty * price * (1 - discount / 100) : 0;
+                        if (qty > 0) {
+                            lineTotalCell.textContent = lineTotal.toFixed(2);
+                            subtotal += lineTotal;
+                            tax += lineTotal * taxPercent / 100;
+                        } else {
+                            lineTotalCell.innerHTML = '&mdash;';
+                        }
+
+                        var newTotalBase = deliveredBase + (qty > 0 ? qty * factor : 0);
+
+                        if (newTotalBase > 0.00001) {
+                            anyDelivered = true;
+                        }
+                        if (newTotalBase + 0.0001 < orderedBase) {
+                            allDelivered = false;
+                        }
+
+                        if (outcomeCell) {
+                            if (newTotalBase + 0.0001 >= orderedBase) {
+                                outcomeCell.innerHTML = '<span class="badge text-bg-success">Delivered</span>';
+                            } else if (newTotalBase > 0.00001) {
+                                outcomeCell.innerHTML = '<span class="badge text-bg-warning">Partial</span>';
+                            } else {
+                                outcomeCell.innerHTML = '<span class="badge text-bg-secondary">Pending</span>';
+                            }
+                        }
+                    });
+
+                    document.getElementById('del-subtotal').textContent = subtotal.toFixed(2);
+                    document.getElementById('del-tax').textContent = tax.toFixed(2);
+                    document.getElementById('del-total').textContent = (subtotal + tax).toFixed(2);
+
+                    var soOutcome = document.getElementById('del-so-outcome');
+                    if (soOutcome) {
+                        if (allDelivered && rows.length > 0) {
+                            soOutcome.innerHTML = '<span class="badge text-bg-success">SO → Delivered</span>';
+                        } else if (anyDelivered) {
+                            soOutcome.innerHTML = '<span class="badge text-bg-warning">SO → Partially delivered</span>';
+                        } else {
+                            soOutcome.innerHTML = '<span class="badge text-bg-secondary">No items selected</span>';
+                        }
+                    }
+                }
+
+                rows.forEach(function (row) {
+                    var toggle = row.querySelector('.del-row-toggle');
+                    var qtyInput = row.querySelector('.del-qty');
+                    var pending = row.getAttribute('data-pending') || '0';
+
+                    if (toggle && qtyInput) {
+                        toggle.addEventListener('change', function () {
+                            qtyInput.value = toggle.checked ? pending : '0';
+                            recalc();
+                        });
+                    }
+                });
+
+                table.addEventListener('input', function (event) {
+                    if (event.target.matches('.del-qty')) {
+                        recalc();
+                    }
+                });
+
+                var fillPendingBtn = document.getElementById('del-fill-pending');
+                if (fillPendingBtn) {
+                    fillPendingBtn.addEventListener('click', function () {
+                        rows.forEach(function (row) {
+                            if (row.getAttribute('data-locked') !== 'true') {
+                                var qtyInput = row.querySelector('.del-qty');
+                                if (qtyInput) {
+                                    qtyInput.value = row.getAttribute('data-pending') || '0';
+                                }
+                            }
+                        });
+                        recalc();
+                    });
+                }
+
+                var clearAllBtn = document.getElementById('del-clear-all');
+                if (clearAllBtn) {
+                    clearAllBtn.addEventListener('click', function () {
+                        rows.forEach(function (row) {
+                            if (row.getAttribute('data-locked') !== 'true') {
+                                var qtyInput = row.querySelector('.del-qty');
+                                if (qtyInput) {
+                                    qtyInput.value = '0';
+                                }
+                            }
+                        });
+                        recalc();
+                    });
+                }
+
+                recalc();
+            })();
+        </script>
+    }
+}

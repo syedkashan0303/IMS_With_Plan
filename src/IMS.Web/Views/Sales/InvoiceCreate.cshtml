@@ -1,0 +1,75 @@
+@model InvoiceCreateViewModel
+@{
+    var selected = Model.Deliveries.FirstOrDefault(d => d.Id == Model.DeliveryId);
+}
+
+<div class="card">
+    <div class="card-header d-flex align-items-center">
+        <h3 class="card-title mb-0"><i class="bi bi-file-earmark-text me-2"></i>New invoice</h3>
+        <div class="ms-auto">
+            <a asp-action="Invoices" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to invoices
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        @if (Model.Deliveries.Count == 0)
+        {
+            <div class="alert alert-info mb-0">
+                There are no posted deliveries waiting for an invoice.
+            </div>
+        }
+        else
+        {
+            <form asp-action="InvoiceCreate" method="post" novalidate
+                  data-loading-text="Creating invoice…">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger d-none-empty"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" asp-for="DeliveryId">Delivery <span class="text-danger">*</span></label>
+                        <select asp-for="DeliveryId" class="form-select" id="invoice-delivery">
+                            <option value="">Select a delivery...</option>
+                            @foreach (var delivery in Model.Deliveries)
+                            {
+                                <option value="@delivery.Id">
+                                    @delivery.DeliveryNo — @delivery.Customer — @delivery.Date.ToString("dd MMM yyyy")
+                                </option>
+                            }
+                        </select>
+                        <span asp-validation-for="DeliveryId" class="text-danger small"></span>
+                        <div class="form-text">
+                            The invoice copies the delivered quantities, the sales price and the tax.
+                            The due date comes from the customer's payment terms.
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" asp-for="Date">Invoice date <span class="text-danger">*</span></label>
+                        <input asp-for="Date" type="date" class="form-control" />
+                        <span asp-validation-for="Date" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" asp-for="Remarks">Remarks</label>
+                        <input asp-for="Remarks" class="form-control" maxlength="500" placeholder="Optional note..." />
+                        <span asp-validation-for="Remarks" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                @if (selected is not null)
+                {
+                    <div class="alert alert-secondary mt-3 mb-0">
+                        Selected: <strong>@selected.DeliveryNo</strong> (SO @selected.SoNo, @selected.Customer)
+                        — @selected.LineCount line(s), value @selected.Total.ToString("0.00").
+                    </div>
+                }
+
+                <div class="d-flex gap-2 mt-3">
+                    <a asp-action="Invoices" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check2-circle me-1"></i>Create invoice
+                    </button>
+                </div>
+            </form>
+        }
+    </div>
+</div>
