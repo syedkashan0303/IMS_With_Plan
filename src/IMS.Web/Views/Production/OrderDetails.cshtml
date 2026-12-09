@@ -1,0 +1,202 @@
+@model ProductionOrderDetailsViewModel
+@{
+    var d = Model.Details;
+    var isPlanned = d.Status == ProductionOrderStatus.Planned;
+    var canIssue = d.Status is ProductionOrderStatus.Released or ProductionOrderStatus.InProgress;
+    var canReturnOrComplete = d.Status == ProductionOrderStatus.InProgress;
+    var canCancel = d.Status is ProductionOrderStatus.Planned or ProductionOrderStatus.Released
+                    && d.Materials.All(m => m.IssuedQtyBase <= 0m);
+
+    var statusVariant = d.Status switch
+    {
+        ProductionOrderStatus.Planned => "secondary",
+        ProductionOrderStatus.Released => "primary",
+        ProductionOrderStatus.InProgress => "warning",
+        ProductionOrderStatus.Completed => "success",
+        ProductionOrderStatus.Cancelled => "danger",
+        _ => "secondary"
+    };
+}
+
+<div class="card">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+        <h3 class="card-title mb-0"><i class="bi bi-gear-wide-connected me-2"></i>@d.ProdNo</h3>
+        <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
+            <partial name="_StatusBadge" model="new StatusBadgeModel(d.Status.DisplayName(), statusVariant)" />
+
+            @if (isPlanned)
+            {
+                <form asp-action="OrderRelease" asp-route-id="@d.Id" method="post" class="d-inline"
+                      data-confirm="Release this production order to the shop floor?">
+                    <button type="submit" class="btn btn-sm btn-primary" ims-permission="Production.Manage">
+                        <i class="bi bi-play-circle me-1"></i>Release
+                    </button>
+                </form>
+            }
+
+            @if (canIssue)
+            {
+                <a asp-action="OrderIssue" asp-route-id="@d.Id" class="btn btn-sm btn-warning" ims-permission="Production.Issue">
+                    <i class="bi bi-box-arrow-right me-1"></i>Issue material
+                </a>
+            }
+
+            @if (canReturnOrComplete)
+            {
+                <a asp-action="OrderReturn" asp-route-id="@d.Id" class="btn btn-sm btn-outline-secondary" ims-permission="Production.Issue">
+                    <i class="bi bi-arrow-return-left me-1"></i>Return material
+                </a>
+                <a asp-action="OrderComplete" asp-route-id="@d.Id" class="btn btn-sm btn-success" ims-permission="Production.Complete">
+                    <i class="bi bi-check2-circle me-1"></i>Complete production
+                </a>
+            }
+
+            @if (canCancel)
+            {
+                <form asp-action="OrderCancel" asp-route-id="@d.Id" method="post" class="d-inline"
+                      data-confirm="Cancel this production order?">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" ims-permission="Production.Manage">
+                        <i class="bi bi-x-circle me-1"></i>Cancel
+                    </button>
+                </form>
+            }
+
+            <a asp-action="Orders" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to list
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Finished item</dt>
+                    <dd class="col-sm-8">@d.FinishedItemCode — @d.FinishedItemName</dd>
+
+                    <dt class="col-sm-4">BOM</dt>
+                    <dd class="col-sm-8">
+                        <a asp-action="BomDetails" asp-route-id="@d.BomId">@d.BomCode (v@d.BomVersion)</a>
+                    </dd>
+
+                    <dt class="col-sm-4">Planned qty</dt>
+                    <dd class="col-sm-8 fw-semibold">@d.PlannedQtyBase.ToString("0.####") @d.BaseUom</dd>
+
+                    <dt class="col-sm-4">Source store</dt>
+                    <dd class="col-sm-8">@d.SourceWarehouse</dd>
+
+                    <dt class="col-sm-4">Output store</dt>
+                    <dd class="col-sm-8">@d.OutputWarehouse</dd>
+                </dl>
+            </div>
+            <div class="col-md-6">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Order date</dt>
+                    <dd class="col-sm-8">@d.OrderDate.ToString("dd MMM yyyy")</dd>
+
+                    @if (d.SalesOrderId.HasValue)
+                    {
+                        <dt class="col-sm-4">Sales order</dt>
+                        <dd class="col-sm-8">
+                            <a asp-controller="Sales" asp-action="OrderDetails" asp-route-id="@d.SalesOrderId.Value">@d.SalesOrderNo</a>
+                        </dd>
+                    }
+
+                    @if (d.Status == ProductionOrderStatus.Completed)
+                    {
+                        <dt class="col-sm-4">Good / Scrap</dt>
+                        <dd class="col-sm-8">
+                            <span class="text-success fw-semibold">@d.GoodQtyBase.ToString("0.####")</span> /
+                            <span class="text-danger">@d.ScrapQtyBase.ToString("0.####")</span> @d.BaseUom
+                            <span class="badge text-bg-info ms-1">Yield @d.YieldPercent.ToString("0.##")%</span>
+                        </dd>
+                    }
+
+                    @if (Model.ShowCost)
+                    {
+                        <dt class="col-sm-4">Cost summary</dt>
+                        <dd class="col-sm-8">
+                            Mat: <strong>@d.MaterialCost.ToString("0.00")</strong>,
+                            Labor: <strong>@d.LaborCost.ToString("0.00")</strong>,
+                            OH: <strong>@d.OverheadCost.ToString("0.00")</strong>
+                            @if (d.Status == ProductionOrderStatus.Completed)
+                            {
+                                <div>Total: <strong>@d.TotalCost.ToString("0.00")</strong> | Unit cost: <strong>@d.UnitCost.ToString("0.0000")</strong> / @d.BaseUom</div>
+                            }
+                        </dd>
+                    }
+
+                    <dt class="col-sm-4">Remarks</dt>
+                    <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(d.Remarks) ? "—" : d.Remarks)</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (d.HasMaterialShortage && d.Status is ProductionOrderStatus.Planned or ProductionOrderStatus.Released)
+{
+    <div class="alert alert-warning d-flex align-items-center justify-content-between gap-2">
+        <div>
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            <strong>Raw material shortage detected</strong> in @d.SourceWarehouse. See shortage column below for purchase quantities.
+        </div>
+        <a asp-controller="Purchase" asp-action="OrderCreate" class="btn btn-sm btn-outline-dark" ims-permission="Purchase.Create">
+            <i class="bi bi-cart-plus me-1"></i>Create purchase order
+        </a>
+    </div>
+}
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Material requirements &amp; variance</h3>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col" style="width: 140px;">Code</th>
+                        <th scope="col">Material</th>
+                        <th scope="col" class="text-center" style="width: 80px;">UoM</th>
+                        <th scope="col" class="text-end" style="width: 115px;">Required</th>
+                        <th scope="col" class="text-end" style="width: 115px;">Issued</th>
+                        <th scope="col" class="text-end" style="width: 115px;">Returned</th>
+                        <th scope="col" class="text-end" style="width: 115px;">Net used</th>
+                        <th scope="col" class="text-end" style="width: 115px;">Available</th>
+                        <th scope="col" class="text-end" style="width: 115px;">Shortage</th>
+                        <th scope="col" class="text-end" style="width: 130px;">Variance</th>
+                        @if (Model.ShowCost)
+                        {
+                            <th scope="col" class="text-end" style="width: 115px;">Net cost</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var m in d.Materials)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@m.Code</td>
+                            <td>@m.Name</td>
+                            <td class="text-center">@m.BaseUom</td>
+                            <td class="text-end">@m.RequiredQtyBase.ToString("0.####")</td>
+                            <td class="text-end">@m.IssuedQtyBase.ToString("0.####")</td>
+                            <td class="text-end">@m.ReturnedQtyBase.ToString("0.####")</td>
+                            <td class="text-end fw-semibold">@m.NetIssuedQtyBase.ToString("0.####")</td>
+                            <td class="text-end">@m.AvailableQtyBase.ToString("0.####")</td>
+                            <td class="text-end @(m.ShortageQtyBase > 0 ? "text-danger fw-semibold" : "text-body-secondary")">
+                                @(m.ShortageQtyBase > 0 ? m.ShortageQtyBase.ToString("0.####") : "—")
+                            </td>
+                            <td class="text-end @(m.VarianceQtyBase > 0 ? "text-danger" : m.VarianceQtyBase < 0 ? "text-success" : "text-body-secondary")">
+                                @m.VarianceQtyBase.ToString("+0.####;-0.####;0") (@m.VariancePercent.ToString("0.##")%)
+                            </td>
+                            @if (Model.ShowCost)
+                            {
+                                <td class="text-end">@m.NetCost.ToString("0.00")</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

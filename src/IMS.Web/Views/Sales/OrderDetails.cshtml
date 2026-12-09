@@ -131,12 +131,27 @@
 
 @if (details.HasShortfall)
 {
-    <div class="alert alert-warning d-flex align-items-start gap-2">
-        <i class="bi bi-exclamation-triangle-fill mt-1"></i>
-        <div>
-            <strong>Finished goods stock is short for this order.</strong>
-            The shortfall is shown per line below. A production order for the missing quantity can be made
-            when the production module is available (D11–D12).
+    var shortfallLines = details.Lines.Where(l => l.HasShortfall).ToList();
+    <div class="alert alert-warning">
+        <div class="d-flex align-items-start gap-2 mb-2">
+            <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+            <div>
+                <strong>Finished goods stock is short for this order.</strong>
+                Create a production order directly for any shortfall line below:
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2" ims-permission="Production.Manage">
+            @foreach (var line in shortfallLines)
+            {
+                <a asp-controller="Production"
+                   asp-action="OrderCreate"
+                   asp-route-finishedItemId="@line.ItemId"
+                   asp-route-plannedQtyBase="@line.ShortfallQtyBase"
+                   asp-route-salesOrderId="@details.Id"
+                   class="btn btn-sm btn-outline-dark">
+                    <i class="bi bi-gear-wide-connected me-1"></i>Produce @line.Code (@line.ShortfallQtyBase.ToString("0.####") @line.BaseUom)
+                </a>
+            }
         </div>
     </div>
 }

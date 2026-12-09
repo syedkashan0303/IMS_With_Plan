@@ -1,0 +1,120 @@
+@model BomExplosionViewModel
+
+<div class="card">
+    <div class="card-header d-flex align-items-center">
+        <h3 class="card-title mb-0"><i class="bi bi-bezier2 me-2"></i>Multi-level BOM explosion</h3>
+        <div class="ms-auto">
+            <a asp-action="Bom" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to BOMs
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <form asp-action="BomExplosion" method="get" class="row g-3 align-items-end">
+            <div class="col-md-6">
+                <label class="form-label" for="finishedItemId">Finished / semi-finished item</label>
+                <select id="finishedItemId" name="finishedItemId" class="form-select">
+                    <option value="">Select item...</option>
+                    @foreach (var item in Model.FinishedItems)
+                    {
+                        <option value="@item.Id" selected="@(Model.FinishedItemId == item.Id ? "selected" : null)">
+                            @item.Code — @item.Name (@item.BaseUom)
+                        </option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="targetQtyBase">Target quantity (base UoM)</label>
+                <input id="targetQtyBase" name="targetQtyBase" type="number" min="0.0001" step="0.0001"
+                       value="@Model.TargetQtyBase.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)"
+                       class="form-control text-end" />
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-calculator me-1"></i>Calculate requirements
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger d-none-empty"></div>
+
+@if (Model.Result is { } r)
+{
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-0">
+                <i class="bi bi-diagram-3 me-2"></i>BOM tree — @r.FinishedItemCode (@r.TargetQtyBase.ToString("0.####") @r.BaseUom via @r.RootBomCode v@r.RootBomVersion)
+            </h3>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col" style="width: 80px;">Level</th>
+                            <th scope="col">Component</th>
+                            <th scope="col" style="width: 140px;">Type</th>
+                            <th scope="col" class="text-end" style="width: 140px;">Required (incl. scrap)</th>
+                            <th scope="col" class="text-end" style="width: 100px;">Scrap %</th>
+                            <th scope="col" style="width: 170px;">Sub-BOM</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var node in r.Tree)
+                        {
+                            <tr>
+                                <td><span class="badge text-bg-secondary">L@node.Level</span></td>
+                                <td style="padding-left: @((node.Level - 1) * 20 + 8)px;">
+                                    <span class="fw-semibold">@node.Code</span> — @node.Name
+                                </td>
+                                <td>@node.ItemType</td>
+                                <td class="text-end fw-semibold">@node.QtyRequiredBase.ToString("0.####") @node.BaseUom</td>
+                                <td class="text-end">@node.ScrapPercent.ToString("0.##")%</td>
+                                <td>@(node.IsSubAssembly ? $"{node.BomCode} (v{node.BomVersion})" : "Leaf material")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-0"><i class="bi bi-boxes me-2"></i>Aggregated raw material requirements &amp; stock check</h3>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col" style="width: 150px;">Code</th>
+                            <th scope="col">Material</th>
+                            <th scope="col" class="text-center" style="width: 90px;">Base UoM</th>
+                            <th scope="col" class="text-end" style="width: 130px;">Total required</th>
+                            <th scope="col" class="text-end" style="width: 130px;">On hand (all)</th>
+                            <th scope="col" class="text-end" style="width: 130px;">Shortage</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var raw in r.RawMaterials)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@raw.Code</td>
+                                <td>@raw.Name</td>
+                                <td class="text-center">@raw.BaseUom</td>
+                                <td class="text-end fw-semibold">@raw.TotalRequiredQtyBase.ToString("0.####")</td>
+                                <td class="text-end">@raw.AvailableQtyBase.ToString("0.####")</td>
+                                <td class="text-end @(raw.ShortageQtyBase > 0 ? "text-danger fw-bold" : "text-success")">
+                                    @(raw.ShortageQtyBase > 0 ? raw.ShortageQtyBase.ToString("0.####") : "OK")
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}

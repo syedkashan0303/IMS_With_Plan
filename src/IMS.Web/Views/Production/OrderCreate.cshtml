@@ -1,0 +1,92 @@
+@model ProductionOrderCreateViewModel
+
+<form asp-action="OrderCreate" method="post" novalidate>
+    <input type="hidden" asp-for="SalesOrderId" />
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger d-none-empty"></div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-0"><i class="bi bi-gear-wide-connected me-2"></i>New production order</h3>
+        </div>
+        <div class="card-body">
+            @if (Model.SalesOrderId.HasValue)
+            {
+                <div class="alert alert-info py-2">
+                    <i class="bi bi-link-45deg me-1"></i>
+                    Linked to Sales Order <strong>@(Model.SalesOrderNo ?? $"#{Model.SalesOrderId}")</strong>.
+                </div>
+            }
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" asp-for="FinishedItemId">Finished / semi-finished item <span class="text-danger">*</span></label>
+                    <select asp-for="FinishedItemId" class="form-select">
+                        <option value="">Select item (must have an active BOM)...</option>
+                        @foreach (var item in Model.FinishedItems)
+                        {
+                            <option value="@item.Id">@item.Code — @item.Name (@item.BaseUom)</option>
+                        }
+                    </select>
+                    <span asp-validation-for="FinishedItemId" class="text-danger small"></span>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" asp-for="PlannedQtyBase">Planned qty (base UoM) <span class="text-danger">*</span></label>
+                    <input asp-for="PlannedQtyBase" type="number" min="0.0001" step="0.0001" inputmode="decimal" class="form-control text-end" />
+                    <span asp-validation-for="PlannedQtyBase" class="text-danger small"></span>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" asp-for="OrderDate">Order date <span class="text-danger">*</span></label>
+                    <input asp-for="OrderDate" type="date" class="form-control" />
+                    <span asp-validation-for="OrderDate" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label" asp-for="SourceWarehouseId">Source warehouse (raw materials) <span class="text-danger">*</span></label>
+                    <select asp-for="SourceWarehouseId" class="form-select">
+                        <option value="">Select source warehouse...</option>
+                        @foreach (var wh in Model.Warehouses)
+                        {
+                            <option value="@wh.Id">@wh.Name</option>
+                        }
+                    </select>
+                    <span asp-validation-for="SourceWarehouseId" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" asp-for="OutputWarehouseId">Output warehouse (finished goods) <span class="text-danger">*</span></label>
+                    <select asp-for="OutputWarehouseId" class="form-select">
+                        <option value="">Select output warehouse...</option>
+                        @foreach (var wh in Model.Warehouses)
+                        {
+                            <option value="@wh.Id">@wh.Name</option>
+                        }
+                    </select>
+                    <span asp-validation-for="OutputWarehouseId" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label" asp-for="PlannedStart">Planned start</label>
+                    <input asp-for="PlannedStart" type="date" class="form-control" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" asp-for="PlannedEnd">Planned end</label>
+                    <input asp-for="PlannedEnd" type="date" class="form-control" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" asp-for="Remarks">Remarks</label>
+                    <input asp-for="Remarks" class="form-control" maxlength="500" placeholder="Optional batch/shift note..." />
+                </div>
+            </div>
+        </div>
+        <div class="card-footer d-flex align-items-center gap-2">
+            <span class="text-body-secondary small">
+                Material requirements will be snapshotted from the item's active BOM.
+            </span>
+            <div class="ms-auto d-flex gap-2">
+                <a asp-action="Orders" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-save me-1"></i>Create production order
+                </button>
+            </div>
+        </div>
+    </div>
+</form>

@@ -5,6 +5,7 @@ using IMS.Service.Data;
 using IMS.Service.Inventory;
 using IMS.Service.Logging;
 using IMS.Service.Masters;
+using IMS.Service.Production;
 using IMS.Service.Purchase;
 using IMS.Service.Sales;
 using IMS.Service.Security;
@@ -87,6 +88,8 @@ public static class DependencyRegistrar
         services.AddScoped<IDeliveryService, DeliveryService>();
         services.AddScoped<IInvoiceService, InvoiceService>();
         services.AddScoped<ICustomerPaymentService, CustomerPaymentService>();
+        services.AddScoped<IBomService, BomService>();
+        services.AddScoped<IProductionOrderService, ProductionOrderService>();
 
         services.AddScoped<DataSeeder>();
         services.AddScoped<DemoDataSeeder>();

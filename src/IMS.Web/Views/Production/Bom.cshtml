@@ -1,0 +1,45 @@
+@model BomListViewModel
+@{
+    var table = new DataTableModel
+    {
+        Id = "bom-table",
+        AjaxUrl = Url.Action("BomList", "Production")!,
+        OrderColumn = "bomCode",
+        OrderDirection = "desc",
+        EmptyMessage = "No bills of materials have been created yet.",
+        Columns = new DataTableColumn[]
+        {
+            new("BOM Code", "bomCode", Width: "150px"),
+            new("Finished Item Code", "finishedItemCode", Orderable: false, Width: "155px"),
+            new("Finished Item", "finishedItemName", Orderable: false),
+            new("Version", "version", "text-center", Width: "90px"),
+            new("Output Qty", "outputQtyBase", "text-end", false, "120px"),
+            new("Base UoM", "baseUom", "text-center", false, "90px"),
+            new("Status", "isActive", "text-center", false, "100px"),
+            new("Lines", "lineCount", "text-end", false, "80px"),
+            new("Actions", "bomActions", "text-end", false, "90px")
+        }
+    };
+}
+
+<partial name="_FilterBar" model="Model.Filter" />
+
+<div class="card">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+        <h3 class="card-title mb-0"><i class="bi bi-diagram-3 me-2"></i>Bills of Materials</h3>
+        <div class="ms-auto d-flex gap-2">
+            <a asp-action="BomExplosion" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-bezier2 me-1"></i>BOM explosion
+            </a>
+            <a asp-action="BomCreate" class="btn btn-primary btn-sm" ims-permission="Production.Manage">
+                <i class="bi bi-plus-lg me-1"></i>New BOM
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <partial name="_DataTable" model="table" />
+    </div>
+</div>
+
+<div id="ims-urls" hidden
+     data-bom-details-url="@Url.Action("BomDetails", "Production")"></div>

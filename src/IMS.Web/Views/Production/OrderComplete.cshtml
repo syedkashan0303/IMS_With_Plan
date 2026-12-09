@@ -1,0 +1,74 @@
+@model ProductionOrderCompleteViewModel
+@{
+    var order = Model.Order!;
+}
+
+<form asp-action="OrderComplete" asp-route-id="@Model.ProdOrderId" method="post" novalidate>
+    <input type="hidden" asp-for="ProdOrderId" />
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger d-none-empty"></div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-0"><i class="bi bi-check2-circle me-2"></i>Complete production — @order.ProdNo</h3>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Finished item</label>
+                    <input type="text" class="form-control bg-body-tertiary"
+                           value="@order.FinishedItemCode — @order.FinishedItemName (@order.BaseUom)" readonly />
+                    <div class="form-text">
+                        Planned: @order.PlannedQtyBase.ToString("0.####") @order.BaseUom | Output store: @order.OutputWarehouse
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" asp-for="CompletionDate">Completion date <span class="text-danger">*</span></label>
+                    <input asp-for="CompletionDate" type="date" class="form-control" />
+                    <span asp-validation-for="CompletionDate" class="text-danger small"></span>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Net material cost</label>
+                    <input type="text" class="form-control bg-body-tertiary text-end"
+                           value="@order.MaterialCost.ToString("0.00")" readonly />
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label" asp-for="GoodQtyBase">Good output qty (@order.BaseUom) <span class="text-danger">*</span></label>
+                    <input asp-for="GoodQtyBase" type="number" min="0.0001" step="0.0001" inputmode="decimal" class="form-control text-end" />
+                    <span asp-validation-for="GoodQtyBase" class="text-danger small"></span>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" asp-for="ScrapQtyBase">Scrap / rejected qty (@order.BaseUom)</label>
+                    <input asp-for="ScrapQtyBase" type="number" min="0" step="0.0001" inputmode="decimal" class="form-control text-end" />
+                    <span asp-validation-for="ScrapQtyBase" class="text-danger small"></span>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" asp-for="LaborCost">Labor cost</label>
+                    <input asp-for="LaborCost" type="number" min="0" step="0.01" inputmode="decimal" class="form-control text-end" />
+                    <span asp-validation-for="LaborCost" class="text-danger small"></span>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" asp-for="OverheadCost">Overhead cost</label>
+                    <input asp-for="OverheadCost" type="number" min="0" step="0.01" inputmode="decimal" class="form-control text-end" />
+                    <span asp-validation-for="OverheadCost" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label" asp-for="Remarks">Completion remarks</label>
+                    <input asp-for="Remarks" class="form-control" maxlength="500" placeholder="Optional quality/yield note..." />
+                </div>
+            </div>
+        </div>
+        <div class="card-footer d-flex flex-wrap align-items-center gap-2">
+            <span class="text-body-secondary small">
+                Unit cost = (Material + Labor + Overhead) / Good output qty. Scrap cost is absorbed into good units.
+            </span>
+            <div class="ms-auto d-flex gap-2">
+                <a asp-action="OrderDetails" asp-route-id="@Model.ProdOrderId" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-success">
+                    <i class="bi bi-check2-circle me-1"></i>Complete &amp; post output
+                </button>
+            </div>
+        </div>
+    </div>
+</form>

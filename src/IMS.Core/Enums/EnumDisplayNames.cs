@@ -61,6 +61,16 @@ public static class EnumDisplayNames
         _ => status.ToString()
     };
 
+    public static string DisplayName(this ProductionOrderStatus status) => status switch
+    {
+        ProductionOrderStatus.Planned => "Planned",
+        ProductionOrderStatus.Released => "Released",
+        ProductionOrderStatus.InProgress => "In progress",
+        ProductionOrderStatus.Completed => "Completed",
+        ProductionOrderStatus.Cancelled => "Cancelled",
+        _ => status.ToString()
+    };
+
     public static string DisplayName(this PaymentMethod method) => method switch
     {
         PaymentMethod.Cash => "Cash",

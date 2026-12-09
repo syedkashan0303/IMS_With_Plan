@@ -1054,6 +1054,306 @@ namespace IMS.Service.Data.Migrations
                     b.ToTable("Warehouses", (string)null);
                 });
 
+            modelBuilder.Entity("IMS.Core.Domain.Production.BillOfMaterials", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BomCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<int>("FinishedItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal>("OutputQtyBase")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BomCode")
+                        .IsUnique()
+                        .HasDatabaseName("IX_BillOfMaterials_BomCode");
+
+                    b.HasIndex("FinishedItemId", "IsActive")
+                        .HasDatabaseName("IX_BillOfMaterials_Item_Active");
+
+                    b.HasIndex("FinishedItemId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("IX_BillOfMaterials_Item_Version");
+
+                    b.ToTable("BillOfMaterials", (string)null);
+                });
+
+            modelBuilder.Entity("IMS.Core.Domain.Production.BomLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BomId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ComponentItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("QtyBase")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<decimal>("ScrapPercent")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BomId")
+                        .HasDatabaseName("IX_BomLines_BomId");
+
+                    b.HasIndex("ComponentItemId")
+                        .HasDatabaseName("IX_BomLines_ComponentItemId");
+
+                    b.ToTable("BomLines", (string)null);
+                });
+
+            modelBuilder.Entity("IMS.Core.Domain.Production.ProductionOrder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BomId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FinishedItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("GoodQtyBase")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("LaborCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("MaterialCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("OrderDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("OutputWarehouseId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("OverheadCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime?>("PlannedEnd")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("PlannedQtyBase")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateTime?>("PlannedStart")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ProdNo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime?>("ReleasedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int?>("SalesOrderId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("ScrapQtyBase")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<int>("SourceWarehouseId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal>("TotalCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("UnitCost")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BomId")
+                        .HasDatabaseName("IX_ProductionOrders_BomId");
+
+                    b.HasIndex("FinishedItemId")
+                        .HasDatabaseName("IX_ProductionOrders_FinishedItemId");
+
+                    b.HasIndex("OutputWarehouseId");
+
+                    b.HasIndex("ProdNo")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ProductionOrders_ProdNo");
+
+                    b.HasIndex("SalesOrderId")
+                        .HasDatabaseName("IX_ProductionOrders_SalesOrderId");
+
+                    b.HasIndex("SourceWarehouseId");
+
+                    b.HasIndex("Status", "OrderDate")
+                        .HasDatabaseName("IX_ProductionOrders_Status_Date");
+
+                    b.ToTable("ProductionOrders", (string)null);
+                });
+
+            modelBuilder.Entity("IMS.Core.Domain.Production.ProductionOrderMaterial", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("IssuedCost")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("IssuedQtyBase")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ProdOrderId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("RequiredQtyBase")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("ReturnedCost")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("ReturnedQtyBase")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId")
+                        .HasDatabaseName("IX_ProductionOrderMaterials_ItemId");
+
+                    b.HasIndex("ProdOrderId")
+                        .HasDatabaseName("IX_ProductionOrderMaterials_ProdOrderId");
+
+                    b.ToTable("ProductionOrderMaterials", (string)null);
+                });
+
             modelBuilder.Entity("IMS.Core.Domain.Purchase.GoodsReceipt", b =>
                 {
                     b.Property<int>("Id")
@@ -2555,6 +2855,97 @@ namespace IMS.Service.Data.Migrations
                     b.Navigation("Uom");
                 });
 
+            modelBuilder.Entity("IMS.Core.Domain.Production.BillOfMaterials", b =>
+                {
+                    b.HasOne("IMS.Core.Domain.Masters.Item", "FinishedItem")
+                        .WithMany()
+                        .HasForeignKey("FinishedItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("FinishedItem");
+                });
+
+            modelBuilder.Entity("IMS.Core.Domain.Production.BomLine", b =>
+                {
+                    b.HasOne("IMS.Core.Domain.Production.BillOfMaterials", "Bom")
+                        .WithMany("Lines")
+                        .HasForeignKey("BomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("IMS.Core.Domain.Masters.Item", "ComponentItem")
+                        .WithMany()
+                        .HasForeignKey("ComponentItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Bom");
+
+                    b.Navigation("ComponentItem");
+                });
+
+            modelBuilder.Entity("IMS.Core.Domain.Production.ProductionOrder", b =>
+                {
+                    b.HasOne("IMS.Core.Domain.Production.BillOfMaterials", "Bom")
+                        .WithMany()
+                        .HasForeignKey("BomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("IMS.Core.Domain.Masters.Item", "FinishedItem")
+                        .WithMany()
+                        .HasForeignKey("FinishedItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("IMS.Core.Domain.Masters.Warehouse", "OutputWarehouse")
+                        .WithMany()
+                        .HasForeignKey("OutputWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("IMS.Core.Domain.Sales.SalesOrder", "SalesOrder")
+                        .WithMany()
+                        .HasForeignKey("SalesOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("IMS.Core.Domain.Masters.Warehouse", "SourceWarehouse")
+                        .WithMany()
+                        .HasForeignKey("SourceWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Bom");
+
+                    b.Navigation("FinishedItem");
+
+                    b.Navigation("OutputWarehouse");
+
+                    b.Navigation("SalesOrder");
+
+                    b.Navigation("SourceWarehouse");
+                });
+
+            modelBuilder.Entity("IMS.Core.Domain.Production.ProductionOrderMaterial", b =>
+                {
+                    b.HasOne("IMS.Core.Domain.Masters.Item", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("IMS.Core.Domain.Production.ProductionOrder", "ProdOrder")
+                        .WithMany("Materials")
+                        .HasForeignKey("ProdOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+
+                    b.Navigation("ProdOrder");
+                });
+
             modelBuilder.Entity("IMS.Core.Domain.Purchase.GoodsReceipt", b =>
                 {
                     b.HasOne("IMS.Core.Domain.Purchase.PurchaseOrder", "Po")
@@ -2944,6 +3335,16 @@ namespace IMS.Service.Data.Migrations
             modelBuilder.Entity("IMS.Core.Domain.Masters.ItemCategory", b =>
                 {
                     b.Navigation("Children");
+                });
+
+            modelBuilder.Entity("IMS.Core.Domain.Production.BillOfMaterials", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("IMS.Core.Domain.Production.ProductionOrder", b =>
+                {
+                    b.Navigation("Materials");
                 });
 
             modelBuilder.Entity("IMS.Core.Domain.Purchase.GoodsReceipt", b =>

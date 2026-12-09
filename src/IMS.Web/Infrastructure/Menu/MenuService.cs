@@ -158,6 +158,7 @@ public class MenuService : IMenuService
             Children = new List<MenuItem>
             {
                 new() { Title = "Bill of Materials", Icon = "bi-circle", Url = "/Production/Bom", Permission = PermissionNames.ProductionView },
+                new() { Title = "BOM Explosion", Icon = "bi-circle", Url = "/Production/BomExplosion", Permission = PermissionNames.ProductionView },
                 new() { Title = "Production Orders", Icon = "bi-circle", Url = "/Production/Orders", Permission = PermissionNames.ProductionView }
             }
         },

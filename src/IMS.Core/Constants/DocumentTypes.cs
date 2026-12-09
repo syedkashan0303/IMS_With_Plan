@@ -8,6 +8,7 @@ public static class DocumentTypes
     public const string SalesOrder = "SO";
     public const string Delivery = "DEL";
     public const string Invoice = "INV";
+    public const string Bom = "BOM";
     public const string Production = "PRD";
     public const string Adjustment = "ADJ";
     public const string Transfer = "TRF";

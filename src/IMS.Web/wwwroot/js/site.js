@@ -216,6 +216,9 @@
         paidAmount: formatMoney,
         outstanding: formatMoney,
         qtyOnHand: formatQty,
+        outputQtyBase: formatQty,
+        plannedQtyBase: formatQty,
+        goodQtyBase: formatQty,
         totalQty: formatQty,
         reorderLevel: formatQty,
         reorderQty: formatQty,
@@ -246,10 +249,39 @@
                 Paid: 'success',
                 Unpaid: 'warning',
                 Partial: 'warning',
-                'Partially paid': 'warning'
+                'Partially paid': 'warning',
+                Planned: 'secondary',
+                Released: 'primary',
+                InProgress: 'warning',
+                'In progress': 'warning',
+                Completed: 'success'
             };
 
             return badge(data, variants[data] || 'secondary');
+        },
+        bomCode: function (data) {
+            return '<span class="fw-semibold">' + escapeHtml(data) + '</span>';
+        },
+        bomActions: function (data, type, row) {
+            var u = urls();
+            if (!u.bomDetailsUrl) {
+                return '';
+            }
+
+            return '<a class="btn btn-sm btn-outline-secondary" title="View BOM" href="' +
+                escapeHtml(u.bomDetailsUrl) + '/' + row.id + '"><i class="bi bi-eye"></i></a>';
+        },
+        prodNo: function (data) {
+            return '<span class="fw-semibold">' + escapeHtml(data) + '</span>';
+        },
+        prodActions: function (data, type, row) {
+            var u = urls();
+            if (!u.prodDetailsUrl) {
+                return '';
+            }
+
+            return '<a class="btn btn-sm btn-outline-secondary" title="View production order" href="' +
+                escapeHtml(u.prodDetailsUrl) + '/' + row.id + '"><i class="bi bi-eye"></i></a>';
         },
         grnNo: function (data) {
             return '<span class="fw-semibold">' + escapeHtml(data) + '</span>';
