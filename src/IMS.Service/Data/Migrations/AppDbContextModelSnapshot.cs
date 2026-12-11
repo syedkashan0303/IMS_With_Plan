@@ -634,6 +634,13 @@ namespace IMS.Service.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<string>("Country")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasDefaultValue("Pakistan");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -643,6 +650,13 @@ namespace IMS.Service.Data.Migrations
                     b.Property<decimal>("CreditLimit")
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("PKR");
 
                     b.Property<string>("Email")
                         .HasMaxLength(200)
@@ -912,11 +926,25 @@ namespace IMS.Service.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<string>("Country")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasDefaultValue("Pakistan");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int?>("CreatedByUserId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("PKR");
 
                     b.Property<string>("Email")
                         .HasMaxLength(200)
@@ -1354,7 +1382,7 @@ namespace IMS.Service.Data.Migrations
                     b.ToTable("ProductionOrderMaterials", (string)null);
                 });
 
-            modelBuilder.Entity("IMS.Core.Domain.Purchase.GoodsReceipt", b =>
+            modelBuilder.Entity("IMS.Core.Domain.Purchase.ExpenseType", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -1368,6 +1396,68 @@ namespace IMS.Service.Data.Migrations
                     b.Property<int?>("CreatedByUserId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsActive")
+                        .HasDatabaseName("IX_ExpenseTypes_IsActive");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ExpenseTypes_Name")
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.ToTable("ExpenseTypes", (string)null);
+                });
+
+            modelBuilder.Entity("IMS.Core.Domain.Purchase.GoodsReceipt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Country")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasDefaultValue("Pakistan");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("PKR");
+
                     b.Property<string>("GrnNo")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -1375,6 +1465,13 @@ namespace IMS.Service.Data.Migrations
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("OrderScope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("National");
 
                     b.Property<decimal>("OtherCharges")
                         .HasPrecision(18, 4)
@@ -1421,6 +1518,10 @@ namespace IMS.Service.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<decimal>("TotalFc")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1449,6 +1550,62 @@ namespace IMS.Service.Data.Migrations
                         .HasDatabaseName("IX_GoodsReceipts_Status_Date");
 
                     b.ToTable("GoodsReceipts", (string)null);
+                });
+
+            modelBuilder.Entity("IMS.Core.Domain.Purchase.GoodsReceiptExpense", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("BillNo")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ExpenseTypeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GrnId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("PartyName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpenseTypeId")
+                        .HasDatabaseName("IX_GoodsReceiptExpenses_ExpenseTypeId");
+
+                    b.HasIndex("GrnId")
+                        .HasDatabaseName("IX_GoodsReceiptExpenses_GrnId");
+
+                    b.ToTable("GoodsReceiptExpenses", (string)null);
                 });
 
             modelBuilder.Entity("IMS.Core.Domain.Purchase.GoodsReceiptLine", b =>
@@ -1544,11 +1701,25 @@ namespace IMS.Service.Data.Migrations
                     b.Property<int?>("ApprovedByUserId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Country")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasDefaultValue("Pakistan");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int?>("CreatedByUserId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("PKR");
 
                     b.Property<DateTime?>("ExpectedDate")
                         .HasColumnType("date");
@@ -1558,6 +1729,13 @@ namespace IMS.Service.Data.Migrations
 
                     b.Property<DateTime>("OrderDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("OrderScope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("National");
 
                     b.Property<string>("PoNo")
                         .IsRequired()
@@ -1577,6 +1755,10 @@ namespace IMS.Service.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<decimal>("SubTotalFc")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<int>("SupplierId")
                         .HasColumnType("integer");
 
@@ -1584,7 +1766,15 @@ namespace IMS.Service.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<decimal>("TaxTotalFc")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("TotalFc")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
@@ -1633,6 +1823,10 @@ namespace IMS.Service.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<decimal>("LineTotalFc")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<int>("PoId")
                         .HasColumnType("integer");
 
@@ -1653,6 +1847,10 @@ namespace IMS.Service.Data.Migrations
                         .HasColumnType("numeric(9,4)");
 
                     b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("UnitPriceFc")
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
 
@@ -2076,11 +2274,25 @@ namespace IMS.Service.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Country")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasDefaultValue("Pakistan");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int?>("CreatedByUserId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("PKR");
 
                     b.Property<int>("CustomerId")
                         .HasColumnType("integer");
@@ -2101,6 +2313,13 @@ namespace IMS.Service.Data.Migrations
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("OrderScope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("National");
 
                     b.Property<decimal>("PaidAmount")
                         .HasPrecision(18, 2)
@@ -2130,6 +2349,10 @@ namespace IMS.Service.Data.Migrations
                         .HasColumnType("numeric(18,2)");
 
                     b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("TotalFc")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
@@ -2251,11 +2474,25 @@ namespace IMS.Service.Data.Migrations
                     b.Property<int?>("ConfirmedByUserId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Country")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasDefaultValue("Pakistan");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int?>("CreatedByUserId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("PKR");
 
                     b.Property<int>("CustomerId")
                         .HasColumnType("integer");
@@ -2268,6 +2505,13 @@ namespace IMS.Service.Data.Migrations
 
                     b.Property<DateTime>("OrderDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("OrderScope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("National");
 
                     b.Property<string>("Remarks")
                         .HasMaxLength(500)
@@ -2292,6 +2536,10 @@ namespace IMS.Service.Data.Migrations
                         .HasColumnType("numeric(18,2)");
 
                     b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("TotalFc")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
@@ -2972,6 +3220,25 @@ namespace IMS.Service.Data.Migrations
                     b.Navigation("Warehouse");
                 });
 
+            modelBuilder.Entity("IMS.Core.Domain.Purchase.GoodsReceiptExpense", b =>
+                {
+                    b.HasOne("IMS.Core.Domain.Purchase.ExpenseType", "ExpenseType")
+                        .WithMany()
+                        .HasForeignKey("ExpenseTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("IMS.Core.Domain.Purchase.GoodsReceipt", "Grn")
+                        .WithMany("Expenses")
+                        .HasForeignKey("GrnId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ExpenseType");
+
+                    b.Navigation("Grn");
+                });
+
             modelBuilder.Entity("IMS.Core.Domain.Purchase.GoodsReceiptLine", b =>
                 {
                     b.HasOne("IMS.Core.Domain.Purchase.GoodsReceipt", "Grn")
@@ -3349,6 +3616,8 @@ namespace IMS.Service.Data.Migrations
 
             modelBuilder.Entity("IMS.Core.Domain.Purchase.GoodsReceipt", b =>
                 {
+                    b.Navigation("Expenses");
+
                     b.Navigation("Lines");
                 });
 

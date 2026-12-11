@@ -24,13 +24,15 @@
         </div>
         <div class="card-body">
             <div class="row g-3">
-                <div class="col-md-5">
+                <div class="col-md-6">
                     <label class="form-label" asp-for="SupplierId">Supplier <span class="text-danger">*</span></label>
                     <select asp-for="SupplierId" class="form-select">
                         <option value="">Select supplier...</option>
                         @foreach (var supplier in Model.Suppliers)
                         {
-                            <option value="@supplier.Id">@supplier.Code — @supplier.Name</option>
+                            <option value="@supplier.Id"
+                                    data-country="@supplier.Country"
+                                    data-currency="@supplier.CurrencyCode">@supplier.Code — @supplier.Name (@supplier.Country / @supplier.CurrencyCode)</option>
                         }
                     </select>
                     <span asp-validation-for="SupplierId" class="text-danger small"></span>
@@ -40,10 +42,35 @@
                     <input asp-for="OrderDate" type="date" class="form-control" />
                     <span asp-validation-for="OrderDate" class="text-danger small"></span>
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label" asp-for="ExpectedDate">Expected date</label>
                     <input asp-for="ExpectedDate" type="date" class="form-control" />
                     <div class="form-text">Optional.</div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" asp-for="OrderScope">Purchase type</label>
+                    <select asp-for="OrderScope" class="form-select" id="po-order-scope">
+                        <option value="@TradeScope.National">National (Local)</option>
+                        <option value="@TradeScope.International">International (Import)</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" asp-for="Country">Country</label>
+                    <select asp-for="Country" class="form-select" id="po-country">
+                        @foreach (var country in CurrencyCatalog.Countries)
+                        {
+                            <option value="@country">@country</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" asp-for="CurrencyCode">Currency</label>
+                    <select asp-for="CurrencyCode" class="form-select" id="po-currency">
+                        @foreach (var cur in CurrencyCatalog.Currencies)
+                        {
+                            <option value="@cur.Code">@cur.Label</option>
+                        }
+                    </select>
                 </div>
                 <div class="col-md-12">
                     <label class="form-label" asp-for="Remarks">Remarks</label>
@@ -70,30 +97,35 @@
                     <thead class="table-light">
                         <tr>
                             <th scope="col">Item</th>
-                            <th scope="col" style="width: 120px;">UoM</th>
-                            <th scope="col" class="text-end" style="width: 120px;">Qty</th>
-                            <th scope="col" class="text-end" style="width: 120px;">Base qty</th>
-                            <th scope="col" class="text-end" style="width: 140px;">Unit price</th>
-                            <th scope="col" class="text-end" style="width: 100px;">Tax %</th>
-                            <th scope="col" class="text-end" style="width: 130px;">Line total</th>
+                            <th scope="col" style="width: 110px;">UoM</th>
+                            <th scope="col" class="text-end" style="width: 110px;">Qty</th>
+                            <th scope="col" class="text-end" style="width: 110px;">Base qty</th>
+                            <th scope="col" class="text-end" style="width: 135px;">Unit price (<span class="po-cur-label">@Model.CurrencyCode</span>)</th>
+                            <th scope="col" class="text-end po-pkr-col d-none" style="width: 135px;">Unit price (PKR)</th>
+                            <th scope="col" class="text-end" style="width: 90px;">Tax %</th>
+                            <th scope="col" class="text-end" style="width: 125px;">Line total (<span class="po-cur-label">@Model.CurrencyCode</span>)</th>
+                            <th scope="col" class="text-end po-pkr-col d-none" style="width: 125px;">Line total (PKR)</th>
                             <th scope="col" style="width: 50px;"></th>
                         </tr>
                     </thead>
                     <tbody id="po-lines"></tbody>
                     <tfoot class="table-light">
                         <tr>
-                            <th colspan="6" class="text-end">Subtotal</th>
+                            <th colspan="6" class="text-end po-foot-label">Subtotal</th>
                             <th class="text-end" id="po-subtotal">0.00</th>
+                            <th class="text-end po-pkr-col d-none" id="po-subtotal-pkr">0.00</th>
                             <th></th>
                         </tr>
                         <tr>
-                            <th colspan="6" class="text-end">Tax</th>
+                            <th colspan="6" class="text-end po-foot-label">Tax</th>
                             <th class="text-end" id="po-tax">0.00</th>
+                            <th class="text-end po-pkr-col d-none" id="po-tax-pkr">0.00</th>
                             <th></th>
                         </tr>
                         <tr>
-                            <th colspan="6" class="text-end">Total</th>
+                            <th colspan="6" class="text-end po-foot-label">Total</th>
                             <th class="text-end" id="po-total">0.00</th>
+                            <th class="text-end po-pkr-col d-none" id="po-total-pkr-foot">0.00</th>
                             <th></th>
                         </tr>
                     </tfoot>
@@ -129,11 +161,16 @@
             <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small d-none po-last-price"
                     title="Click to apply last purchase rate"></button>
         </td>
+        <td class="po-pkr-col d-none">
+            <input type="number" min="0" max="100000000" step="0.0001" inputmode="decimal"
+                   class="form-control form-control-sm text-end po-price-pkr" placeholder="PKR..." />
+        </td>
         <td>
             <input type="number" min="0" max="100" step="0.01" inputmode="decimal"
                    class="form-control form-control-sm text-end po-tax" />
         </td>
         <td class="text-end fw-semibold po-line-total">&mdash;</td>
+        <td class="text-end fw-semibold po-line-total-pkr po-pkr-col d-none">&mdash;</td>
         <td class="text-end">
             <button type="button" class="btn btn-sm btn-outline-danger po-remove" title="Remove line">
                 <i class="bi bi-x-lg"></i>
@@ -145,6 +182,7 @@
 <script type="application/json" id="po-items">@Html.Raw(itemsJson)</script>
 <script type="application/json" id="po-lines-data">@Html.Raw(linesJson)</script>
 <script type="application/json" id="po-last-prices">@Html.Raw(lastPricesJson)</script>
+<script type="application/json" id="po-country-currencies">@Html.Raw(JsonSerializer.Serialize(CurrencyCatalog.CountryDefaultCurrencies))</script>
 <div id="po-form-urls" hidden data-last-prices-url="@Url.Action("SupplierLastPrices", "Purchase")"></div>
 
 @section Scripts {
@@ -226,27 +264,39 @@
                     row.querySelector('.po-uom').name = 'Lines[' + index + '].UomId';
                     row.querySelector('.po-qty').name = 'Lines[' + index + '].Qty';
                     row.querySelector('.po-price').name = 'Lines[' + index + '].UnitPrice';
+                    row.querySelector('.po-price-pkr').name = 'Lines[' + index + '].UnitPricePkr';
                     row.querySelector('.po-tax').name = 'Lines[' + index + '].TaxPercent';
                 });
+            }
+
+            function isInternationalCurrency() {
+                return currencySelect && (currencySelect.value || 'PKR').toUpperCase() !== 'PKR';
             }
 
             function recalc() {
                 var subtotal = 0;
                 var tax = 0;
+                var subtotalPkr = 0;
+                var taxPkr = 0;
+                var foreign = isInternationalCurrency();
 
                 tbody.querySelectorAll('tr').forEach(function (row) {
                     var itemId = row.querySelector('.po-item').value;
                     var qty = parseFloat(row.querySelector('.po-qty').value || '0');
                     var price = parseFloat(row.querySelector('.po-price').value || '0');
+                    var pricePkr = foreign
+                        ? parseFloat(row.querySelector('.po-price-pkr').value || '0')
+                        : price;
                     var taxPercent = parseFloat(row.querySelector('.po-tax').value || '0');
                     var factor = factorOf(row);
                     var baseCell = row.querySelector('.po-base-qty');
                     var lineTotalCell = row.querySelector('.po-line-total');
+                    var lineTotalPkrCell = row.querySelector('.po-line-total-pkr');
                     var lastPriceBtn = row.querySelector('.po-last-price');
 
                     var baseRate = itemId && lastPrices[itemId] !== undefined ? parseFloat(lastPrices[itemId]) : 0;
                     if (lastPriceBtn) {
-                        if (baseRate > 0 && factor > 0) {
+                        if (baseRate > 0 && factor > 0 && !foreign) {
                             var suggested = (baseRate * factor).toFixed(4).replace(/\.?0+$/, '');
                             if (suggested.indexOf('.') === -1) {
                                 suggested = (baseRate * factor).toFixed(2);
@@ -270,6 +320,7 @@
                     }
 
                     var lineTotal = isNaN(qty) || isNaN(price) ? 0 : qty * price;
+                    var lineTotalPkr = isNaN(qty) || isNaN(pricePkr) ? 0 : qty * pricePkr;
 
                     if (lineTotal > 0) {
                         lineTotalCell.textContent = lineTotal.toFixed(2);
@@ -277,13 +328,31 @@
                         lineTotalCell.innerHTML = '&mdash;';
                     }
 
+                    if (lineTotalPkrCell) {
+                        if (lineTotalPkr > 0) {
+                            lineTotalPkrCell.textContent = lineTotalPkr.toFixed(2);
+                        } else {
+                            lineTotalPkrCell.innerHTML = '&mdash;';
+                        }
+                    }
+
+                    var tPct = isNaN(taxPercent) ? 0 : taxPercent;
                     subtotal += lineTotal;
-                    tax += lineTotal * (isNaN(taxPercent) ? 0 : taxPercent) / 100;
+                    tax += lineTotal * tPct / 100;
+                    subtotalPkr += lineTotalPkr;
+                    taxPkr += lineTotalPkr * tPct / 100;
                 });
 
                 document.getElementById('po-subtotal').textContent = subtotal.toFixed(2);
                 document.getElementById('po-tax').textContent = tax.toFixed(2);
                 document.getElementById('po-total').textContent = (subtotal + tax).toFixed(2);
+
+                var subPkrEl = document.getElementById('po-subtotal-pkr');
+                var taxPkrEl = document.getElementById('po-tax-pkr');
+                var totPkrEl = document.getElementById('po-total-pkr-foot');
+                if (subPkrEl) subPkrEl.textContent = subtotalPkr.toFixed(2);
+                if (taxPkrEl) taxPkrEl.textContent = taxPkr.toFixed(2);
+                if (totPkrEl) totPkrEl.textContent = (subtotalPkr + taxPkr).toFixed(2);
 
                 reindex();
             }
@@ -295,6 +364,7 @@
                 var uomSelect = row.querySelector('.po-uom');
                 var qtyInput = row.querySelector('.po-qty');
                 var priceInput = row.querySelector('.po-price');
+                var pricePkrInput = row.querySelector('.po-price-pkr');
                 var taxInput = row.querySelector('.po-tax');
 
                 fillItems(itemSelect, line ? line.itemId : '');
@@ -302,6 +372,7 @@
 
                 qtyInput.value = line ? line.qty : '';
                 priceInput.value = line ? line.unitPrice : '';
+                pricePkrInput.value = line && line.unitPricePkr !== undefined && line.unitPricePkr !== null ? line.unitPricePkr : '';
                 taxInput.value = line && line.taxPercent !== undefined ? line.taxPercent : defaultTax;
 
                 itemSelect.addEventListener('change', function () {
@@ -336,6 +407,7 @@
                 });
 
                 tbody.appendChild(row);
+                syncCurrencyUi();
                 recalc();
             }
 
@@ -346,13 +418,96 @@
             }
 
             tbody.addEventListener('input', function (event) {
-                if (event.target.matches('.po-qty, .po-price, .po-tax')) {
+                if (event.target.matches('.po-qty, .po-price, .po-price-pkr, .po-tax')) {
                     recalc();
                 }
             });
 
+            var scopeSelect = document.getElementById('po-order-scope');
+            var countrySelect = document.getElementById('po-country');
+            var currencySelect = document.getElementById('po-currency');
+            var countryCurrenciesEl = document.getElementById('po-country-currencies');
+            var countryCurrencies = JSON.parse(countryCurrenciesEl ? (countryCurrenciesEl.textContent || '{}') : '{}');
+
+            function syncCurrencyUi() {
+                if (!currencySelect) return;
+                var code = (currencySelect.value || 'PKR').toUpperCase();
+                var foreign = code !== 'PKR';
+
+                document.querySelectorAll('.po-cur-label').forEach(function (el) {
+                    el.textContent = code;
+                });
+
+                document.querySelectorAll('.po-pkr-col').forEach(function (el) {
+                    if (foreign) {
+                        el.classList.remove('d-none');
+                    } else {
+                        el.classList.add('d-none');
+                    }
+                });
+
+                document.querySelectorAll('.po-foot-label').forEach(function (el) {
+                    el.setAttribute('colspan', foreign ? '7' : '6');
+                });
+            }
+
+            if (countrySelect) {
+                countrySelect.addEventListener('change', function () {
+                    var country = countrySelect.value || 'Pakistan';
+                    var mappedCurrency = countryCurrencies[country] || (country === 'Pakistan' ? 'PKR' : 'USD');
+                    if (currencySelect) {
+                        currencySelect.value = mappedCurrency;
+                    }
+                    if (scopeSelect) {
+                        scopeSelect.value = country === 'Pakistan' ? '@TradeScope.National' : '@TradeScope.International';
+                    }
+                    syncCurrencyUi();
+                    recalc();
+                });
+            }
+
+            if (currencySelect) {
+                currencySelect.addEventListener('change', function () {
+                    if (scopeSelect && currencySelect.value !== 'PKR') {
+                        scopeSelect.value = '@TradeScope.International';
+                    }
+                    syncCurrencyUi();
+                    recalc();
+                });
+            }
+
+            if (scopeSelect) {
+                scopeSelect.addEventListener('change', function () {
+                    if (scopeSelect.value === '@TradeScope.National') {
+                        if (countrySelect) countrySelect.value = 'Pakistan';
+                        if (currencySelect) currencySelect.value = 'PKR';
+                    } else if (countrySelect && countrySelect.value === 'Pakistan') {
+                        countrySelect.value = 'China';
+                        if (currencySelect) currencySelect.value = countryCurrencies['China'] || 'CNY';
+                    }
+                    syncCurrencyUi();
+                    recalc();
+                });
+            }
+
+            syncCurrencyUi();
+
             if (supplierSelect && lastPricesUrl) {
                 supplierSelect.addEventListener('change', function () {
+                    var selectedOpt = supplierSelect.options[supplierSelect.selectedIndex];
+                    if (selectedOpt && selectedOpt.value) {
+                        var sCountry = selectedOpt.getAttribute('data-country') || 'Pakistan';
+                        var sCurrency = selectedOpt.getAttribute('data-currency') || 'PKR';
+                        if (countrySelect) countrySelect.value = sCountry;
+                        if (currencySelect) currencySelect.value = sCurrency;
+                        if (scopeSelect) {
+                            scopeSelect.value = (sCountry !== 'Pakistan' || sCurrency !== 'PKR')
+                                ? '@TradeScope.International'
+                                : '@TradeScope.National';
+                        }
+                        syncCurrencyUi();
+                    }
+
                     var sid = parseInt(supplierSelect.value || '0', 10);
                     if (!sid) {
                         lastPrices = {};

@@ -21,6 +21,10 @@ public class Customer : BaseEntity
     /// <summary>NTN / GST / sales tax registration number.</summary>
     public string? TaxNo { get; set; }
 
+    public string Country { get; set; } = "Pakistan";
+
+    public string CurrencyCode { get; set; } = "PKR";
+
     /// <summary>Days the customer is allowed before payment is due (0 = cash on delivery).</summary>
     public int PaymentTermsDays { get; set; }
 

@@ -75,6 +75,14 @@
                 @(string.IsNullOrWhiteSpace(details.CustomerCode) ? details.Customer : $"{details.CustomerCode} — {details.Customer}")
             </dd>
 
+            <dt class="col-sm-3">Sale type</dt>
+            <dd class="col-sm-9">
+                <span class="badge text-bg-@(details.OrderScope == TradeScope.International ? "info" : "secondary") me-2">
+                    @details.OrderScope.DisplayName()
+                </span>
+                <span class="text-body-secondary">@details.Country · @details.CurrencyCode</span>
+            </dd>
+
             <dt class="col-sm-3">Order date</dt>
             <dd class="col-sm-9">@details.OrderDate.ToString("dd MMM yyyy")</dd>
 
@@ -221,16 +229,23 @@
                     }
                 </tbody>
                 <tfoot class="table-light">
+                    @if (!string.Equals(details.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase))
+                    {
+                        <tr>
+                            <th colspan="10" class="text-end">Total (@details.CurrencyCode)</th>
+                            <th class="text-end">@details.TotalFc.ToString("0.00")</th>
+                        </tr>
+                    }
                     <tr>
-                        <th colspan="10" class="text-end">Subtotal</th>
+                        <th colspan="10" class="text-end">Subtotal (PKR)</th>
                         <th class="text-end">@details.SubTotal.ToString("0.00")</th>
                     </tr>
                     <tr>
-                        <th colspan="10" class="text-end">Tax</th>
+                        <th colspan="10" class="text-end">Tax (PKR)</th>
                         <th class="text-end">@details.TaxTotal.ToString("0.00")</th>
                     </tr>
                     <tr>
-                        <th colspan="10" class="text-end">Total</th>
+                        <th colspan="10" class="text-end">Total (PKR)</th>
                         <th class="text-end">@details.Total.ToString("0.00")</th>
                     </tr>
                 </tfoot>

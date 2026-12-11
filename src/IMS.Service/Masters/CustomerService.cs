@@ -1,3 +1,4 @@
+using IMS.Core.Constants;
 using IMS.Core.Domain.Masters;
 using IMS.Core.Exceptions;
 using IMS.Core.PagedList;
@@ -46,6 +47,10 @@ public sealed class CustomerSaveRequest
     public string? Address { get; set; }
 
     public string? TaxNo { get; set; }
+
+    public string Country { get; set; } = CurrencyCatalog.BaseCountry;
+
+    public string CurrencyCode { get; set; } = CurrencyCatalog.BaseCurrency;
 
     public int PaymentTermsDays { get; set; }
 
@@ -189,6 +194,12 @@ public class CustomerService : ICustomerService
         customer.Email = PartyValidation.Email(request.Email);
         customer.Address = PartyValidation.Address(request.Address);
         customer.TaxNo = PartyValidation.TaxNo(request.TaxNo);
+        customer.Country = string.IsNullOrWhiteSpace(request.Country)
+            ? CurrencyCatalog.BaseCountry
+            : request.Country.Trim().Length <= 80 ? request.Country.Trim() : request.Country.Trim()[..80];
+        customer.CurrencyCode = string.IsNullOrWhiteSpace(request.CurrencyCode)
+            ? CurrencyCatalog.BaseCurrency
+            : request.CurrencyCode.Trim().ToUpperInvariant() is var cc && cc.Length <= 10 ? cc : cc[..10];
         customer.PaymentTermsDays = request.PaymentTermsDays;
         customer.CreditLimit = request.CreditLimit;
         customer.OpeningBalance = request.OpeningBalance;

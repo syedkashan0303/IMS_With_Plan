@@ -17,7 +17,8 @@ public sealed record PurchaseOrderLineInput(
     int UomId,
     decimal Qty,
     decimal UnitPrice,
-    decimal TaxPercent);
+    decimal TaxPercent,
+    decimal? UnitPricePkr = null);
 
 /// <summary>Identity of a saved purchase order.</summary>
 public sealed record PurchaseOrderResult(int Id, string PoNo);
@@ -37,7 +38,9 @@ public sealed record PurchaseOrderLineRow(
     decimal TaxPercent,
     decimal LineTotal,
     decimal ReceivedQtyBase,
-    decimal PendingQtyBase)
+    decimal PendingQtyBase,
+    decimal UnitPriceFc = 0m,
+    decimal LineTotalFc = 0m)
 {
     public decimal ReceivedQty => FactorToBase > 0 ? decimal.Round(ReceivedQtyBase / FactorToBase, 4) : ReceivedQtyBase;
 
@@ -57,7 +60,18 @@ public sealed record PurchaseOrderReceiptSummary(
     DateTime ReceiptDate,
     string Warehouse,
     GoodsReceiptStatus Status,
-    decimal Total);
+    decimal Total,
+    decimal OtherCharges = 0m);
+
+public sealed record PurchaseOrderExpenseSummary(
+    int GrnId,
+    string GrnNo,
+    GoodsReceiptStatus GrnStatus,
+    string ExpenseType,
+    string? PartyName,
+    string? BillNo,
+    decimal Amount,
+    string? Remarks);
 
 public sealed record PurchaseOrderDetails(
     int Id,
@@ -79,10 +93,20 @@ public sealed record PurchaseOrderDetails(
     string? ApprovedByName,
     DateTime? ApprovedAtUtc,
     IReadOnlyList<PurchaseOrderLineRow> Lines,
-    IReadOnlyList<PurchaseOrderReceiptSummary> Receipts = null!)
+    IReadOnlyList<PurchaseOrderReceiptSummary> Receipts = null!,
+    TradeScope OrderScope = TradeScope.National,
+    string Country = "Pakistan",
+    string CurrencyCode = "PKR",
+    decimal TotalFc = 0m,
+    decimal SubTotalFc = 0m,
+    decimal TaxTotalFc = 0m,
+    IReadOnlyList<PurchaseOrderExpenseSummary> Expenses = null!)
 {
     public IReadOnlyList<PurchaseOrderReceiptSummary> ReceiptList =>
         Receipts ?? Array.Empty<PurchaseOrderReceiptSummary>();
+
+    public IReadOnlyList<PurchaseOrderExpenseSummary> ExpenseList =>
+        Expenses ?? Array.Empty<PurchaseOrderExpenseSummary>();
 }
 
 /// <summary>One unit an item can be purchased in, with its factor to the base unit.</summary>
@@ -106,7 +130,10 @@ public sealed record PurchaseOrderListRow(
     string Status,
     decimal Total,
     int LineCount,
-    string? Remarks);
+    string? Remarks,
+    string OrderScope = "National (Local)",
+    string CurrencyCode = "PKR",
+    decimal TotalFc = 0m);
 
 public sealed class PurchaseOrderSearchQuery
 {
@@ -133,7 +160,11 @@ public interface IPurchaseOrderService
         DateTime? expectedDate,
         string? remarks,
         IReadOnlyList<PurchaseOrderLineInput> lines,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        TradeScope orderScope = TradeScope.National,
+        string? country = null,
+        string? currencyCode = null,
+        decimal? totalPkr = null);
 
     /// <summary>Replaces the header and lines of a draft order.</summary>
     Task<PurchaseOrderResult> UpdateAsync(
@@ -143,7 +174,11 @@ public interface IPurchaseOrderService
         DateTime? expectedDate,
         string? remarks,
         IReadOnlyList<PurchaseOrderLineInput> lines,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        TradeScope orderScope = TradeScope.National,
+        string? country = null,
+        string? currencyCode = null,
+        decimal? totalPkr = null);
 
     Task ApproveAsync(int id, int approverUserId, CancellationToken cancellationToken = default);
 
@@ -194,12 +229,17 @@ public class PurchaseOrderService : IPurchaseOrderService
         DateTime? expectedDate,
         string? remarks,
         IReadOnlyList<PurchaseOrderLineInput> lines,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        TradeScope orderScope = TradeScope.National,
+        string? country = null,
+        string? currencyCode = null,
+        decimal? totalPkr = null)
     {
         await EnsureActiveSupplierAsync(supplierId, cancellationToken);
         ValidateDates(orderDate, expectedDate);
 
-        var built = await BuildLinesAsync(lines, cancellationToken);
+        var (normCountry, normCurrency) = NormalizeTrade(orderScope, country, currencyCode);
+        var built = await BuildLinesAsync(lines, normCurrency, cancellationToken);
 
         // The document number and the order are saved together, so a failed save never burns a number
         // and two users never receive the same one (plan §8.7).
@@ -220,10 +260,13 @@ public class PurchaseOrderService : IPurchaseOrderService
                 OrderDate = orderDate.Date,
                 ExpectedDate = expectedDate?.Date,
                 Status = PurchaseOrderStatus.Draft,
+                OrderScope = orderScope,
+                Country = normCountry,
+                CurrencyCode = normCurrency,
                 Remarks = Trim(remarks, 500)
             };
 
-            ApplyTotals(order, built);
+            ApplyTotals(order, built, normCurrency, totalPkr);
             AddLines(order, built);
 
             _dbContext.PurchaseOrders.Add(order);
@@ -253,7 +296,11 @@ public class PurchaseOrderService : IPurchaseOrderService
         DateTime? expectedDate,
         string? remarks,
         IReadOnlyList<PurchaseOrderLineInput> lines,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        TradeScope orderScope = TradeScope.National,
+        string? country = null,
+        string? currencyCode = null,
+        decimal? totalPkr = null)
     {
         var order = await _dbContext.PurchaseOrders
             .Include(p => p.Lines)
@@ -272,17 +319,21 @@ public class PurchaseOrderService : IPurchaseOrderService
         await EnsureActiveSupplierAsync(supplierId, cancellationToken);
         ValidateDates(orderDate, expectedDate);
 
-        var built = await BuildLinesAsync(lines, cancellationToken);
+        var (normCountry, normCurrency) = NormalizeTrade(orderScope, country, currencyCode);
+        var built = await BuildLinesAsync(lines, normCurrency, cancellationToken);
 
         order.SupplierId = supplierId;
         order.OrderDate = orderDate.Date;
         order.ExpectedDate = expectedDate?.Date;
+        order.OrderScope = orderScope;
+        order.Country = normCountry;
+        order.CurrencyCode = normCurrency;
         order.Remarks = Trim(remarks, 500);
 
         // Rebuild the lines: a draft order is the only place where they can still change.
         _dbContext.PurchaseOrderLines.RemoveRange(order.Lines);
         order.Lines.Clear();
-        ApplyTotals(order, built);
+        ApplyTotals(order, built, normCurrency, totalPkr);
         AddLines(order, built);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -415,8 +466,10 @@ public class PurchaseOrderService : IPurchaseOrderService
                 l.Qty,
                 l.QtyBase,
                 l.UnitPrice,
+                l.UnitPriceFc,
                 l.TaxPercent,
                 l.LineTotal,
+                l.LineTotalFc,
                 l.ReceivedQtyBase
             })
             .ToListAsync(cancellationToken);
@@ -464,7 +517,9 @@ public class PurchaseOrderService : IPurchaseOrderService
                     l.TaxPercent,
                     l.LineTotal,
                     l.ReceivedQtyBase,
-                    pendingBase);
+                    pendingBase,
+                    l.UnitPriceFc > 0m || !string.Equals(header.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase) ? l.UnitPriceFc : l.UnitPrice,
+                    l.LineTotalFc > 0m || !string.Equals(header.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase) ? l.LineTotalFc : l.LineTotal);
             })
             .ToList();
 
@@ -479,7 +534,25 @@ public class PurchaseOrderService : IPurchaseOrderService
                     g.ReceiptDate,
                     w.Name,
                     g.Status,
-                    g.Total))
+                    g.Total,
+                    g.OtherCharges))
+            .ToListAsync(cancellationToken);
+
+        var expenses = await (
+                from e in _dbContext.GoodsReceiptExpenses.AsNoTracking()
+                join g in _dbContext.GoodsReceipts.AsNoTracking() on e.GrnId equals g.Id
+                join et in _dbContext.ExpenseTypes.AsNoTracking() on e.ExpenseTypeId equals et.Id
+                where g.PoId == id
+                orderby g.ReceiptDate descending, g.Id descending, e.Id
+                select new PurchaseOrderExpenseSummary(
+                    g.Id,
+                    g.GrnNo,
+                    g.Status,
+                    et.Name,
+                    e.PartyName,
+                    e.BillNo,
+                    e.Amount,
+                    e.Remarks))
             .ToListAsync(cancellationToken);
 
         return new PurchaseOrderDetails(
@@ -502,7 +575,14 @@ public class PurchaseOrderService : IPurchaseOrderService
             approvedByName,
             header.ApprovedAtUtc,
             lines,
-            receipts);
+            receipts,
+            header.OrderScope,
+            header.Country,
+            header.CurrencyCode,
+            header.TotalFc,
+            header.SubTotalFc,
+            header.TaxTotalFc,
+            expenses);
     }
 
     public async Task<IPagedList<PurchaseOrderListRow>> SearchAsync(
@@ -557,6 +637,9 @@ public class PurchaseOrderService : IPurchaseOrderService
                 x.p.Status,
                 x.p.Total,
                 x.p.Remarks,
+                x.p.OrderScope,
+                x.p.CurrencyCode,
+                x.p.TotalFc,
                 LineCount = _dbContext.PurchaseOrderLines.Count(l => l.PoId == x.p.Id)
             })
             .ToPagedListAsync(query.PageIndex, query.PageSize, cancellationToken);
@@ -570,7 +653,10 @@ public class PurchaseOrderService : IPurchaseOrderService
                 x.Status.DisplayName(),
                 x.Total,
                 x.LineCount,
-                x.Remarks))
+                x.Remarks,
+                x.OrderScope.DisplayName(),
+                x.CurrencyCode,
+                x.TotalFc))
             .ToList();
 
         return PagedList<PurchaseOrderListRow>.FromPage(rows, page.PageIndex, page.PageSize, page.TotalCount);
@@ -654,6 +740,7 @@ public class PurchaseOrderService : IPurchaseOrderService
 
     private async Task<List<BuiltLine>> BuildLinesAsync(
         IReadOnlyList<PurchaseOrderLineInput> lines,
+        string currencyCode,
         CancellationToken cancellationToken)
     {
         if (lines.Count == 0)
@@ -685,6 +772,14 @@ public class PurchaseOrderService : IPurchaseOrderService
 
             EntryLimits.Qty(line.Qty, "Ordered quantity");
             EntryLimits.UnitPrice(line.UnitPrice);
+            if (line.UnitPricePkr.HasValue)
+            {
+                if (line.UnitPricePkr.Value < 0m)
+                {
+                    throw new BusinessException("PKR unit price cannot be negative.");
+                }
+                EntryLimits.UnitPrice(line.UnitPricePkr.Value, "PKR unit price");
+            }
         }
 
         var duplicate = lines
@@ -747,18 +842,28 @@ public class PurchaseOrderService : IPurchaseOrderService
                     $"The unit '{uoms[line.UomId]}' is not defined for item '{item.Code}'.");
             }
 
-            var lineTotal = decimal.Round(line.Qty * line.UnitPrice, 2);
-            var taxAmount = decimal.Round(lineTotal * line.TaxPercent / 100m, 2);
+            var isBaseCurrency = string.Equals(currencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase);
+            var unitPriceFc = line.UnitPrice;
+            var lineTotalFc = decimal.Round(line.Qty * unitPriceFc, 2);
+            var taxAmountFc = decimal.Round(lineTotalFc * line.TaxPercent / 100m, 2);
+
+            var unitPricePkr = isBaseCurrency ? unitPriceFc : (line.UnitPricePkr ?? 0m);
+            var lineTotalPkr = isBaseCurrency ? lineTotalFc : decimal.Round(line.Qty * unitPricePkr, 2);
+            var taxAmountPkr = isBaseCurrency ? taxAmountFc : decimal.Round(lineTotalPkr * line.TaxPercent / 100m, 2);
 
             built.Add(new BuiltLine(
                 line.ItemId,
                 line.UomId,
                 line.Qty,
                 decimal.Round(line.Qty * factor, 4),
-                line.UnitPrice,
+                unitPricePkr,
+                unitPriceFc,
                 line.TaxPercent,
-                lineTotal,
-                taxAmount));
+                lineTotalPkr,
+                lineTotalFc,
+                taxAmountPkr,
+                taxAmountFc,
+                line.UnitPricePkr.HasValue));
         }
 
         return built;
@@ -794,13 +899,79 @@ public class PurchaseOrderService : IPurchaseOrderService
         }
     }
 
-    private static void ApplyTotals(PurchaseOrder order, IReadOnlyList<BuiltLine> lines)
+    private static (string Country, string CurrencyCode) NormalizeTrade(
+        TradeScope orderScope,
+        string? country,
+        string? currencyCode)
     {
-        order.SubTotal = lines.Sum(l => l.LineTotal);
-        order.TaxTotal = lines.Sum(l => l.TaxAmount);
-        order.Total = order.SubTotal + order.TaxTotal;
+        var normCurrency = string.IsNullOrWhiteSpace(currencyCode)
+            ? CurrencyCatalog.BaseCurrency
+            : currencyCode.Trim().ToUpperInvariant() is var cc && cc.Length <= 10 ? cc : cc[..10];
 
-        EntryLimits.Total(order.Total, "The order total");
+        var normCountry = string.IsNullOrWhiteSpace(country)
+            ? (orderScope == TradeScope.National ? CurrencyCatalog.BaseCountry : "Other")
+            : country.Trim() is var c && c.Length <= 80 ? c : c[..80];
+
+        return (normCountry, normCurrency);
+    }
+
+    private static void ApplyTotals(
+        PurchaseOrder order,
+        IReadOnlyList<BuiltLine> lines,
+        string currencyCode,
+        decimal? totalPkr)
+    {
+        var subTotalFc = lines.Sum(l => l.LineTotalFc);
+        var taxTotalFc = lines.Sum(l => l.TaxAmountFc);
+        var totalFc = subTotalFc + taxTotalFc;
+
+        if (string.Equals(currencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase))
+        {
+            order.SubTotal = subTotalFc;
+            order.TaxTotal = taxTotalFc;
+            order.Total = totalFc;
+            order.SubTotalFc = subTotalFc;
+            order.TaxTotalFc = taxTotalFc;
+            order.TotalFc = totalFc;
+
+            EntryLimits.Total(order.Total, "The order total");
+            return;
+        }
+
+        order.SubTotalFc = subTotalFc;
+        order.TaxTotalFc = taxTotalFc;
+        order.TotalFc = totalFc;
+
+        // Primary path: PKR prices entered on each line.
+        if (lines.All(l => l.HasExplicitPkr))
+        {
+            if (lines.Any(l => l.UnitPriceFc > 0m && l.UnitPricePkr <= 0m))
+            {
+                throw new BusinessException(
+                    $"Enter the {CurrencyCatalog.BaseCurrency} unit price for every international line.");
+            }
+
+            order.SubTotal = lines.Sum(l => l.LineTotalPkr);
+            order.TaxTotal = lines.Sum(l => l.TaxAmountPkr);
+            order.Total = order.SubTotal + order.TaxTotal;
+
+            EntryLimits.Total(order.Total, "The PKR total");
+            return;
+        }
+
+        // Fallback when an API/test caller passes header-level totalPkr without line-level UnitPricePkr.
+        if (!totalPkr.HasValue || totalPkr.Value <= 0m)
+        {
+            throw new BusinessException(
+                $"Enter the {CurrencyCatalog.BaseCurrency} unit price for every international line.");
+        }
+
+        var roundedPkr = decimal.Round(totalPkr.Value, 2);
+        EntryLimits.Total(roundedPkr, "The PKR total");
+
+        order.Total = roundedPkr;
+        order.TaxTotal = totalFc > 0m ? decimal.Round(roundedPkr * (taxTotalFc / totalFc), 2) : 0m;
+        order.SubTotal = roundedPkr - order.TaxTotal;
     }
 
     private static void AddLines(PurchaseOrder order, IReadOnlyList<BuiltLine> lines)
@@ -813,9 +984,11 @@ public class PurchaseOrderService : IPurchaseOrderService
                 UomId = line.UomId,
                 Qty = line.Qty,
                 QtyBase = line.QtyBase,
-                UnitPrice = line.UnitPrice,
+                UnitPrice = line.UnitPricePkr,
+                UnitPriceFc = line.UnitPriceFc,
                 TaxPercent = line.TaxPercent,
-                LineTotal = line.LineTotal
+                LineTotal = line.LineTotalPkr,
+                LineTotalFc = line.LineTotalFc
             });
         }
     }
@@ -836,8 +1009,12 @@ public class PurchaseOrderService : IPurchaseOrderService
         int UomId,
         decimal Qty,
         decimal QtyBase,
-        decimal UnitPrice,
+        decimal UnitPricePkr,
+        decimal UnitPriceFc,
         decimal TaxPercent,
-        decimal LineTotal,
-        decimal TaxAmount);
+        decimal LineTotalPkr,
+        decimal LineTotalFc,
+        decimal TaxAmountPkr,
+        decimal TaxAmountFc,
+        bool HasExplicitPkr);
 }

@@ -50,6 +50,14 @@
             <dt class="col-sm-3">Purchase order</dt>
             <dd class="col-sm-9">@(details.PoNo ?? "—")</dd>
 
+            <dt class="col-sm-3">Purchase type</dt>
+            <dd class="col-sm-9">
+                <span class="badge text-bg-@(details.OrderScope == TradeScope.International ? "info" : "secondary") me-2">
+                    @details.OrderScope.DisplayName()
+                </span>
+                <span class="text-body-secondary">@details.Country · @details.CurrencyCode</span>
+            </dd>
+
             <dt class="col-sm-3">Supplier invoice / DC</dt>
             <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(details.SupplierInvoiceNo) ? "—" : details.SupplierInvoiceNo)</dd>
 
@@ -110,20 +118,27 @@
                 @if (Model.ShowCost)
                 {
                     <tfoot class="table-light">
+                        @if (!string.Equals(details.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase))
+                        {
+                            <tr>
+                                <th colspan="8" class="text-end">Goods total (@details.CurrencyCode)</th>
+                                <th class="text-end">@details.TotalFc.ToString("0.00")</th>
+                            </tr>
+                        }
                         <tr>
-                            <th colspan="8" class="text-end">Subtotal</th>
+                            <th colspan="8" class="text-end">Subtotal (PKR)</th>
                             <th class="text-end">@details.SubTotal.ToString("0.00")</th>
                         </tr>
                         <tr>
-                            <th colspan="8" class="text-end">Tax</th>
+                            <th colspan="8" class="text-end">Tax (PKR)</th>
                             <th class="text-end">@details.TaxTotal.ToString("0.00")</th>
                         </tr>
                         <tr>
-                            <th colspan="8" class="text-end">Freight / other charges</th>
+                            <th colspan="8" class="text-end">Extra expenses (PKR)</th>
                             <th class="text-end">@details.OtherCharges.ToString("0.00")</th>
                         </tr>
                         <tr>
-                            <th colspan="8" class="text-end">Total</th>
+                            <th colspan="8" class="text-end">Total (PKR)</th>
                             <th class="text-end">@details.Total.ToString("0.00")</th>
                         </tr>
                     </tfoot>
@@ -132,3 +147,39 @@
         </div>
     </div>
 </div>
+
+@if (Model.ShowCost && details.ExpenseList.Count > 0)
+{
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-0"><i class="bi bi-cash-coin me-2"></i>Extra expenses</h3>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col" style="width: 200px;">Expense type</th>
+                            <th scope="col" style="width: 190px;">Party</th>
+                            <th scope="col" style="width: 140px;">Bill / ref no.</th>
+                            <th scope="col" class="text-end" style="width: 130px;">Amount (PKR)</th>
+                            <th scope="col">Remarks</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var exp in details.ExpenseList)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@exp.ExpenseType</td>
+                                <td>@(string.IsNullOrWhiteSpace(exp.PartyName) ? "—" : exp.PartyName)</td>
+                                <td>@(string.IsNullOrWhiteSpace(exp.BillNo) ? "—" : exp.BillNo)</td>
+                                <td class="text-end fw-semibold">@exp.Amount.ToString("0.00")</td>
+                                <td>@(string.IsNullOrWhiteSpace(exp.Remarks) ? "—" : exp.Remarks)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}

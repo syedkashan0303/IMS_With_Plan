@@ -1,7 +1,12 @@
 @model PurchaseOrderReceiveViewModel
 @using System.Globalization
+@using System.Text.Json
 @{
     var prep = Model.Preparation;
+    var isForeign = prep is not null && !string.Equals(prep.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase);
+    var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    var expenseTypesJson = JsonSerializer.Serialize(Model.ExpenseTypes, jsonOptions);
+    var initialExpensesJson = JsonSerializer.Serialize(Model.Expenses, jsonOptions);
 }
 
 @if (prep is null)
@@ -108,13 +113,16 @@ else
                                placeholder="Optional bill or challan reference..." />
                         <span asp-validation-for="SupplierInvoiceNo" class="text-danger small"></span>
                     </div>
-                    <div class="col-md-3">
-                        <label class="form-label" asp-for="OtherCharges">Freight / other charges</label>
-                        <input asp-for="OtherCharges" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal"
-                               class="form-control text-end" id="grn-other-charges" />
-                        <div class="form-text">Allocated across received lines by value.</div>
-                    </div>
-                    <div class="col-md-5">
+                    @if (isForeign)
+                    {
+                        <div class="col-md-3">
+                            <label class="form-label" asp-for="GoodsTotalPkr">Goods value (PKR) <span class="text-danger">*</span></label>
+                            <input asp-for="GoodsTotalPkr" type="number" min="0.01" step="0.01" inputmode="decimal"
+                                   class="form-control text-end" id="grn-goods-pkr" />
+                            <div class="form-text">@prep!.OrderScope.DisplayName() · @prep.Country (@prep.CurrencyCode)</div>
+                        </div>
+                    }
+                    <div class="@(isForeign ? "col-md-5" : "col-md-8")">
                         <label class="form-label" asp-for="Remarks">Remarks</label>
                         <input asp-for="Remarks" class="form-control" maxlength="500"
                                placeholder="Optional delivery note or inspection comment..." />
@@ -241,24 +249,62 @@ else
                         </tbody>
                         <tfoot class="table-light">
                             <tr>
-                                <th colspan="9" class="text-end">Receipt subtotal</th>
+                                <th colspan="9" class="text-end">Receipt subtotal (@(prep.CurrencyCode))</th>
                                 <th class="text-end" id="grn-subtotal">0.00</th>
                                 <th></th>
                             </tr>
                             <tr>
-                                <th colspan="9" class="text-end">Tax</th>
+                                <th colspan="9" class="text-end">Tax (@(prep.CurrencyCode))</th>
                                 <th class="text-end" id="grn-tax">0.00</th>
                                 <th></th>
                             </tr>
                             <tr>
-                                <th colspan="9" class="text-end">Freight / other charges</th>
+                                <th colspan="9" class="text-end">Extra expenses (PKR)</th>
                                 <th class="text-end" id="grn-charges">0.00</th>
                                 <th></th>
                             </tr>
                             <tr>
-                                <th colspan="9" class="text-end">Receipt total</th>
+                                <th colspan="9" class="text-end">Receipt total (PKR)</th>
                                 <th class="text-end" id="grn-total">0.00</th>
                                 <th class="text-center" id="grn-po-outcome"></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                <h3 class="card-title mb-0"><i class="bi bi-cash-coin me-2"></i>Extra expenses (allocated to landed cost)</h3>
+                <div class="ms-auto d-flex gap-2">
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#new-expense-type-modal">
+                        <i class="bi bi-tag me-1"></i>New expense type
+                    </button>
+                    <button type="button" id="grn-add-expense" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-plus-lg me-1"></i>Add expense
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col" style="width: 220px;">Expense type</th>
+                                <th scope="col" style="width: 200px;">Party / vendor</th>
+                                <th scope="col" style="width: 140px;">Bill / ref no.</th>
+                                <th scope="col" class="text-end" style="width: 145px;">Amount (PKR)</th>
+                                <th scope="col">Remarks</th>
+                                <th scope="col" style="width: 50px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="grn-expenses-body"></tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <th colspan="3" class="text-end">Total extra expenses (PKR)</th>
+                                <th class="text-end" id="grn-expenses-total">0.00</th>
+                                <th colspan="2"></th>
                             </tr>
                         </tfoot>
                     </table>
@@ -267,7 +313,7 @@ else
             <div class="card-footer d-flex flex-wrap align-items-center gap-2">
                 <span class="text-body-secondary small">
                     Over-receipt tolerance: <strong>@prep.TolerancePercent.ToString("0.##")%</strong>.
-                    Posting immediately updates warehouse stock and the purchase order status.
+                    Extra expenses are distributed across received items by value into their landed cost.
                 </span>
                 <div class="ms-auto d-flex gap-2">
                     <a asp-action="OrderDetails" asp-route-id="@prep.PoId" class="btn btn-outline-secondary">Cancel</a>
@@ -279,6 +325,51 @@ else
         </div>
     </form>
 
+    <template id="grn-expense-template">
+        <tr>
+            <td><select class="form-select form-select-sm exp-type"></select></td>
+            <td><input type="text" maxlength="150" class="form-control form-control-sm exp-party" placeholder="Transporter / Agent..." /></td>
+            <td><input type="text" maxlength="50" class="form-control form-control-sm exp-bill" placeholder="Bill #..." /></td>
+            <td><input type="number" min="0" step="0.01" inputmode="decimal" class="form-control form-control-sm text-end exp-amount" /></td>
+            <td><input type="text" maxlength="300" class="form-control form-control-sm exp-remarks" placeholder="Optional note..." /></td>
+            <td class="text-end">
+                <button type="button" class="btn btn-sm btn-outline-danger exp-remove" title="Remove expense">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </td>
+        </tr>
+    </template>
+
+    <div class="modal fade" id="new-expense-type-modal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">New expense type</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger py-1 px-2 small d-none" id="new-exp-error"></div>
+                    <div class="mb-2">
+                        <label class="form-label small" for="new-exp-name">Name <span class="text-danger">*</span></label>
+                        <input type="text" id="new-exp-name" maxlength="100" class="form-control form-control-sm" placeholder="e.g. Wharfage, Cold Storage..." />
+                    </div>
+                    <div>
+                        <label class="form-label small" for="new-exp-desc">Description</label>
+                        <input type="text" id="new-exp-desc" maxlength="300" class="form-control form-control-sm" placeholder="Optional..." />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-primary" id="save-new-exp-type">Save type</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="application/json" id="grn-expense-types-data">@Html.Raw(expenseTypesJson)</script>
+    <script type="application/json" id="grn-initial-expenses">@Html.Raw(initialExpensesJson)</script>
+    <div id="grn-expense-urls" hidden data-create-type-url="@Url.Action("CreateExpenseType", "Purchase")"></div>
+
     @section Scripts {
         <script>
             (function () {
@@ -288,9 +379,136 @@ else
                 }
 
                 var rows = Array.prototype.slice.call(table.querySelectorAll('.grn-line-row'));
-                var otherChargesInput = document.getElementById('grn-other-charges');
+                var goodsPkrInput = document.getElementById('grn-goods-pkr');
+                var isForeign = @(isForeign ? "true" : "false");
                 var fillPendingBtn = document.getElementById('grn-fill-pending');
                 var clearAllBtn = document.getElementById('grn-clear-all');
+
+                var expBody = document.getElementById('grn-expenses-body');
+                var expTemplate = document.getElementById('grn-expense-template');
+                var addExpBtn = document.getElementById('grn-add-expense');
+                var expTypes = JSON.parse((document.getElementById('grn-expense-types-data') || {}).textContent || '[]');
+                var initialExpenses = JSON.parse((document.getElementById('grn-initial-expenses') || {}).textContent || '[]');
+
+                function fillExpenseSelect(select, selectedId) {
+                    select.innerHTML = '';
+                    select.appendChild(new Option('Select type...', ''));
+                    expTypes.forEach(function (t) {
+                        var opt = new Option(t.name, t.id);
+                        if (String(t.id) === String(selectedId)) opt.selected = true;
+                        select.appendChild(opt);
+                    });
+                }
+
+                function reindexExpenses() {
+                    if (!expBody) return;
+                    Array.prototype.forEach.call(expBody.querySelectorAll('tr'), function (row, index) {
+                        row.querySelector('.exp-type').name = 'Expenses[' + index + '].ExpenseTypeId';
+                        row.querySelector('.exp-party').name = 'Expenses[' + index + '].PartyName';
+                        row.querySelector('.exp-bill').name = 'Expenses[' + index + '].BillNo';
+                        row.querySelector('.exp-amount').name = 'Expenses[' + index + '].Amount';
+                        row.querySelector('.exp-remarks').name = 'Expenses[' + index + '].Remarks';
+                    });
+                }
+
+                function addExpenseRow(exp) {
+                    if (!expBody || !expTemplate) return;
+                    var row = expTemplate.content.cloneNode(true).querySelector('tr');
+                    fillExpenseSelect(row.querySelector('.exp-type'), exp ? exp.expenseTypeId : '');
+                    row.querySelector('.exp-party').value = exp && exp.partyName ? exp.partyName : '';
+                    row.querySelector('.exp-bill').value = exp && exp.billNo ? exp.billNo : '';
+                    row.querySelector('.exp-amount').value = exp && exp.amount > 0 ? exp.amount : '';
+                    row.querySelector('.exp-remarks').value = exp && exp.remarks ? exp.remarks : '';
+
+                    row.querySelector('.exp-remove').addEventListener('click', function () {
+                        row.remove();
+                        reindexExpenses();
+                        recalc();
+                    });
+
+                    expBody.appendChild(row);
+                    reindexExpenses();
+                }
+
+                if (addExpBtn) {
+                    addExpBtn.addEventListener('click', function () {
+                        addExpenseRow(null);
+                    });
+                }
+
+                if (expBody) {
+                    expBody.addEventListener('input', function (e) {
+                        if (e.target.matches('.exp-amount')) recalc();
+                    });
+                    if (initialExpenses.length > 0) {
+                        initialExpenses.forEach(addExpenseRow);
+                    }
+                }
+
+                var saveNewExpBtn = document.getElementById('save-new-exp-type');
+                if (saveNewExpBtn) {
+                    saveNewExpBtn.addEventListener('click', function () {
+                        var nameEl = document.getElementById('new-exp-name');
+                        var descEl = document.getElementById('new-exp-desc');
+                        var errEl = document.getElementById('new-exp-error');
+                        var urlEl = document.getElementById('grn-expense-urls');
+                        var createUrl = urlEl ? urlEl.getAttribute('data-create-type-url') : '';
+                        var name = (nameEl.value || '').trim();
+                        if (!name) {
+                            errEl.textContent = 'Enter an expense type name.';
+                            errEl.classList.remove('d-none');
+                            return;
+                        }
+                        errEl.classList.add('d-none');
+
+                        var formData = new FormData();
+                        formData.append('name', name);
+                        formData.append('description', (descEl.value || '').trim());
+                        var tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+                        if (tokenInput) formData.append('__RequestVerificationToken', tokenInput.value);
+
+                        fetch(createUrl, { method: 'POST', body: formData })
+                            .then(function (r) { return r.json(); })
+                            .then(function (res) {
+                                if (!res.ok) {
+                                    errEl.textContent = res.message || 'Could not create expense type.';
+                                    errEl.classList.remove('d-none');
+                                    return;
+                                }
+                                expTypes.push({ id: res.id, name: res.name });
+                                if (expBody) {
+                                    expBody.querySelectorAll('.exp-type').forEach(function (sel) {
+                                        var current = sel.value;
+                                        fillExpenseSelect(sel, current);
+                                    });
+                                    if (expBody.querySelectorAll('tr').length === 0) {
+                                        addExpenseRow({ expenseTypeId: res.id });
+                                    }
+                                }
+                                nameEl.value = '';
+                                descEl.value = '';
+                                var modalEl = document.getElementById('new-expense-type-modal');
+                                if (window.bootstrap && modalEl) {
+                                    window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+                                }
+                            })
+                            .catch(function () {
+                                errEl.textContent = 'Network error while saving expense type.';
+                                errEl.classList.remove('d-none');
+                            });
+                    });
+                }
+
+                function totalExpensesPkr() {
+                    var sum = 0;
+                    if (expBody) {
+                        expBody.querySelectorAll('.exp-amount').forEach(function (inp) {
+                            var v = parseFloat(inp.value || '0') || 0;
+                            if (v > 0) sum += v;
+                        });
+                    }
+                    return sum;
+                }
 
                 function recalc() {
                     var subtotal = 0;
@@ -346,15 +564,17 @@ else
                         }
                     });
 
-                    var charges = otherChargesInput ? (parseFloat(otherChargesInput.value || '0') || 0) : 0;
-                    if (charges < 0) {
-                        charges = 0;
-                    }
+                    var charges = totalExpensesPkr();
+                    var goodsPkr = isForeign
+                        ? (goodsPkrInput ? (parseFloat(goodsPkrInput.value || '0') || 0) : 0)
+                        : (subtotal + tax);
 
                     document.getElementById('grn-subtotal').textContent = subtotal.toFixed(2);
                     document.getElementById('grn-tax').textContent = tax.toFixed(2);
                     document.getElementById('grn-charges').textContent = charges.toFixed(2);
-                    document.getElementById('grn-total').textContent = (subtotal + tax + charges).toFixed(2);
+                    var expTotalEl = document.getElementById('grn-expenses-total');
+                    if (expTotalEl) expTotalEl.textContent = charges.toFixed(2);
+                    document.getElementById('grn-total').textContent = (goodsPkr + charges).toFixed(2);
 
                     var poOutcome = document.getElementById('grn-po-outcome');
                     if (poOutcome) {
@@ -387,8 +607,8 @@ else
                     }
                 });
 
-                if (otherChargesInput) {
-                    otherChargesInput.addEventListener('input', recalc);
+                if (goodsPkrInput) {
+                    goodsPkrInput.addEventListener('input', recalc);
                 }
 
                 if (fillPendingBtn) {

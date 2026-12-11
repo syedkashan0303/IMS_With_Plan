@@ -21,6 +21,22 @@ public sealed record PoReceiptLineInput(
     decimal Qty,
     decimal? UnitPrice = null);
 
+public sealed record GrnExpenseInput(
+    int ExpenseTypeId,
+    decimal Amount,
+    string? PartyName = null,
+    string? BillNo = null,
+    string? Remarks = null);
+
+public sealed record GoodsReceiptExpenseDetails(
+    int Id,
+    int ExpenseTypeId,
+    string ExpenseType,
+    string? PartyName,
+    string? BillNo,
+    decimal Amount,
+    string? Remarks);
+
 public sealed record GoodsReceiptResult(
     int Id,
     string GrnNo,
@@ -73,7 +89,12 @@ public sealed record PoReceivePreparation(
     DateTime OrderDate,
     PurchaseOrderStatus Status,
     decimal TolerancePercent,
-    IReadOnlyList<PoReceivePreparationLine> Lines);
+    IReadOnlyList<PoReceivePreparationLine> Lines,
+    TradeScope OrderScope = TradeScope.National,
+    string Country = "Pakistan",
+    string CurrencyCode = "PKR",
+    decimal PoTotal = 0m,
+    decimal PoTotalFc = 0m);
 
 public sealed record GoodsReceiptLineDetails(
     int Id,
@@ -110,7 +131,16 @@ public sealed record GoodsReceiptDetails(
     GoodsReceiptStatus Status,
     string? Remarks,
     DateTime? PostedAtUtc,
-    IReadOnlyList<GoodsReceiptLineDetails> Lines);
+    IReadOnlyList<GoodsReceiptLineDetails> Lines,
+    TradeScope OrderScope = TradeScope.National,
+    string Country = "Pakistan",
+    string CurrencyCode = "PKR",
+    decimal TotalFc = 0m,
+    IReadOnlyList<GoodsReceiptExpenseDetails> Expenses = null!)
+{
+    public IReadOnlyList<GoodsReceiptExpenseDetails> ExpenseList =>
+        Expenses ?? Array.Empty<GoodsReceiptExpenseDetails>();
+}
 
 public sealed record GoodsReceiptListRow(
     int Id,
@@ -159,7 +189,9 @@ public interface IGoodsReceiptService
         decimal otherCharges,
         string? remarks,
         IReadOnlyList<PoReceiptLineInput> lines,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        decimal? goodsTotalPkr = null,
+        IReadOnlyList<GrnExpenseInput>? expenses = null);
 
     /// <summary>
     /// Receives the whole pending quantity of a single purchase order line, posting stock immediately.
@@ -321,7 +353,12 @@ public class GoodsReceiptService : IGoodsReceiptService
             header.OrderDate,
             header.Status,
             tolerance,
-            lines);
+            lines,
+            header.OrderScope,
+            header.Country,
+            header.CurrencyCode,
+            header.Total,
+            header.TotalFc);
     }
 
     public async Task<GoodsReceiptResult> ReceivePendingLineAsync(
@@ -391,19 +428,45 @@ public class GoodsReceiptService : IGoodsReceiptService
         decimal otherCharges,
         string? remarks,
         IReadOnlyList<PoReceiptLineInput> lines,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        decimal? goodsTotalPkr = null,
+        IReadOnlyList<GrnExpenseInput>? expenses = null)
     {
         if (receiptDate == default)
         {
             throw new BusinessException("Enter the receipt date.");
         }
 
-        if (otherCharges < 0m)
+        var activeExpenses = (expenses ?? Array.Empty<GrnExpenseInput>())
+            .Where(e => e.Amount > 0m)
+            .ToList();
+
+        if (expenses is not null && expenses.Any(e => e.Amount < 0m))
+        {
+            throw new BusinessException("Expense amount cannot be negative.");
+        }
+
+        var effectiveOtherCharges = activeExpenses.Count > 0
+            ? decimal.Round(activeExpenses.Sum(e => e.Amount), 2)
+            : otherCharges;
+
+        if (effectiveOtherCharges < 0m)
         {
             throw new BusinessException("Other charges cannot be negative.");
         }
 
-        EntryLimits.Amount(otherCharges, "Other charges");
+        EntryLimits.Amount(effectiveOtherCharges, "Other charges");
+
+        if (activeExpenses.Count > 0)
+        {
+            var expenseTypeIds = activeExpenses.Select(e => e.ExpenseTypeId).Distinct().ToArray();
+            var existingCount = await _dbContext.ExpenseTypes
+                .CountAsync(t => expenseTypeIds.Contains(t.Id), cancellationToken);
+            if (existingCount != expenseTypeIds.Length)
+            {
+                throw new BusinessException("One or more selected expense types were not found.");
+            }
+        }
 
         if (lines is null || lines.Count == 0)
         {
@@ -532,9 +595,9 @@ public class GoodsReceiptService : IGoodsReceiptService
                     taxAmount));
             }
 
-            var totalLineValue = staged.Sum(s => s.LineTotal);
+            var totalLineValueFc = staged.Sum(s => s.LineTotal);
             var totalQtyBase = staged.Sum(s => s.QtyBase);
-            var roundedOtherCharges = decimal.Round(otherCharges, 4);
+            var roundedOtherCharges = decimal.Round(effectiveOtherCharges, 4);
 
             var grnNo = await _documentSequence.NextAsync(
                 DocumentTypes.GoodsReceipt,
@@ -542,8 +605,42 @@ public class GoodsReceiptService : IGoodsReceiptService
                 receiptDate,
                 cancellationToken);
 
-            var subTotal = staged.Sum(s => s.LineTotal);
-            var taxTotal = staged.Sum(s => s.TaxAmount);
+            var subTotalFc = staged.Sum(s => s.LineTotal);
+            var taxTotalFc = staged.Sum(s => s.TaxAmount);
+            var totalFc = subTotalFc + taxTotalFc;
+
+            var isForeign = !string.Equals(order.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase);
+
+            decimal goodsPkr;
+            decimal subTotalPkr;
+            decimal taxTotalPkr;
+
+            if (!isForeign)
+            {
+                subTotalPkr = subTotalFc;
+                taxTotalPkr = taxTotalFc;
+                goodsPkr = totalFc;
+            }
+            else
+            {
+                if (goodsTotalPkr.HasValue && goodsTotalPkr.Value > 0m)
+                {
+                    goodsPkr = decimal.Round(goodsTotalPkr.Value, 2);
+                }
+                else if (order.TotalFc > 0m)
+                {
+                    goodsPkr = decimal.Round(order.Total * (totalFc / order.TotalFc), 2);
+                }
+                else
+                {
+                    throw new BusinessException(
+                        $"Enter the goods value in {CurrencyCatalog.BaseCurrency} for an international receipt.");
+                }
+
+                EntryLimits.Total(goodsPkr, "The PKR goods value");
+                taxTotalPkr = totalFc > 0m ? decimal.Round(goodsPkr * (taxTotalFc / totalFc), 2) : 0m;
+                subTotalPkr = goodsPkr - taxTotalPkr;
+            }
 
             var grn = new GoodsReceipt
             {
@@ -554,28 +651,52 @@ public class GoodsReceiptService : IGoodsReceiptService
                 ReceiptDate = receiptDate.Date,
                 SupplierInvoiceNo = Trim(supplierInvoiceNo, 50),
                 OtherCharges = roundedOtherCharges,
-                SubTotal = subTotal,
-                TaxTotal = taxTotal,
-                Total = subTotal + taxTotal + decimal.Round(roundedOtherCharges, 2),
+                SubTotal = subTotalPkr,
+                TaxTotal = taxTotalPkr,
+                Total = goodsPkr + decimal.Round(roundedOtherCharges, 2),
+                TotalFc = totalFc,
+                OrderScope = order.OrderScope,
+                Country = order.Country,
+                CurrencyCode = order.CurrencyCode,
                 Status = GoodsReceiptStatus.Posted,
                 Remarks = Trim(remarks, 500),
                 PostedAtUtc = DateTime.UtcNow
             };
 
+            foreach (var exp in activeExpenses)
+            {
+                grn.Expenses.Add(new GoodsReceiptExpense
+                {
+                    ExpenseTypeId = exp.ExpenseTypeId,
+                    PartyName = Trim(exp.PartyName, 150),
+                    BillNo = Trim(exp.BillNo, 50),
+                    Amount = decimal.Round(exp.Amount, 2),
+                    Remarks = Trim(exp.Remarks, 300)
+                });
+            }
+
             foreach (var s in staged)
             {
+                var lineValuePkr = !isForeign
+                    ? s.LineTotal
+                    : totalLineValueFc > 0m
+                        ? decimal.Round(subTotalPkr * (s.LineTotal / totalLineValueFc), 2)
+                        : decimal.Round(subTotalPkr * (s.QtyBase / totalQtyBase), 2);
+
+                var unitCostBasePkr = decimal.Round(lineValuePkr / s.QtyBase, 4);
+
                 decimal landedUnitCost;
                 if (roundedOtherCharges > 0m)
                 {
-                    var share = totalLineValue > 0m
-                        ? roundedOtherCharges * (s.LineTotal / totalLineValue)
+                    var share = totalLineValueFc > 0m
+                        ? roundedOtherCharges * (s.LineTotal / totalLineValueFc)
                         : roundedOtherCharges * (s.QtyBase / totalQtyBase);
 
-                    landedUnitCost = decimal.Round(s.UnitCostBase + (share / s.QtyBase), 4);
+                    landedUnitCost = decimal.Round(unitCostBasePkr + (share / s.QtyBase), 4);
                 }
                 else
                 {
-                    landedUnitCost = s.UnitCostBase;
+                    landedUnitCost = unitCostBasePkr;
                 }
 
                 grn.Lines.Add(new GoodsReceiptLine
@@ -586,7 +707,7 @@ public class GoodsReceiptService : IGoodsReceiptService
                     Qty = s.Qty,
                     QtyBase = s.QtyBase,
                     UnitPrice = s.UnitPrice,
-                    UnitCostBase = s.UnitCostBase,
+                    UnitCostBase = unitCostBasePkr,
                     LandedUnitCost = landedUnitCost,
                     TaxPercent = s.TaxPercent,
                     LineTotal = s.LineTotal
@@ -827,6 +948,21 @@ public class GoodsReceiptService : IGoodsReceiptService
             })
             .ToList();
 
+        var expenses = await (
+                from e in _dbContext.GoodsReceiptExpenses.AsNoTracking()
+                join t in _dbContext.ExpenseTypes.AsNoTracking() on e.ExpenseTypeId equals t.Id
+                where e.GrnId == id
+                orderby e.Id
+                select new GoodsReceiptExpenseDetails(
+                    e.Id,
+                    e.ExpenseTypeId,
+                    t.Name,
+                    e.PartyName,
+                    e.BillNo,
+                    e.Amount,
+                    e.Remarks))
+            .ToListAsync(cancellationToken);
+
         return new GoodsReceiptDetails(
             header.Id,
             header.GrnNo,
@@ -846,7 +982,12 @@ public class GoodsReceiptService : IGoodsReceiptService
             header.Status,
             header.Remarks,
             header.PostedAtUtc,
-            lines);
+            lines,
+            header.OrderScope,
+            header.Country,
+            header.CurrencyCode,
+            header.TotalFc,
+            expenses);
     }
 
     public async Task<IPagedList<GoodsReceiptListRow>> SearchAsync(

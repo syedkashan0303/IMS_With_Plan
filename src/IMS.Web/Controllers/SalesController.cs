@@ -138,7 +138,12 @@ public class SalesController : Controller
                 model.OrderDate,
                 model.DeliveryDate,
                 model.Remarks,
-                ToLineInputs(model));
+                ToLineInputs(model),
+                HttpContext.RequestAborted,
+                model.OrderScope,
+                model.Country,
+                model.CurrencyCode,
+                model.TotalPkr);
 
             TempData.ToastSuccess($"Sales order {result.SoNo} was saved as a draft.");
 
@@ -175,6 +180,12 @@ public class SalesController : Controller
         {
             Id = details.Id,
             CustomerId = details.CustomerId,
+            OrderScope = details.OrderScope,
+            Country = details.Country,
+            CurrencyCode = details.CurrencyCode,
+            TotalPkr = string.Equals(details.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase)
+                ? null
+                : details.Total,
             OrderDate = details.OrderDate,
             DeliveryDate = details.DeliveryDate,
             Remarks = details.Remarks,
@@ -217,7 +228,12 @@ public class SalesController : Controller
                 model.OrderDate,
                 model.DeliveryDate,
                 model.Remarks,
-                ToLineInputs(model));
+                ToLineInputs(model),
+                HttpContext.RequestAborted,
+                model.OrderScope,
+                model.Country,
+                model.CurrencyCode,
+                model.TotalPkr);
 
             TempData.ToastSuccess($"Sales order {result.SoNo} was updated.");
 

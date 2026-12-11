@@ -94,6 +94,10 @@ public class AppDbContext : IdentityDbContext<User, Role, int>
 
     public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
 
+    public DbSet<ExpenseType> ExpenseTypes => Set<ExpenseType>();
+
+    public DbSet<GoodsReceiptExpense> GoodsReceiptExpenses => Set<GoodsReceiptExpense>();
+
     public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
 
     public DbSet<SupplierPaymentAllocation> SupplierPaymentAllocations => Set<SupplierPaymentAllocation>();

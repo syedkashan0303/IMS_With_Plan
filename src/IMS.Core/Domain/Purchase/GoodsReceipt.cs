@@ -39,6 +39,15 @@ public class GoodsReceipt : BaseEntity
 
     public decimal Total { get; set; }
 
+    /// <summary>Total in the receipt's currency (equals <see cref="Total"/> when CurrencyCode is PKR).</summary>
+    public decimal TotalFc { get; set; }
+
+    public TradeScope OrderScope { get; set; } = TradeScope.National;
+
+    public string Country { get; set; } = "Pakistan";
+
+    public string CurrencyCode { get; set; } = "PKR";
+
     public decimal PaidAmount { get; set; }
 
     public GoodsReceiptStatus Status { get; set; } = GoodsReceiptStatus.Draft;
@@ -48,4 +57,6 @@ public class GoodsReceipt : BaseEntity
     public DateTime? PostedAtUtc { get; set; }
 
     public ICollection<GoodsReceiptLine> Lines { get; set; } = new List<GoodsReceiptLine>();
+
+    public ICollection<GoodsReceiptExpense> Expenses { get; set; } = new List<GoodsReceiptExpense>();
 }

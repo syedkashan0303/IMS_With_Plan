@@ -25,6 +25,7 @@ public class PurchaseController : Controller
 {
     private readonly IPurchaseOrderService _orderService;
     private readonly IGoodsReceiptService _receiptService;
+    private readonly IExpenseTypeService _expenseTypeService;
     private readonly ISupplierPaymentService _paymentService;
     private readonly ISupplierService _supplierService;
     private readonly IWarehouseService _warehouseService;
@@ -35,6 +36,7 @@ public class PurchaseController : Controller
     public PurchaseController(
         IPurchaseOrderService orderService,
         IGoodsReceiptService receiptService,
+        IExpenseTypeService expenseTypeService,
         ISupplierPaymentService paymentService,
         ISupplierService supplierService,
         IWarehouseService warehouseService,
@@ -44,6 +46,7 @@ public class PurchaseController : Controller
     {
         _orderService = orderService;
         _receiptService = receiptService;
+        _expenseTypeService = expenseTypeService;
         _paymentService = paymentService;
         _supplierService = supplierService;
         _warehouseService = warehouseService;
@@ -156,7 +159,12 @@ public class PurchaseController : Controller
                 model.OrderDate,
                 model.ExpectedDate,
                 model.Remarks,
-                ToLineInputs(model));
+                ToLineInputs(model),
+                HttpContext.RequestAborted,
+                model.OrderScope,
+                model.Country,
+                model.CurrencyCode,
+                totalPkr: null);
 
             TempData.ToastSuccess($"Purchase order {result.PoNo} was saved as a draft.");
 
@@ -193,6 +201,9 @@ public class PurchaseController : Controller
         {
             Id = details.Id,
             SupplierId = details.SupplierId,
+            OrderScope = details.OrderScope,
+            Country = details.Country,
+            CurrencyCode = details.CurrencyCode,
             OrderDate = details.OrderDate,
             ExpectedDate = details.ExpectedDate,
             Remarks = details.Remarks,
@@ -202,7 +213,12 @@ public class PurchaseController : Controller
                     ItemId = l.ItemId,
                     UomId = l.UomId,
                     Qty = l.Qty,
-                    UnitPrice = l.UnitPrice,
+                    UnitPrice = string.Equals(details.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase)
+                        ? l.UnitPrice
+                        : l.UnitPriceFc,
+                    UnitPricePkr = string.Equals(details.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase)
+                        ? null
+                        : l.UnitPrice,
                     TaxPercent = l.TaxPercent
                 })
                 .ToList()
@@ -234,7 +250,12 @@ public class PurchaseController : Controller
                 model.OrderDate,
                 model.ExpectedDate,
                 model.Remarks,
-                ToLineInputs(model));
+                ToLineInputs(model),
+                HttpContext.RequestAborted,
+                model.OrderScope,
+                model.Country,
+                model.CurrencyCode,
+                totalPkr: null);
 
             TempData.ToastSuccess($"Purchase order {result.PoNo} was updated.");
 
@@ -395,6 +416,9 @@ public class PurchaseController : Controller
         {
             PoId = id,
             ReceiptDate = DateTime.Today < prep.OrderDate.Date ? prep.OrderDate.Date : DateTime.Today,
+            GoodsTotalPkr = string.Equals(prep.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase)
+                ? null
+                : prep.PoTotal,
             Lines = prep.Lines
                 .Select(l => new PurchaseOrderReceiveLineViewModel
                 {
@@ -455,6 +479,11 @@ public class PurchaseController : Controller
                 .Select(l => new PoReceiptLineInput(l.PoLineId, l.Qty, l.UnitPrice))
                 .ToList();
 
+            var expenses = model.Expenses
+                .Where(e => e.ExpenseTypeId > 0 && e.Amount > 0m)
+                .Select(e => new GrnExpenseInput(e.ExpenseTypeId, e.Amount, e.PartyName, e.BillNo, e.Remarks))
+                .ToList();
+
             var result = await _receiptService.PostFromPoAsync(
                 id,
                 model.WarehouseId,
@@ -462,7 +491,10 @@ public class PurchaseController : Controller
                 model.SupplierInvoiceNo,
                 model.OtherCharges,
                 model.Remarks,
-                inputs);
+                inputs,
+                HttpContext.RequestAborted,
+                model.GoodsTotalPkr,
+                expenses.Count > 0 ? expenses : null);
 
             var statusText = result.PoStatus?.DisplayName() ?? "Updated";
             TempData.ToastSuccess(
@@ -848,6 +880,23 @@ public class PurchaseController : Controller
         return model;
     }
 
+    [HttpPost]
+    [Route("Purchase/CreateExpenseType")]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.PurchaseReceive)]
+    public async Task<IActionResult> CreateExpenseType([FromForm] string name, [FromForm] string? description)
+    {
+        try
+        {
+            var created = await _expenseTypeService.CreateAsync(name, description);
+            return Json(new { ok = true, id = created.Id, name = created.Name });
+        }
+        catch (BusinessException exception)
+        {
+            return BadRequest(new { ok = false, message = exception.Message });
+        }
+    }
+
     private async Task<PurchaseOrderReceiveViewModel> BuildReceiveModelAsync(
         PurchaseOrderReceiveViewModel model,
         PoReceivePreparation prep)
@@ -856,6 +905,7 @@ public class PurchaseController : Controller
 
         model.Preparation = prep;
         model.Warehouses = warehouses;
+        model.ExpenseTypes = await _expenseTypeService.GetActiveAsync();
 
         if (model.WarehouseId <= 0 && warehouses.Count > 0)
         {
@@ -906,7 +956,8 @@ public class PurchaseController : Controller
                 line.UomId,
                 line.Qty,
                 line.UnitPrice,
-                line.TaxPercent))
+                line.TaxPercent,
+                line.UnitPricePkr))
             .ToList();
 
     private int? ParseFormInt(string key) =>

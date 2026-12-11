@@ -25,13 +25,19 @@ public class PurchaseOrderLine : BaseEntity
     /// <summary>Ordered quantity in the item base unit.</summary>
     public decimal QtyBase { get; set; }
 
-    /// <summary>Price per <see cref="UomId"/> (not per base unit).</summary>
+    /// <summary>Price per <see cref="UomId"/> in PKR (not per base unit).</summary>
     public decimal UnitPrice { get; set; }
+
+    /// <summary>Price per <see cref="UomId"/> in the order's currency (equals <see cref="UnitPrice"/> when PKR).</summary>
+    public decimal UnitPriceFc { get; set; }
 
     public decimal TaxPercent { get; set; }
 
-    /// <summary>Qty × UnitPrice, excluding tax.</summary>
+    /// <summary>Qty × UnitPrice in PKR, excluding tax.</summary>
     public decimal LineTotal { get; set; }
+
+    /// <summary>Qty × UnitPriceFc in the order's currency, excluding tax.</summary>
+    public decimal LineTotalFc { get; set; }
 
     /// <summary>How much of <see cref="QtyBase"/> has already been received.</summary>
     public decimal ReceivedQtyBase { get; set; }

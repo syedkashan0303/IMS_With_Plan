@@ -16,6 +16,8 @@ public class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(c => c.Email).HasMaxLength(200);
         builder.Property(c => c.Address).HasMaxLength(500);
         builder.Property(c => c.TaxNo).HasMaxLength(50);
+        builder.Property(c => c.Country).HasMaxLength(80).HasDefaultValue("Pakistan").IsRequired();
+        builder.Property(c => c.CurrencyCode).HasMaxLength(10).HasDefaultValue("PKR").IsRequired();
         builder.Property(c => c.CreditLimit).HasPrecision(18, 4);
         builder.Property(c => c.OpeningBalance).HasPrecision(18, 4);
 

@@ -16,6 +16,8 @@ public class SupplierConfiguration : IEntityTypeConfiguration<Supplier>
         builder.Property(s => s.Email).HasMaxLength(200);
         builder.Property(s => s.Address).HasMaxLength(500);
         builder.Property(s => s.TaxNo).HasMaxLength(50);
+        builder.Property(s => s.Country).HasMaxLength(80).HasDefaultValue("Pakistan").IsRequired();
+        builder.Property(s => s.CurrencyCode).HasMaxLength(10).HasDefaultValue("PKR").IsRequired();
         builder.Property(s => s.OpeningBalance).HasPrecision(18, 4);
 
         builder.HasIndex(s => s.Code)

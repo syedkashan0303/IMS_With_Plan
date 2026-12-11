@@ -71,6 +71,13 @@ public static class EnumDisplayNames
         _ => status.ToString()
     };
 
+    public static string DisplayName(this TradeScope scope) => scope switch
+    {
+        TradeScope.National => "National (Local)",
+        TradeScope.International => "International",
+        _ => scope.ToString()
+    };
+
     public static string DisplayName(this PaymentMethod method) => method switch
     {
         PaymentMethod.Cash => "Cash",

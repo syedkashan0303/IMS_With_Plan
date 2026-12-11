@@ -175,6 +175,14 @@ public sealed class SupplierSaveViewModel
     [Display(Name = "Payment terms (days)")]
     public int PaymentTermsDays { get; set; }
 
+    [StringLength(80)]
+    [Display(Name = "Country")]
+    public string Country { get; set; } = "Pakistan";
+
+    [StringLength(10)]
+    [Display(Name = "Default currency")]
+    public string CurrencyCode { get; set; } = "PKR";
+
     [Range(typeof(decimal), "0", "1000000000", ErrorMessage = "The opening balance cannot be negative or more than 1,000,000,000.")]
     [Display(Name = "Opening balance")]
     public decimal OpeningBalance { get; set; }
@@ -223,6 +231,14 @@ public sealed class CustomerSaveViewModel
     [Range(0, 365, ErrorMessage = "Payment terms must be between 0 and 365 days.")]
     [Display(Name = "Payment terms (days)")]
     public int PaymentTermsDays { get; set; }
+
+    [StringLength(80)]
+    [Display(Name = "Country")]
+    public string Country { get; set; } = "Pakistan";
+
+    [StringLength(10)]
+    [Display(Name = "Default currency")]
+    public string CurrencyCode { get; set; } = "PKR";
 
     [Range(typeof(decimal), "0", "1000000000", ErrorMessage = "The credit limit cannot be negative or more than 1,000,000,000.")]
     [Display(Name = "Credit limit")]

@@ -24,13 +24,13 @@
         </div>
         <div class="card-body">
             <div class="row g-3">
-                <div class="col-md-5">
+                <div class="col-md-6">
                     <label class="form-label" asp-for="CustomerId">Customer <span class="text-danger">*</span></label>
                     <select asp-for="CustomerId" class="form-select">
                         <option value="">Select customer...</option>
                         @foreach (var customer in Model.Customers)
                         {
-                            <option value="@customer.Id">@customer.Code — @customer.Name</option>
+                            <option value="@customer.Id">@customer.Code — @customer.Name (@customer.Country / @customer.CurrencyCode)</option>
                         }
                     </select>
                     <span asp-validation-for="CustomerId" class="text-danger small"></span>
@@ -41,10 +41,41 @@
                     <input asp-for="OrderDate" type="date" class="form-control" />
                     <span asp-validation-for="OrderDate" class="text-danger small"></span>
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label" asp-for="DeliveryDate">Requested delivery date</label>
                     <input asp-for="DeliveryDate" type="date" class="form-control" />
                     <div class="form-text">Optional.</div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" asp-for="OrderScope">Sale type</label>
+                    <select asp-for="OrderScope" class="form-select" id="so-order-scope">
+                        <option value="@TradeScope.National">National (Local)</option>
+                        <option value="@TradeScope.International">International (Export)</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" asp-for="Country">Country</label>
+                    <select asp-for="Country" class="form-select" id="so-country">
+                        @foreach (var country in CurrencyCatalog.Countries)
+                        {
+                            <option value="@country">@country</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" asp-for="CurrencyCode">Currency</label>
+                    <select asp-for="CurrencyCode" class="form-select" id="so-currency">
+                        @foreach (var cur in CurrencyCatalog.Currencies)
+                        {
+                            <option value="@cur.Code">@cur.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3 d-none" id="so-pkr-group">
+                    <label class="form-label" asp-for="TotalPkr">Total amount (PKR) <span class="text-danger">*</span></label>
+                    <input asp-for="TotalPkr" type="number" min="0.01" step="0.01" inputmode="decimal"
+                           class="form-control text-end" id="so-total-pkr" placeholder="Enter PKR equivalent..." />
+                    <div class="form-text">Enter total in PKR for international SO.</div>
                 </div>
                 <div class="col-md-12">
                     <label class="form-label" asp-for="Remarks">Remarks</label>
@@ -96,7 +127,7 @@
                             <th></th>
                         </tr>
                         <tr>
-                            <th colspan="9" class="text-end">Total</th>
+                            <th colspan="9" class="text-end">Total (<span id="so-currency-label">@Model.CurrencyCode</span>)</th>
                             <th class="text-end" id="so-total">0.00</th>
                             <th></th>
                         </tr>
@@ -358,6 +389,46 @@
                 recalc();
             }
 
+            var scopeSelect = document.getElementById('so-order-scope');
+            var countrySelect = document.getElementById('so-country');
+            var currencySelect = document.getElementById('so-currency');
+            var pkrGroup = document.getElementById('so-pkr-group');
+            var pkrInput = document.getElementById('so-total-pkr');
+            var currencyLabel = document.getElementById('so-currency-label');
+
+            function syncCurrencyUi() {
+                if (!currencySelect || !pkrGroup) return;
+                var code = (currencySelect.value || 'PKR').toUpperCase();
+                if (currencyLabel) currencyLabel.textContent = code;
+                if (code === 'PKR') {
+                    pkrGroup.classList.add('d-none');
+                    if (pkrInput) pkrInput.value = '';
+                } else {
+                    pkrGroup.classList.remove('d-none');
+                }
+            }
+
+            if (currencySelect) {
+                currencySelect.addEventListener('change', function () {
+                    if (scopeSelect && currencySelect.value !== 'PKR') {
+                        scopeSelect.value = '@TradeScope.International';
+                    }
+                    syncCurrencyUi();
+                });
+            }
+
+            if (scopeSelect) {
+                scopeSelect.addEventListener('change', function () {
+                    if (scopeSelect.value === '@TradeScope.National') {
+                        if (countrySelect) countrySelect.value = 'Pakistan';
+                        if (currencySelect) currencySelect.value = 'PKR';
+                        syncCurrencyUi();
+                    }
+                });
+            }
+
+            syncCurrencyUi();
+
             function showCredit() {
                 if (!creditBox || !customerSelect) {
                     return;
@@ -370,6 +441,19 @@
                 if (!customer) {
                     creditBox.textContent = '';
                     return;
+                }
+
+                if (document.activeElement === customerSelect) {
+                    var cCountry = customer.country || 'Pakistan';
+                    var cCurrency = customer.currencyCode || 'PKR';
+                    if (countrySelect) countrySelect.value = cCountry;
+                    if (currencySelect) currencySelect.value = cCurrency;
+                    if (scopeSelect) {
+                        scopeSelect.value = (cCountry !== 'Pakistan' || cCurrency !== 'PKR')
+                            ? '@TradeScope.International'
+                            : '@TradeScope.National';
+                    }
+                    syncCurrencyUi();
                 }
 
                 var text = 'Outstanding: ' + (parseFloat(customer.outstanding) || 0).toFixed(2) +

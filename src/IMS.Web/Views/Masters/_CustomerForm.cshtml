@@ -41,6 +41,25 @@
                         <span asp-validation-for="Address" class="text-danger small"></span>
                     </div>
 
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="Country" class="form-label"></label>
+                        <select asp-for="Country" class="form-select">
+                            @foreach (var country in CurrencyCatalog.Countries)
+                            {
+                                <option value="@country">@country</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="CurrencyCode" class="form-label"></label>
+                        <select asp-for="CurrencyCode" class="form-select">
+                            @foreach (var cur in CurrencyCatalog.Currencies)
+                            {
+                                <option value="@cur.Code">@cur.Label</option>
+                            }
+                        </select>
+                    </div>
+
                     <div class="col-md-3 mb-3">
                         <label asp-for="PaymentTermsDays" class="form-label"></label>
                         <input asp-for="PaymentTermsDays" class="form-control text-end" min="0" max="365" step="1" />

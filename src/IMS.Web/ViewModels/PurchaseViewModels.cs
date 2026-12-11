@@ -21,6 +21,14 @@ public sealed class PurchaseOrderEditorViewModel
     [Range(1, int.MaxValue, ErrorMessage = "Select a supplier.")]
     public int SupplierId { get; set; }
 
+    public TradeScope OrderScope { get; set; } = TradeScope.National;
+
+    [StringLength(80)]
+    public string Country { get; set; } = "Pakistan";
+
+    [StringLength(10)]
+    public string CurrencyCode { get; set; } = "PKR";
+
     public DateTime OrderDate { get; set; } = DateTime.Today;
 
     public DateTime? ExpectedDate { get; set; }
@@ -55,6 +63,8 @@ public sealed class PurchaseOrderLineEditViewModel
     public decimal Qty { get; set; }
 
     public decimal UnitPrice { get; set; }
+
+    public decimal? UnitPricePkr { get; set; }
 
     public decimal TaxPercent { get; set; }
 }
@@ -97,6 +107,9 @@ public sealed class PurchaseOrderReceiveViewModel
     [Range(0, double.MaxValue, ErrorMessage = "Other charges cannot be negative.")]
     public decimal OtherCharges { get; set; }
 
+    /// <summary>Goods value in PKR entered by the user when receiving an international PO.</summary>
+    public decimal? GoodsTotalPkr { get; set; }
+
     [StringLength(500, ErrorMessage = "Remarks cannot be longer than 500 characters.")]
     public string? Remarks { get; set; }
 
@@ -104,10 +117,27 @@ public sealed class PurchaseOrderReceiveViewModel
 
     public IReadOnlyList<Warehouse> Warehouses { get; set; } = Array.Empty<Warehouse>();
 
+    public IReadOnlyList<ExpenseTypeOption> ExpenseTypes { get; set; } = Array.Empty<ExpenseTypeOption>();
+
     public IReadOnlyList<ReceivablePurchaseOrderOption> ReceivableOrders { get; set; } =
         Array.Empty<ReceivablePurchaseOrderOption>();
 
     public List<PurchaseOrderReceiveLineViewModel> Lines { get; set; } = new();
+
+    public List<PurchaseOrderReceiveExpenseViewModel> Expenses { get; set; } = new();
+}
+
+public sealed class PurchaseOrderReceiveExpenseViewModel
+{
+    public int ExpenseTypeId { get; set; }
+
+    public string? PartyName { get; set; }
+
+    public string? BillNo { get; set; }
+
+    public decimal Amount { get; set; }
+
+    public string? Remarks { get; set; }
 }
 
 /// <summary>

@@ -1,5 +1,6 @@
 using IMS.Core.Domain.Masters;
 using IMS.Core.Domain.Purchase;
+using IMS.Core.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -15,10 +16,14 @@ public class GoodsReceiptConfiguration : IEntityTypeConfiguration<GoodsReceipt>
         builder.Property(g => g.ReceiptDate).HasColumnType("date");
         builder.Property(g => g.SupplierInvoiceNo).HasMaxLength(50);
         builder.Property(g => g.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(g => g.OrderScope).HasConversion<string>().HasMaxLength(20).HasDefaultValue(TradeScope.National).IsRequired();
+        builder.Property(g => g.Country).HasMaxLength(80).HasDefaultValue("Pakistan").IsRequired();
+        builder.Property(g => g.CurrencyCode).HasMaxLength(10).HasDefaultValue("PKR").IsRequired();
         builder.Property(g => g.OtherCharges).HasPrecision(18, 4);
         builder.Property(g => g.SubTotal).HasPrecision(18, 2);
         builder.Property(g => g.TaxTotal).HasPrecision(18, 2);
         builder.Property(g => g.Total).HasPrecision(18, 2);
+        builder.Property(g => g.TotalFc).HasPrecision(18, 2);
         builder.Property(g => g.PaidAmount).HasPrecision(18, 2);
         builder.Property(g => g.Remarks).HasMaxLength(500);
 
@@ -40,6 +45,11 @@ public class GoodsReceiptConfiguration : IEntityTypeConfiguration<GoodsReceipt>
         builder.HasMany(g => g.Lines)
             .WithOne(l => l.Grn)
             .HasForeignKey(l => l.GrnId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(g => g.Expenses)
+            .WithOne(e => e.Grn)
+            .HasForeignKey(e => e.GrnId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasIndex(g => g.GrnNo)

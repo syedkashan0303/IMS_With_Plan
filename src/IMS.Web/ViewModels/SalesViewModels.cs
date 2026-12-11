@@ -21,6 +21,17 @@ public sealed class SalesOrderEditorViewModel
     [Range(1, int.MaxValue, ErrorMessage = "Select a customer.")]
     public int CustomerId { get; set; }
 
+    public TradeScope OrderScope { get; set; } = TradeScope.National;
+
+    [StringLength(80)]
+    public string Country { get; set; } = "Pakistan";
+
+    [StringLength(10)]
+    public string CurrencyCode { get; set; } = "PKR";
+
+    /// <summary>Total in PKR entered by the user when CurrencyCode != PKR.</summary>
+    public decimal? TotalPkr { get; set; }
+
     public DateTime OrderDate { get; set; } = DateTime.Today;
 
     public DateTime? DeliveryDate { get; set; }

@@ -30,7 +30,9 @@ public sealed record SalesCustomerOption(
     string Name,
     decimal CreditLimit,
     decimal Outstanding,
-    int PaymentTermsDays);
+    int PaymentTermsDays,
+    string Country = "Pakistan",
+    string CurrencyCode = "PKR");
 
 public sealed record CustomerCreditSnapshot(
     int CustomerId,
@@ -101,7 +103,11 @@ public sealed record SalesOrderDetails(
     string? ConfirmedByName,
     DateTime? ConfirmedAtUtc,
     CustomerCreditSnapshot Credit,
-    IReadOnlyList<SalesOrderLineRow> Lines)
+    IReadOnlyList<SalesOrderLineRow> Lines,
+    TradeScope OrderScope = TradeScope.National,
+    string Country = "Pakistan",
+    string CurrencyCode = "PKR",
+    decimal TotalFc = 0m)
 {
     /// <summary>True when at least one ordered line cannot be covered from finished goods stock.</summary>
     public bool HasShortfall => Lines.Any(l => l.HasShortfall);
@@ -130,7 +136,10 @@ public sealed record SalesOrderListRow(
     string Customer,
     string Status,
     decimal Total,
-    int LineCount);
+    int LineCount,
+    string OrderScope = "National (Local)",
+    string CurrencyCode = "PKR",
+    decimal TotalFc = 0m);
 
 public sealed class SalesOrderSearchQuery
 {
@@ -157,7 +166,11 @@ public interface ISalesOrderService
         DateTime? deliveryDate,
         string? remarks,
         IReadOnlyList<SalesOrderLineInput> lines,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        TradeScope orderScope = TradeScope.National,
+        string? country = null,
+        string? currencyCode = null,
+        decimal? totalPkr = null);
 
     /// <summary>Replaces the header and lines of a draft order.</summary>
     Task<SalesOrderResult> UpdateAsync(
@@ -167,7 +180,11 @@ public interface ISalesOrderService
         DateTime? deliveryDate,
         string? remarks,
         IReadOnlyList<SalesOrderLineInput> lines,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        TradeScope orderScope = TradeScope.National,
+        string? country = null,
+        string? currencyCode = null,
+        decimal? totalPkr = null);
 
     /// <summary>
     /// Confirms a draft order. The credit limit is checked first (plan §8.5); stock availability is
@@ -218,12 +235,17 @@ public class SalesOrderService : ISalesOrderService
         DateTime? deliveryDate,
         string? remarks,
         IReadOnlyList<SalesOrderLineInput> lines,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        TradeScope orderScope = TradeScope.National,
+        string? country = null,
+        string? currencyCode = null,
+        decimal? totalPkr = null)
     {
         await EnsureActiveCustomerAsync(customerId, cancellationToken);
         ValidateDates(orderDate, deliveryDate);
 
         var built = await BuildLinesAsync(lines, cancellationToken);
+        var (normCountry, normCurrency) = NormalizeTrade(orderScope, country, currencyCode);
 
         // The document number and the order are saved together, so a failed save never burns a number
         // and two users never receive the same one (plan §8.7).
@@ -244,10 +266,13 @@ public class SalesOrderService : ISalesOrderService
                 OrderDate = orderDate.Date,
                 DeliveryDate = deliveryDate?.Date,
                 Status = SalesOrderStatus.Draft,
+                OrderScope = orderScope,
+                Country = normCountry,
+                CurrencyCode = normCurrency,
                 Remarks = Trim(remarks, 500)
             };
 
-            ApplyTotals(order, built);
+            ApplyTotals(order, built, normCurrency, totalPkr);
             AddLines(order, built);
 
             _dbContext.SalesOrders.Add(order);
@@ -277,7 +302,11 @@ public class SalesOrderService : ISalesOrderService
         DateTime? deliveryDate,
         string? remarks,
         IReadOnlyList<SalesOrderLineInput> lines,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        TradeScope orderScope = TradeScope.National,
+        string? country = null,
+        string? currencyCode = null,
+        decimal? totalPkr = null)
     {
         var order = await _dbContext.SalesOrders
             .Include(s => s.Lines)
@@ -297,16 +326,20 @@ public class SalesOrderService : ISalesOrderService
         ValidateDates(orderDate, deliveryDate);
 
         var built = await BuildLinesAsync(lines, cancellationToken);
+        var (normCountry, normCurrency) = NormalizeTrade(orderScope, country, currencyCode);
 
         order.CustomerId = customerId;
         order.OrderDate = orderDate.Date;
         order.DeliveryDate = deliveryDate?.Date;
+        order.OrderScope = orderScope;
+        order.Country = normCountry;
+        order.CurrencyCode = normCurrency;
         order.Remarks = Trim(remarks, 500);
 
         // Rebuild the lines: a draft order is the only place where they can still change.
         _dbContext.SalesOrderLines.RemoveRange(order.Lines);
         order.Lines.Clear();
-        ApplyTotals(order, built);
+        ApplyTotals(order, built, normCurrency, totalPkr);
         AddLines(order, built);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -510,7 +543,11 @@ public class SalesOrderService : ISalesOrderService
             confirmedByName,
             header.ConfirmedAtUtc,
             credit,
-            lines);
+            lines,
+            header.OrderScope,
+            header.Country,
+            header.CurrencyCode,
+            header.TotalFc);
     }
 
     public async Task<IPagedList<SalesOrderListRow>> SearchAsync(
@@ -567,6 +604,9 @@ public class SalesOrderService : ISalesOrderService
                 x.CustomerName,
                 x.s.Status,
                 x.s.Total,
+                x.s.OrderScope,
+                x.s.CurrencyCode,
+                x.s.TotalFc,
                 LineCount = _dbContext.SalesOrderLines.Count(l => l.SoId == x.s.Id)
             })
             .ToPagedListAsync(query.PageIndex, query.PageSize, cancellationToken);
@@ -580,7 +620,10 @@ public class SalesOrderService : ISalesOrderService
                 x.CustomerName,
                 x.Status.DisplayName(),
                 x.Total,
-                x.LineCount))
+                x.LineCount,
+                x.OrderScope.DisplayName(),
+                x.CurrencyCode,
+                x.TotalFc))
             .ToList();
 
         return PagedList<SalesOrderListRow>.FromPage(rows, page.PageIndex, page.PageSize, page.TotalCount);
@@ -657,7 +700,17 @@ public class SalesOrderService : ISalesOrderService
             .AsNoTracking()
             .Where(c => c.IsActive)
             .OrderBy(c => c.Name)
-            .Select(c => new { c.Id, c.Code, c.Name, c.CreditLimit, c.OpeningBalance, c.PaymentTermsDays })
+            .Select(c => new
+            {
+                c.Id,
+                c.Code,
+                c.Name,
+                c.CreditLimit,
+                c.OpeningBalance,
+                c.PaymentTermsDays,
+                c.Country,
+                c.CurrencyCode
+            })
             .ToListAsync(cancellationToken);
 
         var unpaidInvoices = await _dbContext.Invoices
@@ -675,7 +728,9 @@ public class SalesOrderService : ISalesOrderService
                 c.Name,
                 c.CreditLimit,
                 c.OpeningBalance + unpaidInvoices.GetValueOrDefault(c.Id),
-                c.PaymentTermsDays))
+                c.PaymentTermsDays,
+                c.Country,
+                c.CurrencyCode))
             .ToList();
     }
 
@@ -893,13 +948,56 @@ public class SalesOrderService : ISalesOrderService
         }
     }
 
-    private static void ApplyTotals(SalesOrder order, IReadOnlyList<BuiltLine> lines)
+    private static (string Country, string CurrencyCode) NormalizeTrade(
+        TradeScope orderScope,
+        string? country,
+        string? currencyCode)
     {
-        order.SubTotal = lines.Sum(l => l.LineTotal);
-        order.TaxTotal = lines.Sum(l => l.TaxAmount);
-        order.Total = order.SubTotal + order.TaxTotal;
+        var normCurrency = string.IsNullOrWhiteSpace(currencyCode)
+            ? CurrencyCatalog.BaseCurrency
+            : currencyCode.Trim().ToUpperInvariant() is var cc && cc.Length <= 10 ? cc : cc[..10];
 
-        EntryLimits.Total(order.Total, "The order total");
+        var normCountry = string.IsNullOrWhiteSpace(country)
+            ? (orderScope == TradeScope.National ? CurrencyCatalog.BaseCountry : "Other")
+            : country.Trim() is var c && c.Length <= 80 ? c : c[..80];
+
+        return (normCountry, normCurrency);
+    }
+
+    private static void ApplyTotals(
+        SalesOrder order,
+        IReadOnlyList<BuiltLine> lines,
+        string currencyCode,
+        decimal? totalPkr)
+    {
+        var subTotalFc = lines.Sum(l => l.LineTotal);
+        var taxTotalFc = lines.Sum(l => l.TaxAmount);
+        var totalFc = subTotalFc + taxTotalFc;
+
+        if (string.Equals(currencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase))
+        {
+            order.SubTotal = subTotalFc;
+            order.TaxTotal = taxTotalFc;
+            order.Total = totalFc;
+            order.TotalFc = totalFc;
+
+            EntryLimits.Total(order.Total, "The order total");
+            return;
+        }
+
+        if (!totalPkr.HasValue || totalPkr.Value <= 0m)
+        {
+            throw new BusinessException(
+                $"Enter the total amount in {CurrencyCatalog.BaseCurrency} for an international sales order.");
+        }
+
+        var roundedPkr = decimal.Round(totalPkr.Value, 2);
+        EntryLimits.Total(roundedPkr, "The PKR total");
+
+        order.TotalFc = totalFc;
+        order.Total = roundedPkr;
+        order.TaxTotal = totalFc > 0m ? decimal.Round(roundedPkr * (taxTotalFc / totalFc), 2) : 0m;
+        order.SubTotal = roundedPkr - order.TaxTotal;
     }
 
     private static void AddLines(SalesOrder order, IReadOnlyList<BuiltLine> lines)

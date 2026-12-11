@@ -2,6 +2,7 @@ using System.Security.Claims;
 using IMS.Core.Constants;
 using IMS.Core.Domain.Configuration;
 using IMS.Core.Domain.Masters;
+using IMS.Core.Domain.Purchase;
 using IMS.Core.Domain.Security;
 using IMS.Core.Domain.Users;
 using IMS.Core.Exceptions;
@@ -40,6 +41,17 @@ public class DataSeeder
         "Pcs", "Dozen", "Gross", "Kg", "Gram", "Carton", "Box", "Roll", "Meter"
     };
 
+    private static readonly string[] DefaultExpenseTypes =
+    {
+        "Freight / Delivery",
+        "Customs Duty",
+        "Clearing Agent",
+        "Loading / Unloading",
+        "Port / Terminal Charges",
+        "Insurance",
+        "Other"
+    };
+
     private readonly AppDbContext _dbContext;
     private readonly UserManager<User> _userManager;
     private readonly RoleManager<Role> _roleManager;
@@ -68,6 +80,7 @@ public class DataSeeder
         await SeedPermissionsAsync(cancellationToken);
         await SeedRolesAsync();
         await SeedUnitsOfMeasureAsync(cancellationToken);
+        await SeedExpenseTypesAsync(cancellationToken);
         await SeedSettingsAsync(cancellationToken);
         await SeedAdminUserAsync();
         _permissionService.InvalidateCache();
@@ -212,6 +225,24 @@ public class DataSeeder
         }
 
         _dbContext.Set<UnitOfMeasure>().AddRange(missing);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task SeedExpenseTypesAsync(CancellationToken cancellationToken)
+    {
+        var existing = await _dbContext.ExpenseTypes.IgnoreQueryFilters().Select(e => e.Name).ToListAsync(cancellationToken);
+
+        var missing = DefaultExpenseTypes
+            .Where(name => !existing.Contains(name, StringComparer.OrdinalIgnoreCase))
+            .Select(name => new ExpenseType { Name = name, IsActive = true })
+            .ToList();
+
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        _dbContext.ExpenseTypes.AddRange(missing);
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 

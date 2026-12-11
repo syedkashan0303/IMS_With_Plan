@@ -1,5 +1,6 @@
 using IMS.Core.Domain.Masters;
 using IMS.Core.Domain.Sales;
+using IMS.Core.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -15,9 +16,13 @@ public class SalesOrderConfiguration : IEntityTypeConfiguration<SalesOrder>
         builder.Property(s => s.OrderDate).HasColumnType("date");
         builder.Property(s => s.DeliveryDate).HasColumnType("date");
         builder.Property(s => s.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(s => s.OrderScope).HasConversion<string>().HasMaxLength(20).HasDefaultValue(TradeScope.National).IsRequired();
+        builder.Property(s => s.Country).HasMaxLength(80).HasDefaultValue("Pakistan").IsRequired();
+        builder.Property(s => s.CurrencyCode).HasMaxLength(10).HasDefaultValue("PKR").IsRequired();
         builder.Property(s => s.SubTotal).HasPrecision(18, 2);
         builder.Property(s => s.TaxTotal).HasPrecision(18, 2);
         builder.Property(s => s.Total).HasPrecision(18, 2);
+        builder.Property(s => s.TotalFc).HasPrecision(18, 2);
         builder.Property(s => s.Remarks).HasMaxLength(500);
 
         builder.HasOne(s => s.Customer)

@@ -1,4 +1,5 @@
 using IMS.Core.Domain.Sales;
+using IMS.Core.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -16,6 +17,10 @@ public class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder.Property(i => i.SubTotal).HasPrecision(18, 2);
         builder.Property(i => i.TaxTotal).HasPrecision(18, 2);
         builder.Property(i => i.Total).HasPrecision(18, 2);
+        builder.Property(i => i.TotalFc).HasPrecision(18, 2);
+        builder.Property(i => i.OrderScope).HasConversion<string>().HasMaxLength(20).HasDefaultValue(TradeScope.National).IsRequired();
+        builder.Property(i => i.Country).HasMaxLength(80).HasDefaultValue("Pakistan").IsRequired();
+        builder.Property(i => i.CurrencyCode).HasMaxLength(10).HasDefaultValue("PKR").IsRequired();
         builder.Property(i => i.PaidAmount).HasPrecision(18, 2);
         builder.Property(i => i.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(i => i.Remarks).HasMaxLength(500);

@@ -1,3 +1,4 @@
+using IMS.Core.Constants;
 using IMS.Core.Domain.Masters;
 using IMS.Core.Exceptions;
 using IMS.Core.PagedList;
@@ -46,6 +47,10 @@ public sealed class SupplierSaveRequest
     public string? Address { get; set; }
 
     public string? TaxNo { get; set; }
+
+    public string Country { get; set; } = CurrencyCatalog.BaseCountry;
+
+    public string CurrencyCode { get; set; } = CurrencyCatalog.BaseCurrency;
 
     public int PaymentTermsDays { get; set; }
 
@@ -194,6 +199,12 @@ public class SupplierService : ISupplierService
         supplier.Email = PartyValidation.Email(request.Email);
         supplier.Address = PartyValidation.Address(request.Address);
         supplier.TaxNo = PartyValidation.TaxNo(request.TaxNo);
+        supplier.Country = string.IsNullOrWhiteSpace(request.Country)
+            ? CurrencyCatalog.BaseCountry
+            : request.Country.Trim().Length <= 80 ? request.Country.Trim() : request.Country.Trim()[..80];
+        supplier.CurrencyCode = string.IsNullOrWhiteSpace(request.CurrencyCode)
+            ? CurrencyCatalog.BaseCurrency
+            : request.CurrencyCode.Trim().ToUpperInvariant() is var cc && cc.Length <= 10 ? cc : cc[..10];
         supplier.PaymentTermsDays = request.PaymentTermsDays;
         supplier.OpeningBalance = request.OpeningBalance;
         supplier.IsActive = request.IsActive;

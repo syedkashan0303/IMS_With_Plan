@@ -83,6 +83,7 @@ public static class DependencyRegistrar
         services.AddScoped<IInventoryReportService, InventoryReportService>();
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
         services.AddScoped<IGoodsReceiptService, GoodsReceiptService>();
+        services.AddScoped<IExpenseTypeService, ExpenseTypeService>();
         services.AddScoped<ISupplierPaymentService, SupplierPaymentService>();
         services.AddScoped<ISalesOrderService, SalesOrderService>();
         services.AddScoped<IDeliveryService, DeliveryService>();

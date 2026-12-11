@@ -34,6 +34,15 @@ public class Invoice : BaseEntity
 
     public decimal Total { get; set; }
 
+    /// <summary>Total in the invoice's currency (equals <see cref="Total"/> when CurrencyCode is PKR).</summary>
+    public decimal TotalFc { get; set; }
+
+    public TradeScope OrderScope { get; set; } = TradeScope.National;
+
+    public string Country { get; set; } = "Pakistan";
+
+    public string CurrencyCode { get; set; } = "PKR";
+
     public decimal PaidAmount { get; set; }
 
     public InvoiceStatus Status { get; set; } = InvoiceStatus.Unpaid;

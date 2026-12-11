@@ -265,9 +265,33 @@ public class InvoiceService : IInvoiceService
                 });
             }
 
-            invoice.SubTotal = invoice.Lines.Sum(l => l.LineTotal);
-            invoice.TaxTotal = invoice.Lines.Sum(l => decimal.Round(l.LineTotal * l.TaxPercent / 100m, 2));
-            invoice.Total = invoice.SubTotal + invoice.TaxTotal;
+            var subTotalFc = invoice.Lines.Sum(l => l.LineTotal);
+            var taxTotalFc = invoice.Lines.Sum(l => decimal.Round(l.LineTotal * l.TaxPercent / 100m, 2));
+            var totalFc = subTotalFc + taxTotalFc;
+
+            var order = await _dbContext.SalesOrders
+                .FirstOrDefaultAsync(s => s.Id == delivery.SoId, cancellationToken);
+
+            invoice.OrderScope = order?.OrderScope ?? TradeScope.National;
+            invoice.Country = order?.Country ?? CurrencyCatalog.BaseCountry;
+            invoice.CurrencyCode = order?.CurrencyCode ?? CurrencyCatalog.BaseCurrency;
+            invoice.TotalFc = totalFc;
+
+            if (order is not null
+                && !string.Equals(order.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase)
+                && order.TotalFc > 0m)
+            {
+                var totalPkr = decimal.Round(order.Total * (totalFc / order.TotalFc), 2);
+                invoice.Total = totalPkr;
+                invoice.TaxTotal = totalFc > 0m ? decimal.Round(totalPkr * (taxTotalFc / totalFc), 2) : 0m;
+                invoice.SubTotal = totalPkr - invoice.TaxTotal;
+            }
+            else
+            {
+                invoice.SubTotal = subTotalFc;
+                invoice.TaxTotal = taxTotalFc;
+                invoice.Total = totalFc;
+            }
 
             if (invoice.Total <= 0m)
             {
@@ -275,9 +299,6 @@ public class InvoiceService : IInvoiceService
             }
 
             _dbContext.Invoices.Add(invoice);
-
-            var order = await _dbContext.SalesOrders
-                .FirstOrDefaultAsync(s => s.Id == delivery.SoId, cancellationToken);
 
             if (order is not null && order.Status == SalesOrderStatus.Delivered)
             {

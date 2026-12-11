@@ -1,5 +1,6 @@
 using IMS.Core.Domain.Masters;
 using IMS.Core.Domain.Purchase;
+using IMS.Core.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -15,9 +16,15 @@ public class PurchaseOrderConfiguration : IEntityTypeConfiguration<PurchaseOrder
         builder.Property(p => p.OrderDate).HasColumnType("date");
         builder.Property(p => p.ExpectedDate).HasColumnType("date");
         builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(p => p.OrderScope).HasConversion<string>().HasMaxLength(20).HasDefaultValue(TradeScope.National).IsRequired();
+        builder.Property(p => p.Country).HasMaxLength(80).HasDefaultValue("Pakistan").IsRequired();
+        builder.Property(p => p.CurrencyCode).HasMaxLength(10).HasDefaultValue("PKR").IsRequired();
         builder.Property(p => p.SubTotal).HasPrecision(18, 2);
         builder.Property(p => p.TaxTotal).HasPrecision(18, 2);
         builder.Property(p => p.Total).HasPrecision(18, 2);
+        builder.Property(p => p.SubTotalFc).HasPrecision(18, 2);
+        builder.Property(p => p.TaxTotalFc).HasPrecision(18, 2);
+        builder.Property(p => p.TotalFc).HasPrecision(18, 2);
         builder.Property(p => p.Remarks).HasMaxLength(500);
 
         builder.HasOne(p => p.Supplier)
@@ -51,8 +58,10 @@ public class PurchaseOrderLineConfiguration : IEntityTypeConfiguration<PurchaseO
         builder.Property(l => l.Qty).HasPrecision(18, 4);
         builder.Property(l => l.QtyBase).HasPrecision(18, 4);
         builder.Property(l => l.UnitPrice).HasPrecision(18, 4);
+        builder.Property(l => l.UnitPriceFc).HasPrecision(18, 4);
         builder.Property(l => l.TaxPercent).HasPrecision(9, 4);
         builder.Property(l => l.LineTotal).HasPrecision(18, 2);
+        builder.Property(l => l.LineTotalFc).HasPrecision(18, 2);
         builder.Property(l => l.ReceivedQtyBase).HasPrecision(18, 4);
 
         builder.HasOne(l => l.Item)
