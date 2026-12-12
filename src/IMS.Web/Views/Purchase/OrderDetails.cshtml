@@ -57,7 +57,7 @@
                 <form asp-action="OrderClose" asp-route-id="@details.Id" method="post" class="d-inline"
                       data-loading-text="Closing purchase order…"
                       data-confirm="Close this purchase order? No further goods receipts can be posted against a closed order.">
-                    <button type="submit" class="btn btn-sm btn-outline-dark" ims-permission="Purchase.Approve">
+                    <button type="submit" class="btn btn-sm btn-outline-dark" ims-permission="Purchase.Create">
                         <i class="bi bi-lock me-1"></i>Close order
                     </button>
                 </form>

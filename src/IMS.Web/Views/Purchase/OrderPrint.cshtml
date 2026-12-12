@@ -70,16 +70,6 @@
                     <span class="text-body-secondary small">Expected Delivery:</span>
                     <strong>@(details.ExpectedDate.HasValue ? details.ExpectedDate.Value.ToString("dd MMM yyyy") : "—")</strong>
                 </div>
-                @if (details.ApprovedAtUtc.HasValue)
-                {
-                    <div class="small text-body-secondary mt-1">
-                        Approved: @details.ApprovedAtUtc.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")
-                        @if (!string.IsNullOrWhiteSpace(details.ApprovedByName))
-                        {
-                            <span>by @details.ApprovedByName</span>
-                        }
-                    </div>
-                }
             </div>
         </div>
 
@@ -143,9 +133,7 @@
                 <div class="border-top pt-2 small text-body-secondary">Prepared By</div>
             </div>
             <div class="col-4 text-center">
-                <div class="border-top pt-2 small text-body-secondary">
-                    Approved By @(!string.IsNullOrWhiteSpace(details.ApprovedByName) ? $"({details.ApprovedByName})" : "")
-                </div>
+                <div class="border-top pt-2 small text-body-secondary">Authorized By</div>
             </div>
             <div class="col-4 text-center">
                 <div class="border-top pt-2 small text-body-secondary">Supplier Acknowledgement</div>

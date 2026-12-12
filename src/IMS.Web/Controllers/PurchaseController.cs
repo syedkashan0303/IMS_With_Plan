@@ -79,6 +79,7 @@ public class PurchaseController : Controller
                         "Status",
                         "status",
                         Enum.GetValues<PurchaseOrderStatus>()
+                            .Where(s => s != PurchaseOrderStatus.Draft)
                             .Select(s => new FilterOption(s.ToString(), s.DisplayName()))
                             .ToArray()),
                     new FilterSelect(
@@ -357,7 +358,7 @@ public class PurchaseController : Controller
     [HttpPost]
     [Route("Purchase/OrderClose/{id:int}")]
     [ValidateAntiForgeryToken]
-    [HasPermission(PermissionNames.PurchaseApprove)]
+    [HasPermission(PermissionNames.PurchaseCreate)]
     public async Task<IActionResult> OrderClose(int id)
     {
         try
@@ -724,53 +725,10 @@ public class PurchaseController : Controller
     [HttpGet]
     [Route("Purchase/PaymentCreate")]
     [HasPermission(PermissionNames.PaymentsManage)]
-    public async Task<IActionResult> PaymentCreate(int? supplierId)
+    public IActionResult PaymentCreate()
     {
-        SetHeader("New supplier payment");
-
-        var model = new SupplierPaymentEditorViewModel
-        {
-            SupplierId = supplierId ?? 0
-        };
-
-        return View(await BuildPaymentEditorAsync(model));
-    }
-
-    [HttpPost]
-    [Route("Purchase/PaymentCreate")]
-    [ValidateAntiForgeryToken]
-    [HasPermission(PermissionNames.PaymentsManage)]
-    public async Task<IActionResult> PaymentCreate(SupplierPaymentEditorViewModel model)
-    {
-        SetHeader("New supplier payment");
-
-        if (!ModelState.IsValid)
-        {
-            return View(await BuildPaymentEditorAsync(model));
-        }
-
-        try
-        {
-            var result = await _paymentService.CreateAsync(
-                model.SupplierId,
-                model.Date,
-                model.Amount,
-                model.Method,
-                model.RefNo,
-                model.Remarks,
-                model.Allocations
-                    .Where(a => a.GrnId > 0 && a.Amount > 0m)
-                    .Select(a => new SupplierPaymentAllocationInput(a.GrnId, a.Amount))
-                    .ToList());
-
-            TempData.ToastSuccess($"Supplier payment {result.PayNo} was saved.");
-            return RedirectToAction(nameof(PaymentDetails), new { id = result.Id });
-        }
-        catch (BusinessException exception)
-        {
-            ModelState.AddModelError(string.Empty, exception.Message);
-            return View(await BuildPaymentEditorAsync(model));
-        }
+        TempData.ToastInfo("Select a purchase order from the list to record a payment.");
+        return RedirectToAction(nameof(Payments));
     }
 
     [HttpGet]
@@ -921,24 +879,6 @@ public class PurchaseController : Controller
     }
 
     // ---------------------------------------------------------------- helpers
-
-    private async Task<SupplierPaymentEditorViewModel> BuildPaymentEditorAsync(
-        SupplierPaymentEditorViewModel model)
-    {
-        model.Suppliers = await _supplierService.GetActiveAsync();
-
-        if (model.Date == default)
-        {
-            model.Date = DateTime.Today;
-        }
-
-        if (model.SupplierId > 0)
-        {
-            model.OutstandingReceipts = await _paymentService.GetOutstandingGrnsAsync(model.SupplierId);
-        }
-
-        return model;
-    }
 
     private async Task<PurchaseOrderEditorViewModel> BuildEditorAsync(PurchaseOrderEditorViewModel model)
     {

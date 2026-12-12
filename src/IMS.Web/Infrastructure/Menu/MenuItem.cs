@@ -12,6 +12,10 @@ public sealed class MenuItem
 
     public string? Url { get; init; }
 
+    public IReadOnlyList<string> ActivePrefixes { get; init; } = Array.Empty<string>();
+
+    public bool ExactMatchOnly { get; init; }
+
     public string? Permission { get; init; }
 
     public List<MenuItem> Children { get; init; } = new();
