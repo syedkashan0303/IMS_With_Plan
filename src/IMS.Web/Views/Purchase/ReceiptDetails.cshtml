@@ -1,8 +1,6 @@
 @model GoodsReceiptDetailsViewModel
 @{
     var details = Model.Details;
-    var isPosted = details.Status == GoodsReceiptStatus.Posted;
-    var canCancel = isPosted && details.PaidAmount <= 0m;
     var statusVariant = details.Status == GoodsReceiptStatus.Posted ? "success" : "danger";
 }
 
@@ -18,17 +16,6 @@
                    class="btn btn-sm btn-outline-primary" ims-permission="Purchase.View">
                     <i class="bi bi-cart-plus me-1"></i>View @details.PoNo
                 </a>
-            }
-
-            @if (canCancel)
-            {
-                <form asp-action="ReceiptCancel" asp-route-id="@details.Id" method="post" class="d-inline"
-                      data-loading-text="Cancelling goods receipt…"
-                      data-confirm="Cancel this goods receipt? Stock will be deducted from the warehouse and PO pending quantities will be restored.">
-                    <button type="submit" class="btn btn-sm btn-outline-danger" ims-permission="Purchase.Cancel">
-                        <i class="bi bi-x-circle me-1"></i>Cancel receipt
-                    </button>
-                </form>
             }
 
             <a asp-action="Receipts" class="btn btn-sm btn-outline-secondary">

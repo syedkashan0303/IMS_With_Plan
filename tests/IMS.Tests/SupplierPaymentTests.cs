@@ -199,8 +199,6 @@ public class SupplierPaymentTests
             null,
             new[] { new PurchaseOrderLineInput(item.Id, item.BaseUomId, 10m, 100m, 0m) });
 
-        await orderService.ApproveAsync(order.Id, 42);
-
         var line = (await orderService.GetAsync(order.Id))!.Lines.Single();
 
         var first = await receiptService.PostFromPoAsync(

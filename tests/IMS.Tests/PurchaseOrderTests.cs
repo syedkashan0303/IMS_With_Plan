@@ -47,7 +47,7 @@ public class PurchaseOrderTests
         var details = await service.GetAsync(created.Id);
 
         Assert.NotNull(details);
-        Assert.Equal(PurchaseOrderStatus.Draft, details!.Status);
+        Assert.Equal(PurchaseOrderStatus.Approved, details!.Status);
         Assert.Equal(supplier.Name, details.Supplier);
         Assert.Equal(3600m, details.SubTotal);
         Assert.Equal(648m, details.TaxTotal);
@@ -83,6 +83,7 @@ public class PurchaseOrderTests
                 new[] { new PurchaseOrderLineInput(item.Id, item.BaseUomId, 5m, 100m, 0m) });
 
             var order = await db.PurchaseOrders.SingleAsync(p => p.Id == created.Id);
+            order.Status = PurchaseOrderStatus.Draft;
             order.CreatedByUserId = 7;
             await db.SaveChangesAsync();
 
@@ -106,6 +107,7 @@ public class PurchaseOrderTests
                 new[] { new PurchaseOrderLineInput(item.Id, item.BaseUomId, 2m, 100m, 0m) });
 
             var secondOrder = await db.PurchaseOrders.SingleAsync(p => p.Id == second.Id);
+            secondOrder.Status = PurchaseOrderStatus.Draft;
             secondOrder.CreatedByUserId = 7;
             await db.SaveChangesAsync();
 
@@ -147,7 +149,9 @@ public class PurchaseOrderTests
         Assert.Equal(7m, Assert.Single(updated!.Lines).Qty);
         Assert.Equal(350m, updated.Total);
 
-        await service.ApproveAsync(created.Id, 99);
+        await service.CancelAsync(created.Id);
+
+        Assert.Equal(PurchaseOrderStatus.Cancelled, (await service.GetAsync(created.Id))!.Status);
 
         await Assert.ThrowsAsync<BusinessException>(() => service.UpdateAsync(
             created.Id,
@@ -156,10 +160,6 @@ public class PurchaseOrderTests
             null,
             null,
             new[] { new PurchaseOrderLineInput(item.Id, item.BaseUomId, 1m, 50m, 0m) }));
-
-        await service.CancelAsync(created.Id);
-
-        Assert.Equal(PurchaseOrderStatus.Cancelled, (await service.GetAsync(created.Id))!.Status);
 
         await Assert.ThrowsAsync<BusinessException>(() => service.CancelAsync(created.Id));
     }
@@ -191,8 +191,6 @@ public class PurchaseOrderTests
                 new PurchaseOrderLineInput(item3.Id, item3.BaseUomId, 20m, 100m, 0m),
                 new PurchaseOrderLineInput(item4.Id, item4.BaseUomId, 100m, 10m, 0m)
             });
-
-        await poService.ApproveAsync(po.Id, 42);
 
         var beforeReceive = await poService.GetAsync(po.Id);
         Assert.NotNull(beforeReceive);
@@ -307,7 +305,6 @@ public class PurchaseOrderTests
             null,
             new[] { new PurchaseOrderLineInput(item.Id, item.BaseUomId, 100m, 200m, 0m) });
 
-        await poService.ApproveAsync(po.Id, 99);
         var poLineId = Assert.Single((await poService.GetAsync(po.Id))!.Lines).Id;
 
         // Default tolerance is 5%, so 106 (> 105) is rejected.
@@ -386,7 +383,6 @@ public class PurchaseOrderTests
         Assert.Equal(2000m, poDetails.TotalFc);
         Assert.Equal(560000m, poDetails.Total);
 
-        await poService.ApproveAsync(po.Id, 99);
         var poLineId = Assert.Single(poDetails.Lines).Id;
 
         // Receive 1000 kg with PKR 560,000 goods value + 2 expense lines (40,000 + 20,000 = 60,000)
@@ -523,8 +519,6 @@ public class PurchaseOrderTests
                 new PurchaseOrderLineInput(item1.Id, item1.BaseUomId, 10m, 25m, 0m),
                 new PurchaseOrderLineInput(item2.Id, item2.BaseUomId, 4m, 50m, 0m)
             });
-
-        await poService.ApproveAsync(po.Id, 42);
 
         var lines = (await poService.GetAsync(po.Id))!.Lines;
 

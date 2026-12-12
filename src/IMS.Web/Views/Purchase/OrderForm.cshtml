@@ -111,21 +111,18 @@
                     <tbody id="po-lines"></tbody>
                     <tfoot class="table-light">
                         <tr>
-                            <th colspan="6" class="text-end po-foot-label">Subtotal</th>
-                            <th class="text-end" id="po-subtotal">0.00</th>
-                            <th class="text-end po-pkr-col d-none" id="po-subtotal-pkr">0.00</th>
+                            <th colspan="6" class="text-end po-foot-label">Subtotal (PKR)</th>
+                            <th class="text-end" id="po-subtotal-pkr">0.00</th>
                             <th></th>
                         </tr>
                         <tr>
-                            <th colspan="6" class="text-end po-foot-label">Tax</th>
-                            <th class="text-end" id="po-tax">0.00</th>
-                            <th class="text-end po-pkr-col d-none" id="po-tax-pkr">0.00</th>
+                            <th colspan="6" class="text-end po-foot-label">Tax (PKR)</th>
+                            <th class="text-end" id="po-tax-pkr">0.00</th>
                             <th></th>
                         </tr>
                         <tr>
-                            <th colspan="6" class="text-end po-foot-label">Total</th>
-                            <th class="text-end" id="po-total">0.00</th>
-                            <th class="text-end po-pkr-col d-none" id="po-total-pkr-foot">0.00</th>
+                            <th colspan="6" class="text-end po-foot-label">Total (PKR)</th>
+                            <th class="text-end" id="po-total-pkr-foot">0.00</th>
                             <th></th>
                         </tr>
                     </tfoot>
@@ -139,7 +136,7 @@
             <div class="ms-auto d-flex gap-2">
                 <a asp-action="Orders" class="btn btn-outline-secondary">Cancel</a>
                 <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save me-1"></i>Save draft
+                    <i class="bi bi-save me-1"></i>Save purchase order
                 </button>
             </div>
         </div>
@@ -343,10 +340,6 @@
                     taxPkr += lineTotalPkr * tPct / 100;
                 });
 
-                document.getElementById('po-subtotal').textContent = subtotal.toFixed(2);
-                document.getElementById('po-tax').textContent = tax.toFixed(2);
-                document.getElementById('po-total').textContent = (subtotal + tax).toFixed(2);
-
                 var subPkrEl = document.getElementById('po-subtotal-pkr');
                 var taxPkrEl = document.getElementById('po-tax-pkr');
                 var totPkrEl = document.getElementById('po-total-pkr-foot');
@@ -447,7 +440,7 @@
                 });
 
                 document.querySelectorAll('.po-foot-label').forEach(function (el) {
-                    el.setAttribute('colspan', foreign ? '7' : '6');
+                    el.setAttribute('colspan', foreign ? '8' : '6');
                 });
             }
 

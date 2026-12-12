@@ -259,7 +259,7 @@ public class PurchaseOrderService : IPurchaseOrderService
                 SupplierId = supplierId,
                 OrderDate = orderDate.Date,
                 ExpectedDate = expectedDate?.Date,
-                Status = PurchaseOrderStatus.Draft,
+                Status = PurchaseOrderStatus.Approved,
                 OrderScope = orderScope,
                 Country = normCountry,
                 CurrencyCode = normCurrency,
@@ -311,9 +311,20 @@ public class PurchaseOrderService : IPurchaseOrderService
             throw new BusinessException("The purchase order was not found.");
         }
 
-        if (order.Status != PurchaseOrderStatus.Draft)
+        if (order.Status is not (PurchaseOrderStatus.Draft or PurchaseOrderStatus.Approved))
         {
-            throw new BusinessException("Only a draft purchase order can be edited.");
+            throw new BusinessException("Only an unreceived purchase order can be edited.");
+        }
+
+        var hasReceipts = await _dbContext.GoodsReceipts
+            .AnyAsync(
+                g => g.PoId == order.Id && g.Status != GoodsReceiptStatus.Cancelled,
+                cancellationToken);
+
+        if (hasReceipts)
+        {
+            throw new BusinessException(
+                "This purchase order has goods receipts and can no longer be edited.");
         }
 
         await EnsureActiveSupplierAsync(supplierId, cancellationToken);

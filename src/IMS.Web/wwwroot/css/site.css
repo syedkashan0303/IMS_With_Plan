@@ -40,6 +40,28 @@
     box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
 }
 
+.select2-dropdown {
+    background-color: var(--bs-body-bg);
+    border-color: var(--bs-border-color);
+    color: var(--bs-body-color);
+}
+
+.select2-container--default .select2-search--dropdown .select2-search__field {
+    background-color: var(--bs-body-bg);
+    border-color: var(--bs-border-color);
+    color: var(--bs-body-color);
+}
+
+.select2-container--default .select2-results__option--highlighted.select2-results__option--selectable {
+    background-color: var(--bs-primary);
+    color: #fff;
+}
+
+.select2-container--default .select2-results__option--selected {
+    background-color: var(--bs-tertiary-bg);
+    color: var(--bs-body-color);
+}
+
 /* Role / permission tree */
 .ims-permission-group {
     padding: 0.5rem 0;
@@ -74,8 +96,26 @@
 }
 
 .dataTables_wrapper .dataTables_processing {
-    background: rgba(255, 255, 255, 0.85);
-    border: 0;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    border: 1px solid var(--bs-border-color-translucent);
+}
+
+/* Adapt light utility classes used in table headers/footers when dark theme is active. */
+[data-bs-theme="dark"] .table-light {
+    --bs-table-color: var(--bs-body-color);
+    --bs-table-bg: var(--bs-tertiary-bg);
+    --bs-table-border-color: var(--bs-border-color);
+    --bs-table-striped-bg: var(--bs-secondary-bg);
+    --bs-table-striped-color: var(--bs-body-color);
+    --bs-table-hover-bg: var(--bs-secondary-bg);
+    --bs-table-hover-color: var(--bs-body-color);
+    color: var(--bs-body-color);
+}
+
+[data-bs-theme="dark"] .bg-light {
+    background-color: var(--bs-tertiary-bg) !important;
+    color: var(--bs-body-color) !important;
 }
 
 /* Global request loader: a top progress bar plus a delayed blocking overlay. */

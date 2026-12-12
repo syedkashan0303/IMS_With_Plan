@@ -191,9 +191,11 @@ public class PurchaseController : Controller
             return NotFound();
         }
 
-        if (details.Status != PurchaseOrderStatus.Draft)
+        var hasActiveReceipts = details.ReceiptList.Any(r => r.Status != GoodsReceiptStatus.Cancelled);
+
+        if (details.Status is not (PurchaseOrderStatus.Draft or PurchaseOrderStatus.Approved) || hasActiveReceipts)
         {
-            TempData.ToastError("Only a draft purchase order can be edited.");
+            TempData.ToastError("Only an unreceived purchase order can be edited.");
             return RedirectToAction(nameof(OrderDetails), new { id });
         }
 

@@ -982,7 +982,49 @@
         window.imsResetLoading = reset;
     }
 
+    function initThemeToggle() {
+        var toggle = document.getElementById('ims-theme-toggle');
+        var icon = document.getElementById('ims-theme-icon');
+        var label = document.getElementById('ims-theme-label');
+
+        function currentTheme() {
+            return document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light';
+        }
+
+        function applyTheme(theme) {
+            var next = theme === 'dark' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-bs-theme', next);
+
+            try {
+                localStorage.setItem('ims-theme', next);
+            } catch (e) { }
+
+            if (icon) {
+                icon.className = next === 'dark' ? 'bi bi-sun' : 'bi bi-moon-stars';
+            }
+
+            if (label) {
+                label.textContent = next === 'dark' ? 'Light' : 'Dark';
+            }
+
+            if (toggle) {
+                var title = next === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+                toggle.setAttribute('title', title);
+                toggle.setAttribute('aria-label', title);
+            }
+        }
+
+        applyTheme(currentTheme());
+
+        if (toggle) {
+            toggle.addEventListener('click', function () {
+                applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+            });
+        }
+    }
+
     function init() {
+        initThemeToggle();
         initToasts();
         initConfirmations();
         initRequestLoader();

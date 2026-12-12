@@ -249,24 +249,13 @@ else
                         </tbody>
                         <tfoot class="table-light">
                             <tr>
-                                <th colspan="9" class="text-end">Receipt subtotal (@(prep.CurrencyCode))</th>
+                                <th colspan="9" class="text-end">Goods subtotal (@(prep.CurrencyCode))</th>
                                 <th class="text-end" id="grn-subtotal">0.00</th>
-                                <th></th>
+                                <th class="text-center" rowspan="2" id="grn-po-outcome"></th>
                             </tr>
                             <tr>
                                 <th colspan="9" class="text-end">Tax (@(prep.CurrencyCode))</th>
                                 <th class="text-end" id="grn-tax">0.00</th>
-                                <th></th>
-                            </tr>
-                            <tr>
-                                <th colspan="9" class="text-end">Extra expenses (PKR)</th>
-                                <th class="text-end" id="grn-charges">0.00</th>
-                                <th></th>
-                            </tr>
-                            <tr>
-                                <th colspan="9" class="text-end">Receipt total (PKR)</th>
-                                <th class="text-end" id="grn-total">0.00</th>
-                                <th class="text-center" id="grn-po-outcome"></th>
                             </tr>
                         </tfoot>
                     </table>
@@ -310,11 +299,36 @@ else
                     </table>
                 </div>
             </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title mb-0"><i class="bi bi-calculator me-2"></i>Receipt summary</h3>
+            </div>
+            <div class="card-body">
+                <div class="row align-items-center g-3">
+                    <div class="col-lg-7">
+                        <div class="text-body-secondary small">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Over-receipt tolerance: <strong>@prep.TolerancePercent.ToString("0.##")%</strong>.
+                            Extra expenses are distributed across received items by value into their landed cost.
+                        </div>
+                    </div>
+                    <div class="col-lg-5">
+                        <dl class="row mb-0">
+                            <dt class="col-7 text-body-secondary fw-normal">Goods total (PKR)</dt>
+                            <dd class="col-5 text-end fw-semibold" id="grn-goods-summary">0.00</dd>
+
+                            <dt class="col-7 text-body-secondary fw-normal">Extra expenses (PKR)</dt>
+                            <dd class="col-5 text-end fw-semibold" id="grn-charges">0.00</dd>
+
+                            <dt class="col-7 border-top pt-2 mt-1">Receipt total (PKR)</dt>
+                            <dd class="col-5 text-end fw-bold fs-5 border-top pt-2 mt-1 mb-0" id="grn-total">0.00</dd>
+                        </dl>
+                    </div>
+                </div>
+            </div>
             <div class="card-footer d-flex flex-wrap align-items-center gap-2">
-                <span class="text-body-secondary small">
-                    Over-receipt tolerance: <strong>@prep.TolerancePercent.ToString("0.##")%</strong>.
-                    Extra expenses are distributed across received items by value into their landed cost.
-                </span>
                 <div class="ms-auto d-flex gap-2">
                     <a asp-action="OrderDetails" asp-route-id="@prep.PoId" class="btn btn-outline-secondary">Cancel</a>
                     <button type="submit" class="btn btn-success">
@@ -571,6 +585,8 @@ else
 
                     document.getElementById('grn-subtotal').textContent = subtotal.toFixed(2);
                     document.getElementById('grn-tax').textContent = tax.toFixed(2);
+                    var goodsSummaryEl = document.getElementById('grn-goods-summary');
+                    if (goodsSummaryEl) goodsSummaryEl.textContent = goodsPkr.toFixed(2);
                     document.getElementById('grn-charges').textContent = charges.toFixed(2);
                     var expTotalEl = document.getElementById('grn-expenses-total');
                     if (expTotalEl) expTotalEl.textContent = charges.toFixed(2);

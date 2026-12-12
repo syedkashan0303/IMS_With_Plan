@@ -1,17 +1,26 @@
 @using IMS.Web.Infrastructure
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="light">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="ims-user-id" content="@(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty)" />
     <title>@ViewData["Title"] · Button IMS</title>
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('ims-theme');
+                var theme = saved === 'dark' || saved === 'light' ? saved : 'light';
+                document.documentElement.setAttribute('data-bs-theme', theme);
+            } catch (e) { }
+        })();
+    </script>
     <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/lib/adminlte/css/adminlte.min.css" />
     <link rel="stylesheet" href="~/lib/datatables/dataTables.bootstrap5.min.css" />
     <link rel="stylesheet" href="~/lib/select2/select2.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
@@ -29,7 +38,17 @@
                     <a asp-controller="Dashboard" asp-action="Index" class="nav-link">Home</a>
                 </li>
             </ul>
-            <ul class="navbar-nav ms-auto">
+            <ul class="navbar-nav ms-auto align-items-center">
+                <li class="nav-item">
+                    <button type="button"
+                            class="nav-link btn btn-link border-0 d-flex align-items-center gap-1 px-2"
+                            id="ims-theme-toggle"
+                            aria-label="Toggle color theme"
+                            title="Switch to dark mode">
+                        <i class="bi bi-moon-stars" id="ims-theme-icon" aria-hidden="true"></i>
+                        <span class="d-none d-lg-inline small" id="ims-theme-label">Dark</span>
+                    </button>
+                </li>
                 <li class="nav-item d-none d-md-flex align-items-center">
                     <span class="nav-link text-body-secondary small">@DateTime.Now.ToString("dd MMM yyyy")</span>
                 </li>
@@ -62,7 +81,7 @@
         </div>
     </nav>
 
-    <aside class="app-sidebar bg-body-secondary shadow" data-bs-theme="dark">
+    <aside class="app-sidebar bg-body-secondary shadow">
         <div class="sidebar-brand">
             <a asp-controller="Dashboard" asp-action="Index" class="brand-link">
                 <i class="bi bi-grid-3x3-gap-fill brand-image opacity-75 fs-4"></i>
@@ -119,7 +138,7 @@
 <script src="~/lib/datatables/dataTables.bootstrap5.min.js"></script>
 <script src="~/lib/select2/select2.min.js"></script>
 <script src="~/lib/sweetalert2/sweetalert2.all.min.js"></script>
-<script src="~/js/site.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

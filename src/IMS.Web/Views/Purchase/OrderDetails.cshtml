@@ -1,10 +1,10 @@
 @model PurchaseOrderDetailsViewModel
 @{
     var details = Model.Details;
-    var isDraft = details.Status == PurchaseOrderStatus.Draft;
     var canReceive = details.Status is PurchaseOrderStatus.Approved or PurchaseOrderStatus.PartiallyReceived;
     var canClose = details.Status is PurchaseOrderStatus.PartiallyReceived or PurchaseOrderStatus.Received;
     var hasActiveReceipts = details.ReceiptList.Any(r => r.Status != GoodsReceiptStatus.Cancelled);
+    var canEdit = details.Status is PurchaseOrderStatus.Draft or PurchaseOrderStatus.Approved && !hasActiveReceipts;
     var canCancel = details.Status is PurchaseOrderStatus.Draft or PurchaseOrderStatus.Approved && !hasActiveReceipts;
 
     var receivedLineCount = details.Lines.Count(l => l.LineStatus == "Received");
@@ -45,19 +45,12 @@
                 </a>
             }
 
-            @if (isDraft)
+            @if (canEdit)
             {
                 <a asp-action="OrderEdit" asp-route-id="@details.Id"
                    class="btn btn-sm btn-outline-primary" ims-permission="Purchase.Create">
                     <i class="bi bi-pencil me-1"></i>Edit
                 </a>
-                <form asp-action="OrderApprove" asp-route-id="@details.Id" method="post" class="d-inline"
-                      data-loading-text="Approving purchase order…"
-                      data-confirm="Approve this purchase order? It cannot be edited afterwards.">
-                    <button type="submit" class="btn btn-sm btn-primary" ims-permission="Purchase.Approve">
-                        <i class="bi bi-check-lg me-1"></i>Approve
-                    </button>
-                </form>
             }
 
             @if (canClose)
@@ -294,36 +287,18 @@
                     }
                 </tbody>
                 <tfoot class="table-light">
-                    @if (!string.Equals(details.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase))
-                    {
-                        <tr>
-                            <th colspan="@(showLineReceive ? 10 : 9)" class="text-end">Subtotal (@details.CurrencyCode / PKR)</th>
-                            <th class="text-end">@details.SubTotalFc.ToString("0.00") @details.CurrencyCode · @details.SubTotal.ToString("0.00") PKR</th>
-                        </tr>
-                        <tr>
-                            <th colspan="@(showLineReceive ? 10 : 9)" class="text-end">Tax (@details.CurrencyCode / PKR)</th>
-                            <th class="text-end">@details.TaxTotalFc.ToString("0.00") @details.CurrencyCode · @details.TaxTotal.ToString("0.00") PKR</th>
-                        </tr>
-                        <tr>
-                            <th colspan="@(showLineReceive ? 10 : 9)" class="text-end">Total (@details.CurrencyCode / PKR)</th>
-                            <th class="text-end">@details.TotalFc.ToString("0.00") @details.CurrencyCode · @details.Total.ToString("0.00") PKR</th>
-                        </tr>
-                    }
-                    else
-                    {
-                        <tr>
-                            <th colspan="@(showLineReceive ? 10 : 9)" class="text-end">Subtotal (PKR)</th>
-                            <th class="text-end">@details.SubTotal.ToString("0.00")</th>
-                        </tr>
-                        <tr>
-                            <th colspan="@(showLineReceive ? 10 : 9)" class="text-end">Tax (PKR)</th>
-                            <th class="text-end">@details.TaxTotal.ToString("0.00")</th>
-                        </tr>
-                        <tr>
-                            <th colspan="@(showLineReceive ? 10 : 9)" class="text-end">Total (PKR)</th>
-                            <th class="text-end">@details.Total.ToString("0.00")</th>
-                        </tr>
-                    }
+                    <tr>
+                        <th colspan="@(showLineReceive ? 10 : 9)" class="text-end">Subtotal (PKR)</th>
+                        <th class="text-end">@details.SubTotal.ToString("0.00")</th>
+                    </tr>
+                    <tr>
+                        <th colspan="@(showLineReceive ? 10 : 9)" class="text-end">Tax (PKR)</th>
+                        <th class="text-end">@details.TaxTotal.ToString("0.00")</th>
+                    </tr>
+                    <tr>
+                        <th colspan="@(showLineReceive ? 10 : 9)" class="text-end">Total (PKR)</th>
+                        <th class="text-end">@details.Total.ToString("0.00")</th>
+                    </tr>
                 </tfoot>
             </table>
         </div>
