@@ -31,6 +31,7 @@ public class GoodsReceiptExpenseConfiguration : IEntityTypeConfiguration<GoodsRe
         builder.Property(e => e.PartyName).HasMaxLength(150);
         builder.Property(e => e.BillNo).HasMaxLength(50);
         builder.Property(e => e.Amount).HasPrecision(18, 2);
+        builder.Property(e => e.AddToSupplierPayment).HasDefaultValue(false);
         builder.Property(e => e.Remarks).HasMaxLength(300);
 
         builder.HasOne(e => e.ExpenseType)

@@ -78,6 +78,10 @@ public sealed class PurchaseOrderDetailsViewModel
 
     /// <summary>Warehouses offered for one-click line receiving; empty when the order cannot receive.</summary>
     public IReadOnlyList<Warehouse> Warehouses { get; init; } = Array.Empty<Warehouse>();
+
+    public int? PoPaymentId { get; init; }
+
+    public SupplierPaymentStatus? PaymentStatus { get; init; }
 }
 
 public sealed class PurchaseOrderPrintViewModel
@@ -136,6 +140,8 @@ public sealed class PurchaseOrderReceiveExpenseViewModel
     public string? BillNo { get; set; }
 
     public decimal Amount { get; set; }
+
+    public bool AddToSupplierPayment { get; set; }
 
     public string? Remarks { get; set; }
 }
@@ -208,6 +214,29 @@ public sealed class SupplierPaymentAllocationEditViewModel
 public sealed class SupplierPaymentDetailsViewModel
 {
     public SupplierPaymentDetails Details { get; init; } = null!;
+}
+
+public sealed class PurchaseOrderPaymentDetailsViewModel
+{
+    public PurchaseOrderPaymentDetails Details { get; init; } = null!;
+
+    public AddPoPaymentInstallmentInput NewPayment { get; set; } = new();
+}
+
+public sealed class AddPoPaymentInstallmentInput
+{
+    public DateTime Date { get; set; } = DateTime.Today;
+
+    [Range(0.01, 1000000000d, ErrorMessage = "The payment amount must be more than zero and not more than 1,000,000,000.")]
+    public decimal Amount { get; set; }
+
+    public PaymentMethod Method { get; set; } = PaymentMethod.Cash;
+
+    [StringLength(50, ErrorMessage = "Reference cannot be longer than 50 characters.")]
+    public string? RefNo { get; set; }
+
+    [StringLength(500, ErrorMessage = "Remarks cannot be longer than 500 characters.")]
+    public string? Remarks { get; set; }
 }
 
 /// <summary>Supplier ledger with opening, running and closing payable.</summary>

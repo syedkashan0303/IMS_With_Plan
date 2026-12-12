@@ -284,6 +284,7 @@ else
                                 <th scope="col" style="width: 200px;">Party / vendor</th>
                                 <th scope="col" style="width: 140px;">Bill / ref no.</th>
                                 <th scope="col" class="text-end" style="width: 145px;">Amount (PKR)</th>
+                                <th scope="col" class="text-center" style="width: 140px;">Add to PO Payment</th>
                                 <th scope="col">Remarks</th>
                                 <th scope="col" style="width: 50px;"></th>
                             </tr>
@@ -293,7 +294,7 @@ else
                             <tr>
                                 <th colspan="3" class="text-end">Total extra expenses (PKR)</th>
                                 <th class="text-end" id="grn-expenses-total">0.00</th>
-                                <th colspan="2"></th>
+                                <th colspan="3"></th>
                             </tr>
                         </tfoot>
                     </table>
@@ -345,6 +346,10 @@ else
             <td><input type="text" maxlength="150" class="form-control form-control-sm exp-party" placeholder="Transporter / Agent..." /></td>
             <td><input type="text" maxlength="50" class="form-control form-control-sm exp-bill" placeholder="Bill #..." /></td>
             <td><input type="number" min="0" step="0.01" inputmode="decimal" class="form-control form-control-sm text-end exp-amount" /></td>
+            <td class="text-center">
+                <input type="checkbox" class="form-check-input exp-add-supplier" value="true"
+                       title="Check if this expense is from the supplier side and should be added to the PO payment" />
+            </td>
             <td><input type="text" maxlength="300" class="form-control form-control-sm exp-remarks" placeholder="Optional note..." /></td>
             <td class="text-end">
                 <button type="button" class="btn btn-sm btn-outline-danger exp-remove" title="Remove expense">
@@ -421,6 +426,7 @@ else
                         row.querySelector('.exp-party').name = 'Expenses[' + index + '].PartyName';
                         row.querySelector('.exp-bill').name = 'Expenses[' + index + '].BillNo';
                         row.querySelector('.exp-amount').name = 'Expenses[' + index + '].Amount';
+                        row.querySelector('.exp-add-supplier').name = 'Expenses[' + index + '].AddToSupplierPayment';
                         row.querySelector('.exp-remarks').name = 'Expenses[' + index + '].Remarks';
                     });
                 }
@@ -432,6 +438,7 @@ else
                     row.querySelector('.exp-party').value = exp && exp.partyName ? exp.partyName : '';
                     row.querySelector('.exp-bill').value = exp && exp.billNo ? exp.billNo : '';
                     row.querySelector('.exp-amount').value = exp && exp.amount > 0 ? exp.amount : '';
+                    row.querySelector('.exp-add-supplier').checked = !!(exp && exp.addToSupplierPayment);
                     row.querySelector('.exp-remarks').value = exp && exp.remarks ? exp.remarks : '';
 
                     row.querySelector('.exp-remove').addEventListener('click', function () {

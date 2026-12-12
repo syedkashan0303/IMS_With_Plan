@@ -22,5 +22,8 @@ public class GoodsReceiptExpense : BaseEntity
 
     public decimal Amount { get; set; }
 
+    /// <summary>When true, this expense is added to the supplier's PO payment payable.</summary>
+    public bool AddToSupplierPayment { get; set; }
+
     public string? Remarks { get; set; }
 }

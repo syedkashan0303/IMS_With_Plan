@@ -86,4 +86,13 @@ public static class EnumDisplayNames
         PaymentMethod.Online => "Online",
         _ => method.ToString()
     };
+
+    public static string DisplayName(this SupplierPaymentStatus status) => status switch
+    {
+        SupplierPaymentStatus.Pending => "Pending",
+        SupplierPaymentStatus.PartiallyPaid => "Partially paid",
+        SupplierPaymentStatus.Paid => "Paid",
+        SupplierPaymentStatus.Cancelled => "Cancelled",
+        _ => status.ToString()
+    };
 }

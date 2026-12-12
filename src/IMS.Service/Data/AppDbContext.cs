@@ -100,6 +100,8 @@ public class AppDbContext : IdentityDbContext<User, Role, int>
 
     public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
 
+    public DbSet<PurchaseOrderPayment> PurchaseOrderPayments => Set<PurchaseOrderPayment>();
+
     public DbSet<SupplierPaymentAllocation> SupplierPaymentAllocations => Set<SupplierPaymentAllocation>();
 
     public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();

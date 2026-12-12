@@ -271,6 +271,19 @@ public class PurchaseOrderService : IPurchaseOrderService
 
             _dbContext.PurchaseOrders.Add(order);
             await _dbContext.SaveChangesAsync(cancellationToken);
+
+            _dbContext.PurchaseOrderPayments.Add(new PurchaseOrderPayment
+            {
+                PoId = order.Id,
+                SupplierId = order.SupplierId,
+                OrderAmount = order.Total,
+                SupplierExpenseAmount = 0m,
+                TotalAmount = order.Total,
+                PaidAmount = 0m,
+                Status = SupplierPaymentStatus.Pending
+            });
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
             return new PurchaseOrderResult(order.Id, poNo);
@@ -311,20 +324,9 @@ public class PurchaseOrderService : IPurchaseOrderService
             throw new BusinessException("The purchase order was not found.");
         }
 
-        if (order.Status is not (PurchaseOrderStatus.Draft or PurchaseOrderStatus.Approved))
+        if (order.Status != PurchaseOrderStatus.Draft)
         {
-            throw new BusinessException("Only an unreceived purchase order can be edited.");
-        }
-
-        var hasReceipts = await _dbContext.GoodsReceipts
-            .AnyAsync(
-                g => g.PoId == order.Id && g.Status != GoodsReceiptStatus.Cancelled,
-                cancellationToken);
-
-        if (hasReceipts)
-        {
-            throw new BusinessException(
-                "This purchase order has goods receipts and can no longer be edited.");
+            throw new BusinessException("Once created, a purchase order cannot be edited.");
         }
 
         await EnsureActiveSupplierAsync(supplierId, cancellationToken);
@@ -412,7 +414,21 @@ public class PurchaseOrderService : IPurchaseOrderService
                 "This purchase order has goods receipts. Cancel or reverse those receipts first.");
         }
 
+        var poPayment = await _dbContext.PurchaseOrderPayments
+            .FirstOrDefaultAsync(p => p.PoId == order.Id, cancellationToken);
+
+        if (poPayment is not null && poPayment.PaidAmount > 0m)
+        {
+            throw new BusinessException(
+                "This purchase order has supplier payments recorded against it. Cancel those payments first.");
+        }
+
         order.Status = PurchaseOrderStatus.Cancelled;
+
+        if (poPayment is not null && poPayment.Status != SupplierPaymentStatus.Cancelled)
+        {
+            poPayment.Status = SupplierPaymentStatus.Cancelled;
+        }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
     }

@@ -214,6 +214,9 @@
         invoiceCount: formatQty,
         dueDate: formatDate,
         paidAmount: formatMoney,
+        totalAmount: formatMoney,
+        remainingAmount: formatMoney,
+        installmentCount: formatQty,
         outstanding: formatMoney,
         qtyOnHand: formatQty,
         outputQtyBase: formatQty,
@@ -249,7 +252,9 @@
                 Paid: 'success',
                 Unpaid: 'warning',
                 Partial: 'warning',
-                'Partially paid': 'warning',
+                'Partially paid': 'info',
+                PartiallyPaid: 'info',
+                Pending: 'warning',
                 Planned: 'secondary',
                 Released: 'primary',
                 InProgress: 'warning',
@@ -258,6 +263,9 @@
             };
 
             return badge(data, variants[data] || 'secondary');
+        },
+        statusName: function (data) {
+            return renderers.status(data);
         },
         bomCode: function (data) {
             return '<span class="fw-semibold">' + escapeHtml(data) + '</span>';
@@ -307,8 +315,12 @@
                 return '';
             }
 
-            return '<a class="btn btn-sm btn-outline-secondary" title="View supplier payment" href="' +
-                escapeHtml(u.paymentDetailsUrl) + '/' + row.id + '"><i class="bi bi-eye"></i></a>';
+            var canPay = row && row.remainingAmount > 0 && row.statusName !== 'Cancelled';
+            var label = canPay ? 'Pay / View' : 'View';
+            var cls = canPay ? 'btn btn-sm btn-outline-primary' : 'btn btn-sm btn-outline-secondary';
+
+            return '<a class="' + cls + '" title="View PO payment & history" href="' +
+                escapeHtml(u.paymentDetailsUrl) + '/' + row.id + '"><i class="bi bi-eye me-1"></i>' + label + '</a>';
         },
         soNo: function (data) {
             return '<span class="fw-semibold">' + escapeHtml(data) + '</span>';
@@ -346,6 +358,9 @@
             };
 
             return badge(data, variants[data] || 'secondary');
+        },
+        statusName: function (data) {
+            return renderers.status(data);
         },
         invActions: function (data, type, row) {
             var u = urls();
@@ -1045,7 +1060,32 @@
         });
     };
 
+    function normalizeDecimalInputStep(input) {
+        if (!input || input.tagName !== 'INPUT' || input.type !== 'number') {
+            return false;
+        }
+
+        var stepAttr = (input.getAttribute('step') || '').trim();
+        if (stepAttr.indexOf('.') !== -1) {
+            input.dataset.decimalStep = '1';
+            input.setAttribute('step', 'any');
+            return true;
+        }
+
+        return input.dataset.decimalStep === '1' || stepAttr === 'any';
+    }
+
     function initDecimalArrowStep() {
+        document.querySelectorAll('input[type="number"][step*="."]').forEach(normalizeDecimalInputStep);
+
+        document.addEventListener('pointerdown', function (event) {
+            normalizeDecimalInputStep(event.target);
+        }, true);
+
+        document.addEventListener('focusin', function (event) {
+            normalizeDecimalInputStep(event.target);
+        }, true);
+
         document.addEventListener('keydown', function (event) {
             if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
                 return;
@@ -1056,9 +1096,7 @@
                 return;
             }
 
-            var stepAttr = (target.getAttribute('step') || '').trim();
-            var isDecimalStep = stepAttr === 'any' || stepAttr.indexOf('.') !== -1;
-            if (!isDecimalStep) {
+            if (!normalizeDecimalInputStep(target)) {
                 return;
             }
 

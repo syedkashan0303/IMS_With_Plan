@@ -13,6 +13,11 @@ public class SupplierPayment : BaseEntity
 
     public Supplier? Supplier { get; set; }
 
+    /// <summary>Parent PO payable when this installment belongs to a purchase order payment.</summary>
+    public int? PoPaymentId { get; set; }
+
+    public PurchaseOrderPayment? PoPayment { get; set; }
+
     public DateTime Date { get; set; }
 
     public decimal Amount { get; set; }

@@ -4,7 +4,6 @@
     var canReceive = details.Status is PurchaseOrderStatus.Approved or PurchaseOrderStatus.PartiallyReceived;
     var canClose = details.Status is PurchaseOrderStatus.PartiallyReceived or PurchaseOrderStatus.Received;
     var hasActiveReceipts = details.ReceiptList.Any(r => r.Status != GoodsReceiptStatus.Cancelled);
-    var canEdit = details.Status is PurchaseOrderStatus.Draft or PurchaseOrderStatus.Approved && !hasActiveReceipts;
     var canCancel = details.Status is PurchaseOrderStatus.Draft or PurchaseOrderStatus.Approved && !hasActiveReceipts;
 
     var receivedLineCount = details.Lines.Count(l => l.LineStatus == "Received");
@@ -45,11 +44,11 @@
                 </a>
             }
 
-            @if (canEdit)
+            @if (Model.PoPaymentId.HasValue)
             {
-                <a asp-action="OrderEdit" asp-route-id="@details.Id"
-                   class="btn btn-sm btn-outline-primary" ims-permission="Purchase.Create">
-                    <i class="bi bi-pencil me-1"></i>Edit
+                <a asp-action="PaymentDetails" asp-route-id="@Model.PoPaymentId.Value"
+                   class="btn btn-sm btn-outline-primary" ims-permission="Payments.Manage">
+                    <i class="bi bi-cash-coin me-1"></i>Payment (@(Model.PaymentStatus?.DisplayName() ?? "Pending"))
                 </a>
             }
 

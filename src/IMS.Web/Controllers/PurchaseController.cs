@@ -191,11 +191,9 @@ public class PurchaseController : Controller
             return NotFound();
         }
 
-        var hasActiveReceipts = details.ReceiptList.Any(r => r.Status != GoodsReceiptStatus.Cancelled);
-
-        if (details.Status is not (PurchaseOrderStatus.Draft or PurchaseOrderStatus.Approved) || hasActiveReceipts)
+        if (details.Status != PurchaseOrderStatus.Draft)
         {
-            TempData.ToastError("Only an unreceived purchase order can be edited.");
+            TempData.ToastError("Once created, a purchase order cannot be edited.");
             return RedirectToAction(nameof(OrderDetails), new { id });
         }
 
@@ -291,13 +289,17 @@ public class PurchaseController : Controller
                               && await _permissionService.AuthorizeAsync(
                                   userId, PermissionNames.PurchaseReceive);
 
+        var poPayment = await _paymentService.GetOrderPaymentByPoIdAsync(id);
+
         return View(new PurchaseOrderDetailsViewModel
         {
             Details = details,
             CanReceiveLines = canReceiveLines,
             Warehouses = canReceiveLines
                 ? await _warehouseService.GetAllAsync()
-                : Array.Empty<Warehouse>()
+                : Array.Empty<Warehouse>(),
+            PoPaymentId = poPayment?.Id,
+            PaymentStatus = poPayment?.Status
         });
     }
 
@@ -483,7 +485,13 @@ public class PurchaseController : Controller
 
             var expenses = model.Expenses
                 .Where(e => e.ExpenseTypeId > 0 && e.Amount > 0m)
-                .Select(e => new GrnExpenseInput(e.ExpenseTypeId, e.Amount, e.PartyName, e.BillNo, e.Remarks))
+                .Select(e => new GrnExpenseInput(
+                    e.ExpenseTypeId,
+                    e.Amount,
+                    e.PartyName,
+                    e.BillNo,
+                    e.Remarks,
+                    e.AddToSupplierPayment))
                 .ToList();
 
             var result = await _receiptService.PostFromPoAsync(
@@ -667,7 +675,7 @@ public class PurchaseController : Controller
         {
             Filter = new FilterBarModel
             {
-                Placeholder = "Search payment number, supplier or reference...",
+                Placeholder = "Search PO number or supplier...",
                 ClearUrl = Url.Action(nameof(Payments)),
                 Selects = new[]
                 {
@@ -677,11 +685,11 @@ public class PurchaseController : Controller
                         "supplierId",
                         suppliers.Select(s => new FilterOption(s.Id.ToString(), s.Name)).ToArray()),
                     new FilterSelect(
-                        "ims-filter-method",
-                        "Method",
-                        "method",
-                        Enum.GetValues<PaymentMethod>()
-                            .Select(m => new FilterOption(m.ToString(), m.DisplayName()))
+                        "ims-filter-status",
+                        "Status",
+                        "status",
+                        Enum.GetValues<SupplierPaymentStatus>()
+                            .Select(s => new FilterOption(s.ToString(), s.DisplayName()))
                             .ToArray())
                 }
             }
@@ -694,20 +702,20 @@ public class PurchaseController : Controller
     public async Task<IActionResult> PaymentList()
     {
         var request = DataTableRequest.FromRequest(Request);
-        var method = Request.Form["method"].ToString();
+        var status = Request.Form["status"].ToString();
 
-        var page = await _paymentService.SearchAsync(new SupplierPaymentSearchQuery
+        var page = await _paymentService.SearchOrderPaymentsAsync(new PurchaseOrderPaymentSearchQuery
         {
             Search = string.IsNullOrWhiteSpace(request.SearchValue) ? null : request.SearchValue,
             SupplierId = ParseFormInt("supplierId"),
-            Method = string.IsNullOrWhiteSpace(method) ? null : method,
+            Status = string.IsNullOrWhiteSpace(status) ? null : status,
             PageIndex = request.PageIndex,
             PageSize = request.PageSize,
             SortColumn = request.SortColumn,
             SortDirection = request.SortDirection
         });
 
-        return Json(DataTableResponse<SupplierPaymentListRow>.Create(
+        return Json(DataTableResponse<PurchaseOrderPaymentListRow>.Create(
             request.Draw,
             page.TotalCount,
             page.ToList()));
@@ -770,16 +778,90 @@ public class PurchaseController : Controller
     [HasPermission(PermissionNames.PaymentsManage)]
     public async Task<IActionResult> PaymentDetails(int id)
     {
-        var details = await _paymentService.GetAsync(id);
+        var details = await _paymentService.GetOrderPaymentAsync(id);
 
         if (details is null)
         {
             return NotFound();
         }
 
-        SetHeader($"Supplier payment {details.PayNo}");
+        SetHeader($"PO Payment — {details.PoNo}");
 
-        return View(new SupplierPaymentDetailsViewModel { Details = details });
+        return View(new PurchaseOrderPaymentDetailsViewModel
+        {
+            Details = details,
+            NewPayment = new AddPoPaymentInstallmentInput
+            {
+                Date = DateTime.Today,
+                Amount = details.RemainingAmount
+            }
+        });
+    }
+
+    [HttpPost]
+    [Route("Purchase/PaymentAddInstallment/{id:int}")]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.PaymentsManage)]
+    public async Task<IActionResult> PaymentAddInstallment(int id, [Bind(Prefix = "NewPayment")] AddPoPaymentInstallmentInput newPayment)
+    {
+        var details = await _paymentService.GetOrderPaymentAsync(id);
+        if (details is null)
+        {
+            return NotFound();
+        }
+
+        SetHeader($"PO Payment — {details.PoNo}");
+
+        if (!ModelState.IsValid)
+        {
+            return View(nameof(PaymentDetails), new PurchaseOrderPaymentDetailsViewModel
+            {
+                Details = details,
+                NewPayment = newPayment
+            });
+        }
+
+        try
+        {
+            var result = await _paymentService.AddInstallmentAsync(
+                id,
+                newPayment.Date,
+                newPayment.Amount,
+                newPayment.Method,
+                newPayment.RefNo,
+                newPayment.Remarks);
+
+            TempData.ToastSuccess($"Payment {result.PayNo} ({result.Amount:#,##0.00}) was recorded.");
+            return RedirectToAction(nameof(PaymentDetails), new { id });
+        }
+        catch (BusinessException exception)
+        {
+            ModelState.AddModelError(string.Empty, exception.Message);
+            return View(nameof(PaymentDetails), new PurchaseOrderPaymentDetailsViewModel
+            {
+                Details = details,
+                NewPayment = newPayment
+            });
+        }
+    }
+
+    [HttpPost]
+    [Route("Purchase/PaymentCancelInstallment/{id:int}")]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.PaymentsManage)]
+    public async Task<IActionResult> PaymentCancelInstallment(int id, int poPaymentId)
+    {
+        try
+        {
+            await _paymentService.CancelAsync(id);
+            TempData.ToastSuccess("The payment installment was cancelled and reversed.");
+        }
+        catch (BusinessException exception)
+        {
+            TempData.ToastError(exception.Message);
+        }
+
+        return RedirectToAction(nameof(PaymentDetails), new { id = poPaymentId });
     }
 
     [HttpPost]
@@ -798,7 +880,7 @@ public class PurchaseController : Controller
             TempData.ToastError(exception.Message);
         }
 
-        return RedirectToAction(nameof(PaymentDetails), new { id });
+        return RedirectToAction(nameof(Payments));
     }
 
     [HttpGet]

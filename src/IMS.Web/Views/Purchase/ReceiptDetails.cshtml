@@ -150,6 +150,7 @@
                             <th scope="col" style="width: 190px;">Party</th>
                             <th scope="col" style="width: 140px;">Bill / ref no.</th>
                             <th scope="col" class="text-end" style="width: 130px;">Amount (PKR)</th>
+                            <th scope="col" class="text-center" style="width: 150px;">PO Payment</th>
                             <th scope="col">Remarks</th>
                         </tr>
                     </thead>
@@ -161,6 +162,16 @@
                                 <td>@(string.IsNullOrWhiteSpace(exp.PartyName) ? "—" : exp.PartyName)</td>
                                 <td>@(string.IsNullOrWhiteSpace(exp.BillNo) ? "—" : exp.BillNo)</td>
                                 <td class="text-end fw-semibold">@exp.Amount.ToString("#,##0.00")</td>
+                                <td class="text-center">
+                                    @if (exp.AddToSupplierPayment)
+                                    {
+                                        <span class="badge text-bg-info">Added to PO Payment</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-body-secondary small">—</span>
+                                    }
+                                </td>
                                 <td>@(string.IsNullOrWhiteSpace(exp.Remarks) ? "—" : exp.Remarks)</td>
                             </tr>
                         }

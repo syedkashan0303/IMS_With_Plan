@@ -174,6 +174,111 @@ public class SupplierPaymentTests
         await Assert.ThrowsAsync<BusinessException>(() => paymentService.CancelAsync(payment.Id));
     }
 
+    [Fact]
+    public async Task Purchase_order_creates_pending_parent_payment_with_partial_installments_and_supplier_expenses()
+    {
+        using var db = _database.CreateContext();
+        var supplier = await CreateSupplierAsync(db, openingBalance: 0m);
+        var warehouse = await StockTestData.CreateWarehouseAsync(db);
+        var item = await StockTestData.CreateItemAsync(db, itemType: ItemType.RawMaterial);
+        var expType = new ExpenseType { Name = $"Freight-{StockTestData.Token()}", IsActive = true };
+        db.ExpenseTypes.Add(expType);
+        await db.SaveChangesAsync();
+
+        var settings = new SettingService(db);
+        var seq = new DocumentSequenceService(db);
+        var orderService = new PurchaseOrderService(db, seq, settings);
+        var receiptService = new GoodsReceiptService(db, new StockService(db, settings), seq, settings);
+        var paymentService = new SupplierPaymentService(db, seq);
+
+        // 1. Creating PO automatically creates 1 Pending Parent Payment (1,000 PKR)
+        var order = await orderService.CreateAsync(
+            supplier.Id,
+            new DateTime(2035, 5, 1),
+            null,
+            null,
+            new[] { new PurchaseOrderLineInput(item.Id, item.BaseUomId, 10m, 100m, 0m) });
+
+        var poPayment = await paymentService.GetOrderPaymentByPoIdAsync(order.Id);
+        Assert.NotNull(poPayment);
+        Assert.Equal(SupplierPaymentStatus.Pending, poPayment!.Status);
+        Assert.Equal(1000m, poPayment.TotalAmount);
+        Assert.Equal(0m, poPayment.PaidAmount);
+        Assert.Equal(1000m, poPayment.RemainingAmount);
+
+        // Unpaid PO should NOT create fake payable in Supplier Ledger before GRN or Payment
+        var ledgerBefore = await paymentService.GetLedgerAsync(new SupplierLedgerQuery { SupplierId = supplier.Id });
+        Assert.Equal(0m, ledgerBefore.ClosingBalance);
+
+        // 2. Add partial installment (400 PKR) -> PartiallyPaid, child history has 1 installment
+        var p1 = await paymentService.AddInstallmentAsync(
+            poPayment.Id,
+            new DateTime(2035, 5, 2),
+            400m,
+            PaymentMethod.Cash,
+            null,
+            "Advance 1");
+
+        var afterP1 = await paymentService.GetOrderPaymentAsync(poPayment.Id);
+        Assert.Equal(SupplierPaymentStatus.PartiallyPaid, afterP1!.Status);
+        Assert.Equal(400m, afterP1.PaidAmount);
+        Assert.Equal(600m, afterP1.RemainingAmount);
+        Assert.Single(afterP1.Installments);
+
+        // PO cannot be cancelled while PaidAmount > 0
+        await Assert.ThrowsAsync<BusinessException>(() => orderService.CancelAsync(order.Id));
+
+        // 3. Receive PO with 2 extra expenses: 150 AddToSupplierPayment=true, 200 AddToSupplierPayment=false
+        var poLineId = Assert.Single((await orderService.GetAsync(order.Id))!.Lines).Id;
+        await receiptService.PostFromPoAsync(
+            order.Id,
+            warehouse.Id,
+            new DateTime(2035, 5, 3),
+            "SUP-INV-1",
+            0m,
+            null,
+            new[] { new PoReceiptLineInput(poLineId, 10m) },
+            expenses: new[]
+            {
+                new GrnExpenseInput(expType.Id, 150m, supplier.Name, "B-1", "Supplier freight", AddToSupplierPayment: true),
+                new GrnExpenseInput(expType.Id, 200m, "Clearing Agent", "B-2", "3rd party", AddToSupplierPayment: false)
+            });
+
+        var afterGrn = await paymentService.GetOrderPaymentAsync(poPayment.Id);
+        Assert.Equal(1000m, afterGrn!.OrderAmount);
+        Assert.Equal(150m, afterGrn.SupplierExpenseAmount);
+        Assert.Equal(1150m, afterGrn.TotalAmount);
+        Assert.Equal(750m, afterGrn.RemainingAmount);
+
+        // Supplier Ledger should count GRN goods (1000) + supplier-side expense (150) = 1150 Credit, minus 400 Debit = 750 Closing
+        var ledgerAfterGrn = await paymentService.GetLedgerAsync(new SupplierLedgerQuery { SupplierId = supplier.Id });
+        Assert.Equal(1150m, ledgerAfterGrn.TotalCredit);
+        Assert.Equal(400m, ledgerAfterGrn.TotalDebit);
+        Assert.Equal(750m, ledgerAfterGrn.ClosingBalance);
+
+        // 4. Pay remaining 750 -> Paid
+        await paymentService.AddInstallmentAsync(
+            poPayment.Id,
+            new DateTime(2035, 5, 4),
+            750m,
+            PaymentMethod.BankTransfer,
+            "TX-750",
+            "Final");
+
+        var afterPaid = await paymentService.GetOrderPaymentAsync(poPayment.Id);
+        Assert.Equal(SupplierPaymentStatus.Paid, afterPaid!.Status);
+        Assert.Equal(1150m, afterPaid.PaidAmount);
+        Assert.Equal(0m, afterPaid.RemainingAmount);
+        Assert.Equal(2, afterPaid.Installments.Count);
+
+        // 5. Cancel first installment (400) -> back to PartiallyPaid with 400 remaining
+        await paymentService.CancelAsync(p1.Id);
+        var afterCancel = await paymentService.GetOrderPaymentAsync(poPayment.Id);
+        Assert.Equal(SupplierPaymentStatus.PartiallyPaid, afterCancel!.Status);
+        Assert.Equal(750m, afterCancel.PaidAmount);
+        Assert.Equal(400m, afterCancel.RemainingAmount);
+    }
+
     private static async Task<List<GoodsReceipt>> CreatePostedReceiptsAsync(
         AppDbContext db,
         Supplier supplier,

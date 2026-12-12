@@ -26,7 +26,8 @@ public sealed record GrnExpenseInput(
     decimal Amount,
     string? PartyName = null,
     string? BillNo = null,
-    string? Remarks = null);
+    string? Remarks = null,
+    bool AddToSupplierPayment = false);
 
 public sealed record GoodsReceiptExpenseDetails(
     int Id,
@@ -35,7 +36,8 @@ public sealed record GoodsReceiptExpenseDetails(
     string? PartyName,
     string? BillNo,
     decimal Amount,
-    string? Remarks);
+    string? Remarks,
+    bool AddToSupplierPayment = false);
 
 public sealed record GoodsReceiptResult(
     int Id,
@@ -671,8 +673,26 @@ public class GoodsReceiptService : IGoodsReceiptService
                     PartyName = Trim(exp.PartyName, 150),
                     BillNo = Trim(exp.BillNo, 50),
                     Amount = decimal.Round(exp.Amount, 2),
+                    AddToSupplierPayment = exp.AddToSupplierPayment,
                     Remarks = Trim(exp.Remarks, 300)
                 });
+            }
+
+            var supplierExpenseAdded = decimal.Round(
+                activeExpenses.Where(e => e.AddToSupplierPayment).Sum(e => decimal.Round(e.Amount, 2)),
+                2);
+
+            if (supplierExpenseAdded > 0m)
+            {
+                var poPayment = await _dbContext.PurchaseOrderPayments
+                    .FirstOrDefaultAsync(p => p.PoId == order.Id, cancellationToken);
+
+                if (poPayment is not null && poPayment.Status != SupplierPaymentStatus.Cancelled)
+                {
+                    poPayment.SupplierExpenseAmount = decimal.Round(poPayment.SupplierExpenseAmount + supplierExpenseAdded, 2);
+                    poPayment.TotalAmount = decimal.Round(poPayment.OrderAmount + poPayment.SupplierExpenseAmount, 2);
+                    poPayment.Status = SupplierPaymentService.ComputeStatus(poPayment.TotalAmount, poPayment.PaidAmount);
+                }
             }
 
             foreach (var s in staged)
@@ -776,6 +796,7 @@ public class GoodsReceiptService : IGoodsReceiptService
         {
             var grn = await _dbContext.GoodsReceipts
                 .Include(g => g.Lines)
+                .Include(g => g.Expenses)
                 .FirstOrDefaultAsync(g => g.Id == id, cancellationToken);
 
             if (grn is null)
@@ -848,6 +869,35 @@ public class GoodsReceiptService : IGoodsReceiptService
             }
 
             grn.Status = GoodsReceiptStatus.Cancelled;
+
+            if (grn.PoId.HasValue)
+            {
+                var supplierExpenseRemoved = decimal.Round(
+                    grn.Expenses.Where(e => e.AddToSupplierPayment).Sum(e => e.Amount),
+                    2);
+
+                if (supplierExpenseRemoved > 0m)
+                {
+                    var poPayment = await _dbContext.PurchaseOrderPayments
+                        .FirstOrDefaultAsync(p => p.PoId == grn.PoId.Value, cancellationToken);
+
+                    if (poPayment is not null && poPayment.Status != SupplierPaymentStatus.Cancelled)
+                    {
+                        var newExpenseAmount = Math.Max(0m, decimal.Round(poPayment.SupplierExpenseAmount - supplierExpenseRemoved, 2));
+                        var newTotalAmount = decimal.Round(poPayment.OrderAmount + newExpenseAmount, 2);
+
+                        if (poPayment.PaidAmount > newTotalAmount)
+                        {
+                            throw new BusinessException(
+                                "Cannot reverse supplier-side expenses on this receipt because payments already exceed the remaining PO payable.");
+                        }
+
+                        poPayment.SupplierExpenseAmount = newExpenseAmount;
+                        poPayment.TotalAmount = newTotalAmount;
+                        poPayment.Status = SupplierPaymentService.ComputeStatus(poPayment.TotalAmount, poPayment.PaidAmount);
+                    }
+                }
+            }
 
             await _dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
@@ -960,7 +1010,8 @@ public class GoodsReceiptService : IGoodsReceiptService
                     e.PartyName,
                     e.BillNo,
                     e.Amount,
-                    e.Remarks))
+                    e.Remarks,
+                    e.AddToSupplierPayment))
             .ToListAsync(cancellationToken);
 
         return new GoodsReceiptDetails(

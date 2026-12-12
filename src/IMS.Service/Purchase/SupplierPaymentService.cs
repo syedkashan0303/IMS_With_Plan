@@ -104,6 +104,66 @@ public sealed record SupplierLedgerPage(
     decimal TotalCredit,
     decimal ClosingBalance);
 
+public sealed record PurchaseOrderPaymentListRow(
+    int Id,
+    int PoId,
+    string PoNo,
+    DateTime OrderDate,
+    string Supplier,
+    decimal TotalAmount,
+    decimal PaidAmount,
+    decimal RemainingAmount,
+    int InstallmentCount,
+    SupplierPaymentStatus Status,
+    string StatusName);
+
+public sealed class PurchaseOrderPaymentSearchQuery
+{
+    public string? Search { get; set; }
+
+    public int? SupplierId { get; set; }
+
+    public string? Status { get; set; }
+
+    public int PageIndex { get; set; } = 1;
+
+    public int PageSize { get; set; } = 10;
+
+    public string? SortColumn { get; set; }
+
+    public string? SortDirection { get; set; }
+}
+
+public sealed record PurchaseOrderPaymentInstallmentRow(
+    int Id,
+    string PayNo,
+    DateTime Date,
+    decimal Amount,
+    PaymentMethod Method,
+    string? RefNo,
+    string? Remarks,
+    bool IsCancelled,
+    DateTime? CancelledAtUtc);
+
+public sealed record PurchaseOrderPaymentDetails(
+    int Id,
+    int PoId,
+    string PoNo,
+    DateTime OrderDate,
+    PurchaseOrderStatus PoStatus,
+    int SupplierId,
+    string Supplier,
+    string CurrencyCode,
+    decimal OrderAmount,
+    decimal SupplierExpenseAmount,
+    decimal TotalAmount,
+    decimal PaidAmount,
+    SupplierPaymentStatus Status,
+    IReadOnlyList<PurchaseOrderPaymentInstallmentRow> Installments)
+{
+    public decimal RemainingAmount => Math.Max(0m, decimal.Round(TotalAmount - PaidAmount, 2));
+}
+
 public interface ISupplierPaymentService
 {
     Task<IReadOnlyList<SupplierOutstandingGrn>> GetOutstandingGrnsAsync(
@@ -126,6 +186,27 @@ public interface ISupplierPaymentService
 
     Task<IPagedList<SupplierPaymentListRow>> SearchAsync(
         SupplierPaymentSearchQuery query,
+        CancellationToken cancellationToken = default);
+
+    Task<IPagedList<PurchaseOrderPaymentListRow>> SearchOrderPaymentsAsync(
+        PurchaseOrderPaymentSearchQuery query,
+        CancellationToken cancellationToken = default);
+
+    Task<PurchaseOrderPaymentDetails?> GetOrderPaymentAsync(
+        int id,
+        CancellationToken cancellationToken = default);
+
+    Task<PurchaseOrderPaymentDetails?> GetOrderPaymentByPoIdAsync(
+        int poId,
+        CancellationToken cancellationToken = default);
+
+    Task<SupplierPaymentResult> AddInstallmentAsync(
+        int poPaymentId,
+        DateTime date,
+        decimal amount,
+        PaymentMethod method,
+        string? refNo,
+        string? remarks,
         CancellationToken cancellationToken = default);
 
     Task<SupplierLedgerPage> GetLedgerAsync(
@@ -407,6 +488,18 @@ public class SupplierPaymentService : ISupplierPaymentService
                 }
             }
 
+            if (payment.PoPaymentId.HasValue)
+            {
+                var poPayment = await _dbContext.PurchaseOrderPayments
+                    .FirstOrDefaultAsync(p => p.Id == payment.PoPaymentId.Value, cancellationToken);
+
+                if (poPayment is not null && poPayment.Status != SupplierPaymentStatus.Cancelled)
+                {
+                    poPayment.PaidAmount = Math.Max(0m, decimal.Round(poPayment.PaidAmount - payment.Amount, 2));
+                    poPayment.Status = ComputeStatus(poPayment.TotalAmount, poPayment.PaidAmount);
+                }
+            }
+
             payment.IsCancelled = true;
             payment.CancelledAtUtc = DateTime.UtcNow;
 
@@ -547,6 +640,316 @@ public class SupplierPaymentService : ISupplierPaymentService
             page.TotalCount);
     }
 
+    public async Task<IPagedList<PurchaseOrderPaymentListRow>> SearchOrderPaymentsAsync(
+        PurchaseOrderPaymentSearchQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var payables =
+            from pp in _dbContext.PurchaseOrderPayments.AsNoTracking()
+            join po in _dbContext.PurchaseOrders.AsNoTracking() on pp.PoId equals po.Id
+            join s in _dbContext.Suppliers.AsNoTracking() on pp.SupplierId equals s.Id
+            select new
+            {
+                pp,
+                po.PoNo,
+                po.OrderDate,
+                SupplierName = s.Name
+            };
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var search = query.Search.Trim();
+            payables = payables.Where(x =>
+                x.PoNo.Contains(search)
+                || x.SupplierName.Contains(search));
+        }
+
+        if (query.SupplierId.HasValue)
+        {
+            payables = payables.Where(x => x.pp.SupplierId == query.SupplierId.Value);
+        }
+
+        if (Enum.TryParse<SupplierPaymentStatus>(query.Status, ignoreCase: true, out var status))
+        {
+            payables = payables.Where(x => x.pp.Status == status);
+        }
+
+        payables = (query.SortColumn?.ToLowerInvariant(), query.SortDirection?.ToLowerInvariant()) switch
+        {
+            ("pono", "asc") => payables.OrderBy(x => x.PoNo),
+            ("pono", _) => payables.OrderByDescending(x => x.PoNo),
+            ("supplier", "asc") => payables.OrderBy(x => x.SupplierName).ThenByDescending(x => x.pp.Id),
+            ("supplier", _) => payables.OrderByDescending(x => x.SupplierName).ThenByDescending(x => x.pp.Id),
+            ("totalamount", "asc") => payables.OrderBy(x => x.pp.TotalAmount).ThenByDescending(x => x.pp.Id),
+            ("totalamount", _) => payables.OrderByDescending(x => x.pp.TotalAmount).ThenByDescending(x => x.pp.Id),
+            ("paidamount", "asc") => payables.OrderBy(x => x.pp.PaidAmount).ThenByDescending(x => x.pp.Id),
+            ("paidamount", _) => payables.OrderByDescending(x => x.pp.PaidAmount).ThenByDescending(x => x.pp.Id),
+            ("remainingamount", "asc") => payables.OrderBy(x => x.pp.TotalAmount - x.pp.PaidAmount).ThenByDescending(x => x.pp.Id),
+            ("remainingamount", _) => payables.OrderByDescending(x => x.pp.TotalAmount - x.pp.PaidAmount).ThenByDescending(x => x.pp.Id),
+            ("orderdate", "asc") => payables.OrderBy(x => x.OrderDate).ThenBy(x => x.pp.Id),
+            _ => payables.OrderByDescending(x => x.OrderDate).ThenByDescending(x => x.pp.Id)
+        };
+
+        var page = await payables
+            .Select(x => new
+            {
+                x.pp.Id,
+                x.pp.PoId,
+                x.PoNo,
+                x.OrderDate,
+                x.SupplierName,
+                x.pp.TotalAmount,
+                x.pp.PaidAmount,
+                x.pp.Status,
+                InstallmentCount = _dbContext.SupplierPayments.Count(sp => sp.PoPaymentId == x.pp.Id && !sp.IsCancelled)
+            })
+            .ToPagedListAsync(query.PageIndex, query.PageSize, cancellationToken);
+
+        var rows = page
+            .Select(x => new PurchaseOrderPaymentListRow(
+                x.Id,
+                x.PoId,
+                x.PoNo,
+                x.OrderDate,
+                x.SupplierName,
+                x.TotalAmount,
+                x.PaidAmount,
+                Math.Max(0m, decimal.Round(x.TotalAmount - x.PaidAmount, 2)),
+                x.InstallmentCount,
+                x.Status,
+                x.Status.DisplayName()))
+            .ToList();
+
+        return PagedList<PurchaseOrderPaymentListRow>.FromPage(
+            rows,
+            page.PageIndex,
+            page.PageSize,
+            page.TotalCount);
+    }
+
+    public async Task<PurchaseOrderPaymentDetails?> GetOrderPaymentAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var row = await (
+                from pp in _dbContext.PurchaseOrderPayments.AsNoTracking()
+                join po in _dbContext.PurchaseOrders.AsNoTracking() on pp.PoId equals po.Id
+                join s in _dbContext.Suppliers.AsNoTracking() on pp.SupplierId equals s.Id
+                where pp.Id == id
+                select new
+                {
+                    pp,
+                    po.PoNo,
+                    po.OrderDate,
+                    PoStatus = po.Status,
+                    po.CurrencyCode,
+                    SupplierName = s.Name
+                })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (row is null)
+        {
+            return null;
+        }
+
+        return await BuildOrderPaymentDetailsAsync(
+            row.pp,
+            row.PoNo,
+            row.OrderDate,
+            row.PoStatus,
+            row.CurrencyCode,
+            row.SupplierName,
+            cancellationToken);
+    }
+
+    public async Task<PurchaseOrderPaymentDetails?> GetOrderPaymentByPoIdAsync(
+        int poId,
+        CancellationToken cancellationToken = default)
+    {
+        var row = await (
+                from pp in _dbContext.PurchaseOrderPayments.AsNoTracking()
+                join po in _dbContext.PurchaseOrders.AsNoTracking() on pp.PoId equals po.Id
+                join s in _dbContext.Suppliers.AsNoTracking() on pp.SupplierId equals s.Id
+                where pp.PoId == poId
+                select new
+                {
+                    pp,
+                    po.PoNo,
+                    po.OrderDate,
+                    PoStatus = po.Status,
+                    po.CurrencyCode,
+                    SupplierName = s.Name
+                })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (row is null)
+        {
+            return null;
+        }
+
+        return await BuildOrderPaymentDetailsAsync(
+            row.pp,
+            row.PoNo,
+            row.OrderDate,
+            row.PoStatus,
+            row.CurrencyCode,
+            row.SupplierName,
+            cancellationToken);
+    }
+
+    public async Task<SupplierPaymentResult> AddInstallmentAsync(
+        int poPaymentId,
+        DateTime date,
+        decimal amount,
+        PaymentMethod method,
+        string? refNo,
+        string? remarks,
+        CancellationToken cancellationToken = default)
+    {
+        if (date == default)
+        {
+            date = DateTime.Today;
+        }
+
+        amount = decimal.Round(amount, 2);
+        if (amount <= 0m)
+        {
+            throw new BusinessException("The payment amount must be greater than zero.");
+        }
+
+        EntryLimits.Amount(amount, "The payment amount");
+
+        if (!Enum.IsDefined(method))
+        {
+            throw new BusinessException("Select a valid payment method.");
+        }
+
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            var poPayment = await _dbContext.PurchaseOrderPayments
+                .FirstOrDefaultAsync(p => p.Id == poPaymentId, cancellationToken);
+
+            if (poPayment is null)
+            {
+                throw new BusinessException("The purchase order payment record was not found.");
+            }
+
+            if (poPayment.Status == SupplierPaymentStatus.Cancelled)
+            {
+                throw new BusinessException("Cannot record a payment against a cancelled purchase order.");
+            }
+
+            var remaining = Math.Max(0m, decimal.Round(poPayment.TotalAmount - poPayment.PaidAmount, 2));
+            if (remaining <= 0m)
+            {
+                throw new BusinessException("This purchase order is already fully paid.");
+            }
+
+            if (amount > remaining)
+            {
+                throw new BusinessException(
+                    $"The payment amount ({amount:#,##0.00}) exceeds the remaining balance of {remaining:#,##0.00}.");
+            }
+
+            var payNo = await _documentSequence.NextAsync(
+                DocumentTypes.Payment,
+                DocumentTypes.Payment,
+                date,
+                cancellationToken);
+
+            var payment = new SupplierPayment
+            {
+                PayNo = payNo,
+                SupplierId = poPayment.SupplierId,
+                PoPaymentId = poPayment.Id,
+                Date = date.Date,
+                Amount = amount,
+                Method = method,
+                RefNo = Trim(refNo, 50),
+                Remarks = Trim(remarks, 500)
+            };
+
+            _dbContext.SupplierPayments.Add(payment);
+
+            poPayment.PaidAmount = decimal.Round(poPayment.PaidAmount + amount, 2);
+            poPayment.Status = ComputeStatus(poPayment.TotalAmount, poPayment.PaidAmount);
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return new SupplierPaymentResult(payment.Id, payNo, payment.Amount);
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw new BusinessException(
+                "The payment number was taken by another user. Reload the page and try again.");
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    internal static SupplierPaymentStatus ComputeStatus(decimal totalAmount, decimal paidAmount)
+    {
+        if (paidAmount <= 0m)
+        {
+            return SupplierPaymentStatus.Pending;
+        }
+
+        return paidAmount >= totalAmount
+            ? SupplierPaymentStatus.Paid
+            : SupplierPaymentStatus.PartiallyPaid;
+    }
+
+    private async Task<PurchaseOrderPaymentDetails> BuildOrderPaymentDetailsAsync(
+        PurchaseOrderPayment pp,
+        string poNo,
+        DateTime orderDate,
+        PurchaseOrderStatus poStatus,
+        string currencyCode,
+        string supplierName,
+        CancellationToken cancellationToken)
+    {
+        var installments = await _dbContext.SupplierPayments
+            .AsNoTracking()
+            .Where(sp => sp.PoPaymentId == pp.Id)
+            .OrderByDescending(sp => sp.Date)
+            .ThenByDescending(sp => sp.Id)
+            .Select(sp => new PurchaseOrderPaymentInstallmentRow(
+                sp.Id,
+                sp.PayNo,
+                sp.Date,
+                sp.Amount,
+                sp.Method,
+                sp.RefNo,
+                sp.Remarks,
+                sp.IsCancelled,
+                sp.CancelledAtUtc))
+            .ToListAsync(cancellationToken);
+
+        return new PurchaseOrderPaymentDetails(
+            pp.Id,
+            pp.PoId,
+            poNo,
+            orderDate,
+            poStatus,
+            pp.SupplierId,
+            supplierName,
+            currencyCode,
+            pp.OrderAmount,
+            pp.SupplierExpenseAmount,
+            pp.TotalAmount,
+            pp.PaidAmount,
+            pp.Status,
+            installments);
+    }
+
     public async Task<SupplierLedgerPage> GetLedgerAsync(
         SupplierLedgerQuery query,
         CancellationToken cancellationToken = default)
@@ -585,7 +988,12 @@ public class SupplierPaymentService : ISupplierPaymentService
         var openingReceipts = from.HasValue
             ? await receiptQuery
                 .Where(g => g.ReceiptDate < from.Value)
-                .SumAsync(g => (decimal?)g.Total, cancellationToken) ?? 0m
+                .Select(g => _dbContext.GoodsReceiptExpenses.Any(e => e.GrnId == g.Id)
+                    ? g.SubTotal + g.TaxTotal + (_dbContext.GoodsReceiptExpenses
+                        .Where(e => e.GrnId == g.Id && e.AddToSupplierPayment)
+                        .Sum(e => (decimal?)e.Amount) ?? 0m)
+                    : g.Total)
+                .SumAsync(cancellationToken)
             : 0m;
 
         var openingPayments = from.HasValue
@@ -606,7 +1014,11 @@ public class SupplierPaymentService : ISupplierPaymentService
                 g.Id,
                 g.GrnNo,
                 g.ReceiptDate,
-                g.Total,
+                Total = _dbContext.GoodsReceiptExpenses.Any(e => e.GrnId == g.Id)
+                    ? g.SubTotal + g.TaxTotal + (_dbContext.GoodsReceiptExpenses
+                        .Where(e => e.GrnId == g.Id && e.AddToSupplierPayment)
+                        .Sum(e => (decimal?)e.Amount) ?? 0m)
+                    : g.Total,
                 g.SupplierInvoiceNo,
                 PoNo = _dbContext.PurchaseOrders
                     .Where(p => p.Id == g.PoId)

@@ -136,30 +136,28 @@ public class PurchaseOrderTests
             null,
             new[] { new PurchaseOrderLineInput(item.Id, item.BaseUomId, 10m, 50m, 0m) });
 
-        await service.UpdateAsync(
-            created.Id,
-            supplier.Id,
-            DateTime.Today,
-            null,
-            "edited",
-            new[] { new PurchaseOrderLineInput(item.Id, item.BaseUomId, 7m, 50m, 0m) });
-
-        var updated = await service.GetAsync(created.Id);
-
-        Assert.Equal(7m, Assert.Single(updated!.Lines).Qty);
-        Assert.Equal(350m, updated.Total);
-
-        await service.CancelAsync(created.Id);
-
-        Assert.Equal(PurchaseOrderStatus.Cancelled, (await service.GetAsync(created.Id))!.Status);
-
+        // Once created directly as Approved, a PO cannot be edited.
         await Assert.ThrowsAsync<BusinessException>(() => service.UpdateAsync(
             created.Id,
             supplier.Id,
             DateTime.Today,
             null,
-            null,
-            new[] { new PurchaseOrderLineInput(item.Id, item.BaseUomId, 1m, 50m, 0m) }));
+            "edited",
+            new[] { new PurchaseOrderLineInput(item.Id, item.BaseUomId, 7m, 50m, 0m) }));
+
+        var poPayment = await db.PurchaseOrderPayments
+            .AsNoTracking()
+            .SingleAsync(p => p.PoId == created.Id);
+        Assert.Equal(SupplierPaymentStatus.Pending, poPayment.Status);
+        Assert.Equal(500m, poPayment.TotalAmount);
+
+        await service.CancelAsync(created.Id);
+
+        Assert.Equal(PurchaseOrderStatus.Cancelled, (await service.GetAsync(created.Id))!.Status);
+        var cancelledPayment = await db.PurchaseOrderPayments
+            .AsNoTracking()
+            .SingleAsync(p => p.PoId == created.Id);
+        Assert.Equal(SupplierPaymentStatus.Cancelled, cancelledPayment.Status);
 
         await Assert.ThrowsAsync<BusinessException>(() => service.CancelAsync(created.Id));
     }

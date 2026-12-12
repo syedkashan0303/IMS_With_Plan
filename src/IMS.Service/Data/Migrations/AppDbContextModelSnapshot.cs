@@ -1560,6 +1560,11 @@ namespace IMS.Service.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AddToSupplierPayment")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
@@ -1876,6 +1881,75 @@ namespace IMS.Service.Data.Migrations
                     b.ToTable("PurchaseOrderLines", (string)null);
                 });
 
+            modelBuilder.Entity("IMS.Core.Domain.Purchase.PurchaseOrderPayment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("OrderAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("PaidAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("PoId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal>("SupplierExpenseAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("SupplierId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PoId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PurchaseOrderPayments_PoId");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("IX_PurchaseOrderPayments_Status");
+
+                    b.HasIndex("SupplierId")
+                        .HasDatabaseName("IX_PurchaseOrderPayments_SupplierId");
+
+                    b.ToTable("PurchaseOrderPayments", (string)null);
+                });
+
             modelBuilder.Entity("IMS.Core.Domain.Purchase.SupplierPayment", b =>
                 {
                     b.Property<int>("Id")
@@ -1916,6 +1990,9 @@ namespace IMS.Service.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<int?>("PoPaymentId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("RefNo")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
@@ -1941,6 +2018,9 @@ namespace IMS.Service.Data.Migrations
                     b.HasIndex("PayNo")
                         .IsUnique()
                         .HasDatabaseName("IX_SupplierPayments_PayNo");
+
+                    b.HasIndex("PoPaymentId")
+                        .HasDatabaseName("IX_SupplierPayments_PoPaymentId");
 
                     b.HasIndex("SupplierId")
                         .HasDatabaseName("IX_SupplierPayments_SupplierId");
@@ -3311,13 +3391,39 @@ namespace IMS.Service.Data.Migrations
                     b.Navigation("Uom");
                 });
 
-            modelBuilder.Entity("IMS.Core.Domain.Purchase.SupplierPayment", b =>
+            modelBuilder.Entity("IMS.Core.Domain.Purchase.PurchaseOrderPayment", b =>
                 {
+                    b.HasOne("IMS.Core.Domain.Purchase.PurchaseOrder", "Po")
+                        .WithOne()
+                        .HasForeignKey("IMS.Core.Domain.Purchase.PurchaseOrderPayment", "PoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("IMS.Core.Domain.Masters.Supplier", "Supplier")
                         .WithMany()
                         .HasForeignKey("SupplierId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Po");
+
+                    b.Navigation("Supplier");
+                });
+
+            modelBuilder.Entity("IMS.Core.Domain.Purchase.SupplierPayment", b =>
+                {
+                    b.HasOne("IMS.Core.Domain.Purchase.PurchaseOrderPayment", "PoPayment")
+                        .WithMany("Installments")
+                        .HasForeignKey("PoPaymentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("IMS.Core.Domain.Masters.Supplier", "Supplier")
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("PoPayment");
 
                     b.Navigation("Supplier");
                 });
@@ -3624,6 +3730,11 @@ namespace IMS.Service.Data.Migrations
             modelBuilder.Entity("IMS.Core.Domain.Purchase.PurchaseOrder", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("IMS.Core.Domain.Purchase.PurchaseOrderPayment", b =>
+                {
+                    b.Navigation("Installments");
                 });
 
             modelBuilder.Entity("IMS.Core.Domain.Purchase.SupplierPayment", b =>
