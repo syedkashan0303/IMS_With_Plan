@@ -61,6 +61,8 @@ public sealed class StockOnHandViewModel
     /// <summary>Cost columns are only shown to users with <c>Reports.ViewCost</c>.</summary>
     public bool ShowCost { get; init; }
 
+    public bool CanTransfer { get; init; }
+
     public StockOnHandSummary Summary { get; init; } = new(0, 0m, 0m);
 }
 
@@ -116,6 +118,8 @@ public sealed class AdjustmentViewModel
     public string? Remarks { get; set; }
 
     public IReadOnlyList<Warehouse> Warehouses { get; set; } = Array.Empty<Warehouse>();
+
+    public IReadOnlyList<TransferEntryRow> AvailableItems { get; set; } = Array.Empty<TransferEntryRow>();
 
     public bool ShowCost { get; set; }
 
@@ -211,6 +215,8 @@ public sealed class TransferCreateViewModel
     public string? Remarks { get; set; }
 
     public IReadOnlyList<Warehouse> Warehouses { get; set; } = Array.Empty<Warehouse>();
+
+    public IReadOnlyList<TransferEntryRow> AvailableItems { get; set; } = Array.Empty<TransferEntryRow>();
 
     public bool ShowCost { get; set; }
 }

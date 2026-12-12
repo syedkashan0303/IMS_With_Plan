@@ -66,7 +66,7 @@
             case 'warehouseActions': return 'warehouseEditUrl';
             case 'supplierActions': return 'supplierEditUrl';
             case 'customerActions': return 'customerEditUrl';
-            case 'stockOnHandActions': return 'transferCreateUrl';
+            case 'stockOnHandActions': return 'stockLedgerUrl';
             case 'adjustmentActions': return 'adjustmentDetailsUrl';
             case 'transferActions': return 'transferDetailsUrl';
             case 'poActions': return 'poDetailsUrl';
@@ -391,14 +391,27 @@
         },
         stockOnHandActions: function (data, type, row) {
             var u = urls();
-            if (!u.transferCreateUrl) {
-                return '';
+            var buttons = [];
+
+            if (u.transferCreateUrl) {
+                buttons.push(
+                    '<a class="btn btn-sm btn-outline-primary" title="Transfer stock to another warehouse" href="' +
+                    escapeHtml(u.transferCreateUrl) + '?itemId=' + encodeURIComponent(row.itemId) +
+                    '&fromWarehouseId=' + encodeURIComponent(row.warehouseId || '') + '">' +
+                    '<i class="bi bi-arrow-left-right"></i></a>'
+                );
             }
 
-            return '<a class="btn btn-sm btn-outline-primary" title="Move stock to another warehouse" href="' +
-                escapeHtml(u.transferCreateUrl) + '?itemId=' + encodeURIComponent(row.itemId) +
-                '&fromWarehouseId=' + encodeURIComponent(row.warehouseId || '') + '">' +
-                '<i class="bi bi-pencil"></i></a>';
+            if (u.stockLedgerUrl) {
+                buttons.push(
+                    '<a class="btn btn-sm btn-outline-secondary" title="View stock ledger" href="' +
+                    escapeHtml(u.stockLedgerUrl) + '?itemId=' + encodeURIComponent(row.itemId) +
+                    '&warehouseId=' + encodeURIComponent(row.warehouseId || '') + '">' +
+                    '<i class="bi bi-journal-text"></i></a>'
+                );
+            }
+
+            return buttons.length > 0 ? '<div class="d-inline-flex gap-1">' + buttons.join('') + '</div>' : '';
         },
         adjustmentActions: function (data, type, row) {
             var u = urls();
@@ -632,7 +645,12 @@
                         request.__RequestVerificationToken = ims.antiForgeryToken();
 
                         document.querySelectorAll('[data-dt-filter]').forEach(function (element) {
-                            request[element.getAttribute('data-dt-filter')] = element.value;
+                            var key = element.getAttribute('data-dt-filter');
+                            if (key === 'search') {
+                                request.search = { value: element.value, regex: false };
+                            } else {
+                                request[key] = element.value;
+                            }
                         });
                     }
                 },
@@ -670,9 +688,18 @@
 
             var searchInput = document.getElementById('ims-filter-search');
             if (searchInput) {
+                var searchTimer = null;
+                searchInput.addEventListener('input', function () {
+                    clearTimeout(searchTimer);
+                    searchTimer = setTimeout(function () {
+                        dataTable.ajax.reload();
+                    }, 300);
+                });
+
                 searchInput.addEventListener('keydown', function (event) {
                     if (event.key === 'Enter') {
                         event.preventDefault();
+                        clearTimeout(searchTimer);
                         dataTable.ajax.reload();
                     }
                 });
@@ -1141,6 +1168,16 @@
         });
     }
 
+    function initFakeFields() {
+        document.querySelectorAll('.ims-fake-field').forEach(function (el) {
+            if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+                el.readOnly = true;
+            }
+            el.setAttribute('tabindex', '-1');
+            el.setAttribute('aria-disabled', 'true');
+        });
+    }
+
     function init() {
         initThemeToggle();
         initToasts();
@@ -1152,6 +1189,7 @@
         initAuditDetails();
         initItemUomRows();
         initDecimalArrowStep();
+        initFakeFields();
     }
 
     if (document.readyState === 'loading') {

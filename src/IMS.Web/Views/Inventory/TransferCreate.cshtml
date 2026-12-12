@@ -28,10 +28,35 @@
         }
         else if (missingItem)
         {
-            <div class="alert alert-info mb-0">
-                Open this screen from <strong>Stock on Hand</strong> with the <strong>Edit</strong> button
-                on the row you want to move.
-            </div>
+            <form asp-action="TransferCreate" method="get" class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label" for="select-from-warehouse">From warehouse <span class="text-danger">*</span></label>
+                    <select id="select-from-warehouse" name="fromWarehouseId" class="form-select" onchange="this.form.submit()">
+                        @foreach (var warehouse in Model.Warehouses)
+                        {
+                            <option value="@warehouse.Id" selected="@(warehouse.Id == Model.FromWarehouseId ? "selected" : null)">
+                                @warehouse.Name
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label" for="select-transfer-item">Item (in stock) <span class="text-danger">*</span></label>
+                    <select id="select-transfer-item" name="itemId" class="form-select">
+                        <option value="">Select an item...</option>
+                        @foreach (var item in Model.AvailableItems.Where(i => i.QtyOnHand > 0))
+                        {
+                            <option value="@item.ItemId">@item.Code — @item.Name (@item.QtyOnHand.ToString("#,##0.####") @item.BaseUom)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-arrow-right me-1"></i>Continue
+                    </button>
+                    <a asp-action="Transfers" class="btn btn-outline-secondary">Back</a>
+                </div>
+            </form>
         }
         else if (noStock)
         {
@@ -82,7 +107,7 @@
                 <div class="row g-3 align-items-end">
                     <div class="col-md-3">
                         <label class="form-label">From warehouse</label>
-                        <input class="form-control" value="@fromWarehouse?.Name" readonly />
+                        <input class="form-control ims-fake-field" value="@fromWarehouse?.Name" readonly />
                     </div>
                     <div class="col-md-3">
                         <label class="form-label" asp-for="ToWarehouseId">To warehouse <span class="text-danger">*</span></label>
@@ -106,7 +131,7 @@
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">Base UoM</label>
-                        <input class="form-control" value="@Model.BaseUom" readonly />
+                        <input class="form-control ims-fake-field" value="@Model.BaseUom" readonly />
                     </div>
                     <div class="col-md-12">
                         <label class="form-label" asp-for="Remarks">Remarks</label>

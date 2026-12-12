@@ -55,12 +55,18 @@ public sealed class DataTableRequest
             columns.Add(form[key].ToString());
         }
 
+        var searchValue = form["search[value]"].ToString();
+        if (string.IsNullOrWhiteSpace(searchValue))
+        {
+            searchValue = form["search"].ToString();
+        }
+
         return new DataTableRequest
         {
             Draw = ReadInt("draw", 1),
             Start = ReadInt("start", 0),
             Length = ReadInt("length", 10),
-            SearchValue = form["search[value]"].ToString(),
+            SearchValue = searchValue,
             ColumnData = columns,
             OrderColumnIndex = ReadInt("order[0][column]", -1),
             OrderDirection = form["order[0][dir]"].ToString()

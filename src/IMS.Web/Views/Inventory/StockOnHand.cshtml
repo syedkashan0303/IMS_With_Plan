@@ -16,7 +16,7 @@
         columns.Add(new("Value", "value", "text-end", Width: "130px"));
     }
 
-    columns.Add(new("Actions", "stockOnHandActions", "text-end", false, "90px"));
+    columns.Add(new("Actions", "stockOnHandActions", "text-end", false, "115px"));
 
     var table = new DataTableModel
     {
@@ -34,7 +34,7 @@
     <div class="col-md-4">
         <div class="small-box text-bg-primary">
             <div class="inner">
-                <h3>@Model.Summary.ItemCount</h3>
+                <h3 id="soh-item-count">@Model.Summary.ItemCount.ToString("#,##0")</h3>
                 <p>Items with stock</p>
             </div>
             <i class="small-box-icon bi bi-boxes"></i>
@@ -43,7 +43,7 @@
     <div class="col-md-4">
         <div class="small-box text-bg-success">
             <div class="inner">
-                <h3>@Model.Summary.TotalQty.ToString("#,##0.####")</h3>
+                <h3 id="soh-total-qty">@Model.Summary.TotalQty.ToString("#,##0.####")</h3>
                 <p>Total quantity</p>
             </div>
             <i class="small-box-icon bi bi-123"></i>
@@ -54,7 +54,7 @@
         <div class="col-md-4">
             <div class="small-box text-bg-warning">
                 <div class="inner">
-                    <h3>@Model.Summary.TotalValue.ToString("#,##0.00")</h3>
+                    <h3 id="soh-total-value">@Model.Summary.TotalValue.ToString("#,##0.00")</h3>
                     <p>Stock value</p>
                 </div>
                 <i class="small-box-icon bi bi-cash-stack"></i>
@@ -63,15 +63,20 @@
     }
 </div>
 
-<div class="alert alert-info d-flex align-items-center">
-    <i class="bi bi-info-circle me-2"></i>
-    Use <strong>Edit</strong> on a row to move that item's stock to another warehouse. Quantities are
-    never edited directly; every change is written to the stock ledger.
-</div>
-
 <div class="card">
-    <div class="card-header">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
         <h3 class="card-title mb-0"><i class="bi bi-boxes me-2"></i>Stock on Hand</h3>
+        <div class="ms-auto d-flex flex-wrap gap-2">
+            <a asp-action="StockLedger" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-journal-text me-1"></i>Stock ledger
+            </a>
+            <a asp-action="OpeningStock" class="btn btn-outline-primary btn-sm" ims-permission="Inventory.Adjust">
+                <i class="bi bi-clipboard-check me-1"></i>Opening stock
+            </a>
+            <a asp-action="TransferCreate" class="btn btn-primary btn-sm" ims-permission="Inventory.Transfer">
+                <i class="bi bi-arrow-left-right me-1"></i>New transfer
+            </a>
+        </div>
     </div>
     <div class="card-body">
         <partial name="_DataTable" model="table" />
@@ -79,5 +84,22 @@
 </div>
 
 <div id="ims-urls" hidden
-     ims-permission="Inventory.Transfer"
-     data-transfer-create-url="@Url.Action("TransferCreate", "Inventory")"></div>
+     data-stock-ledger-url="@Url.Action("StockLedger", "Inventory")"
+     data-transfer-create-url="@(Model.CanTransfer ? Url.Action("TransferCreate", "Inventory") : string.Empty)"></div>
+
+@section Scripts {
+    <script>
+        (function () {
+            if (!window.jQuery) return;
+            window.jQuery('#stock-on-hand-table').on('xhr.dt', function (e, settings, json) {
+                if (!json || !json.summary) return;
+                var countEl = document.getElementById('soh-item-count');
+                var qtyEl = document.getElementById('soh-total-qty');
+                var valEl = document.getElementById('soh-total-value');
+                if (countEl) countEl.textContent = Number(json.summary.itemCount || 0).toLocaleString('en-US');
+                if (qtyEl) qtyEl.textContent = ims.formatQty(json.summary.totalQty || 0);
+                if (valEl) valEl.textContent = ims.formatMoney(json.summary.totalValue || 0);
+            });
+        })();
+    </script>
+}

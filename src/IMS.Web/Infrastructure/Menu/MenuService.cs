@@ -146,9 +146,11 @@ public class MenuService : IMenuService
             Icon = "bi-boxes",
             Children = new List<MenuItem>
             {
-                new() { Title = "Stock on Hand", Icon = "bi-circle", Url = "/Inventory/StockOnHand", ActivePrefixes = new[] { "/Inventory/StockLedger", "/Inventory/OpeningStock", "/Inventory/Transfers", "/Inventory/TransferCreate", "/Inventory/TransferDetails" }, Permission = PermissionNames.InventoryView },
-                new() { Title = "Low Stock", Icon = "bi-circle", Url = "/Inventory/LowStock", Permission = PermissionNames.InventoryView },
-                new() { Title = "Stock Adjustments", Icon = "bi-circle", Url = "/Inventory/Adjustments", ActivePrefixes = new[] { "/Inventory/AdjustmentCreate", "/Inventory/AdjustmentDetails" }, Permission = PermissionNames.InventoryAdjust }
+                new() { Title = "Stock on Hand", Icon = "bi-circle", Url = "/Inventory/StockOnHand", ActivePrefixes = new[] { "/Inventory/OpeningStock" }, Permission = PermissionNames.InventoryView },
+                new() { Title = "Stock Ledger", Icon = "bi-circle", Url = "/Inventory/StockLedger", Permission = PermissionNames.InventoryView },
+                new() { Title = "Stock Transfers", Icon = "bi-circle", Url = "/Inventory/Transfers", ActivePrefixes = new[] { "/Inventory/TransferCreate", "/Inventory/TransferDetails" }, Permission = PermissionNames.InventoryTransfer },
+                new() { Title = "Stock Adjustments", Icon = "bi-circle", Url = "/Inventory/Adjustments", ActivePrefixes = new[] { "/Inventory/AdjustmentCreate", "/Inventory/AdjustmentDetails" }, Permission = PermissionNames.InventoryAdjust },
+                new() { Title = "Low Stock", Icon = "bi-circle", Url = "/Inventory/LowStock", Permission = PermissionNames.InventoryView }
             }
         },
         new MenuItem

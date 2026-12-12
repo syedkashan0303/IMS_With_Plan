@@ -344,7 +344,9 @@ public class InventoryReportService : IInventoryReportService
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var search = query.Search.Trim();
-            balances = balances.Where(x => x.i.Code.Contains(search) || x.i.Name.Contains(search));
+            balances = balances.Where(x =>
+                EF.Functions.ILike(x.i.Code, $"%{search}%")
+                || EF.Functions.ILike(x.i.Name, $"%{search}%"));
         }
 
         if (query.CategoryId.HasValue)

@@ -238,3 +238,15 @@ body.ims-busy {
         box-shadow: none !important;
     }
 }
+
+/* Global non-editable ("fake") field: looks disabled, prevents editing, and shows cross cursor on hover. */
+.ims-fake-field,
+.ims-fake-field:focus {
+    background-color: var(--bs-secondary-bg) !important;
+    color: var(--bs-secondary-color) !important;
+    border-color: var(--bs-border-color);
+    cursor: not-allowed !important;
+    box-shadow: none !important;
+    user-select: none;
+    opacity: 0.85;
+}

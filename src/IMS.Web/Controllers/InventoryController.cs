@@ -59,11 +59,13 @@ public class InventoryController : Controller
         var warehouses = await _warehouseService.GetAllAsync();
         var categories = await _categoryService.GetAllAsync();
         var showCost = await CanViewCostAsync();
+        var canTransfer = await HasPermissionAsync(PermissionNames.InventoryTransfer);
         var summary = await _reportService.GetStockOnHandSummaryAsync(new StockOnHandQuery(), showCost);
 
         return View(new StockOnHandViewModel
         {
             ShowCost = showCost,
+            CanTransfer = canTransfer,
             Summary = summary,
             Filter = new FilterBarModel
             {
@@ -92,21 +94,29 @@ public class InventoryController : Controller
     public async Task<IActionResult> StockOnHandList()
     {
         var request = DataTableRequest.FromRequest(Request);
+        var includeCost = await CanViewCostAsync();
+        var query = new StockOnHandQuery
+        {
+            Search = string.IsNullOrWhiteSpace(request.SearchValue) ? null : request.SearchValue,
+            CategoryId = ParseFormInt("categoryId"),
+            WarehouseId = ParseFormInt("warehouseId"),
+            PageIndex = request.PageIndex,
+            PageSize = request.PageSize,
+            SortColumn = request.SortColumn,
+            SortDirection = request.SortDirection
+        };
 
-        var page = await _reportService.GetStockOnHandAsync(
-            new StockOnHandQuery
-            {
-                Search = string.IsNullOrWhiteSpace(request.SearchValue) ? null : request.SearchValue,
-                CategoryId = ParseFormInt("categoryId"),
-                WarehouseId = ParseFormInt("warehouseId"),
-                PageIndex = request.PageIndex,
-                PageSize = request.PageSize,
-                SortColumn = request.SortColumn,
-                SortDirection = request.SortDirection
-            },
-            await CanViewCostAsync());
+        var page = await _reportService.GetStockOnHandAsync(query, includeCost);
+        var summary = await _reportService.GetStockOnHandSummaryAsync(query, includeCost);
 
-        return Json(DataTableResponse<StockOnHandRow>.Create(request.Draw, page.TotalCount, page.ToList()));
+        return Json(new
+        {
+            draw = request.Draw,
+            recordsTotal = page.TotalCount,
+            recordsFiltered = page.TotalCount,
+            data = page.ToList(),
+            summary
+        });
     }
 
     // ---------------------------------------------------------------- stock ledger
@@ -748,7 +758,7 @@ public class InventoryController : Controller
     {
         var warehouses = await _warehouseService.GetAllAsync();
 
-        var from = fromWarehouseId ?? posted?.FromWarehouseId ?? 0;
+        var from = fromWarehouseId ?? posted?.FromWarehouseId ?? warehouses.FirstOrDefault()?.Id ?? 0;
 
         var model = new TransferCreateViewModel
         {
@@ -763,7 +773,7 @@ public class InventoryController : Controller
             ShowCost = await CanViewCostAsync()
         };
 
-        if (model.ItemId <= 0 || from <= 0)
+        if (from <= 0)
         {
             return model;
         }
@@ -771,15 +781,20 @@ public class InventoryController : Controller
         try
         {
             var rows = await _transferService.GetEntryAsync(from);
-            var row = rows.FirstOrDefault(r => r.ItemId == model.ItemId);
+            model.AvailableItems = rows;
 
-            if (row is not null)
+            if (model.ItemId > 0)
             {
-                model.Code = row.Code;
-                model.Name = row.Name;
-                model.BaseUom = row.BaseUom;
-                model.QtyOnHand = row.QtyOnHand;
-                model.AvgCost = row.AvgCost;
+                var row = rows.FirstOrDefault(r => r.ItemId == model.ItemId);
+
+                if (row is not null)
+                {
+                    model.Code = row.Code;
+                    model.Name = row.Name;
+                    model.BaseUom = row.BaseUom;
+                    model.QtyOnHand = row.QtyOnHand;
+                    model.AvgCost = row.AvgCost;
+                }
             }
         }
         catch (BusinessException)
