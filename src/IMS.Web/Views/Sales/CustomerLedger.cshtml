@@ -98,7 +98,7 @@ else
                             <td colspan="4" class="fw-semibold">Opening balance</td>
                             <td class="text-end">—</td>
                             <td class="text-end">—</td>
-                            <td class="text-end fw-semibold">@ledger.OpeningBalance.ToString("0.00")</td>
+                            <td class="text-end fw-semibold">@ledger.OpeningBalance.ToString("#,##0.00")</td>
                         </tr>
 
                         @foreach (var row in ledger.Rows)
@@ -110,9 +110,9 @@ else
                                 </td>
                                 <td class="fw-semibold">@row.Reference</td>
                                 <td>@row.Description</td>
-                                <td class="text-end">@(row.Debit > 0m ? row.Debit.ToString("0.00") : "—")</td>
-                                <td class="text-end">@(row.Credit > 0m ? row.Credit.ToString("0.00") : "—")</td>
-                                <td class="text-end fw-semibold">@row.Balance.ToString("0.00")</td>
+                                <td class="text-end">@(row.Debit > 0m ? row.Debit.ToString("#,##0.00") : "—")</td>
+                                <td class="text-end">@(row.Credit > 0m ? row.Credit.ToString("#,##0.00") : "—")</td>
+                                <td class="text-end fw-semibold">@row.Balance.ToString("#,##0.00")</td>
                             </tr>
                         }
 
@@ -128,9 +128,9 @@ else
                     <tfoot class="table-light">
                         <tr>
                             <th colspan="4" class="text-end">Period totals</th>
-                            <th class="text-end">@ledger.TotalDebit.ToString("0.00")</th>
-                            <th class="text-end">@ledger.TotalCredit.ToString("0.00")</th>
-                            <th class="text-end">@ledger.ClosingBalance.ToString("0.00")</th>
+                            <th class="text-end">@ledger.TotalDebit.ToString("#,##0.00")</th>
+                            <th class="text-end">@ledger.TotalCredit.ToString("#,##0.00")</th>
+                            <th class="text-end">@ledger.ClosingBalance.ToString("#,##0.00")</th>
                         </tr>
                     </tfoot>
                 </table>

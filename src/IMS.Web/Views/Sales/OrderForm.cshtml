@@ -321,7 +321,7 @@
                         : qty * price * (1 - (isNaN(discount) ? 0 : discount) / 100);
 
                     if (lineTotal > 0) {
-                        lineTotalCell.textContent = lineTotal.toFixed(2);
+                        lineTotalCell.textContent = ims.formatMoney(lineTotal);
                     } else {
                         lineTotalCell.innerHTML = '&mdash;';
                     }
@@ -330,9 +330,9 @@
                     tax += lineTotal * (isNaN(taxPercent) ? 0 : taxPercent) / 100;
                 });
 
-                document.getElementById('so-subtotal').textContent = subtotal.toFixed(2);
-                document.getElementById('so-tax').textContent = tax.toFixed(2);
-                document.getElementById('so-total').textContent = (subtotal + tax).toFixed(2);
+                document.getElementById('so-subtotal').textContent = ims.formatMoney(subtotal);
+                document.getElementById('so-tax').textContent = ims.formatMoney(tax);
+                document.getElementById('so-total').textContent = ims.formatMoney(subtotal + tax);
 
                 reindex();
             }
@@ -456,9 +456,9 @@
                     syncCurrencyUi();
                 }
 
-                var text = 'Outstanding: ' + (parseFloat(customer.outstanding) || 0).toFixed(2) +
-                    ' · Credit limit: ' + (parseFloat(customer.creditLimit) || 0 > 0
-                        ? (parseFloat(customer.creditLimit) || 0).toFixed(2)
+                var text = 'Outstanding: ' + ims.formatMoney(parseFloat(customer.outstanding) || 0) +
+                    ' · Credit limit: ' + ((parseFloat(customer.creditLimit) || 0) > 0
+                        ? ims.formatMoney(parseFloat(customer.creditLimit) || 0)
                         : 'no limit') +
                     ' · Payment terms: ' + (parseInt(customer.paymentTermsDays, 10) || 0) + ' day(s)';
 

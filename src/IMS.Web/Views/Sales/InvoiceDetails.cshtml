@@ -75,9 +75,9 @@
 
             <dt class="col-sm-3">Paid / outstanding</dt>
             <dd class="col-sm-9">
-                <span class="fw-semibold">@details.PaidAmount.ToString("0.00")</span>
+                <span class="fw-semibold">@details.PaidAmount.ToString("#,##0.00")</span>
                 <span class="text-body-secondary">paid ·</span>
-                <span class="fw-semibold">@details.Outstanding.ToString("0.00")</span>
+                <span class="fw-semibold">@details.Outstanding.ToString("#,##0.00")</span>
                 <span class="text-body-secondary">outstanding</span>
             </dd>
 
@@ -122,13 +122,13 @@
                             <td class="fw-semibold">@line.Code</td>
                             <td>@line.Name</td>
                             <td class="text-center">@line.Uom</td>
-                            <td class="text-end">@line.Qty.ToString("0.####")</td>
-                            <td class="text-end">@line.UnitPrice.ToString("0.0000")</td>
-                            <td class="text-end">@line.TaxPercent.ToString("0.####")</td>
-                            <td class="text-end">@line.LineTotal.ToString("0.00")</td>
+                            <td class="text-end">@line.Qty.ToString("#,##0.####")</td>
+                            <td class="text-end">@line.UnitPrice.ToString("#,##0.0000")</td>
+                            <td class="text-end">@line.TaxPercent.ToString("#,##0.####")</td>
+                            <td class="text-end">@line.LineTotal.ToString("#,##0.00")</td>
                             @if (Model.ShowCost)
                             {
-                                <td class="text-end">@line.LineCost.ToString("0.00")</td>
+                                <td class="text-end">@line.LineCost.ToString("#,##0.00")</td>
                             }
                         </tr>
                     }
@@ -136,7 +136,7 @@
                 <tfoot class="table-light">
                     <tr>
                         <th colspan="6" class="text-end">Subtotal</th>
-                        <th class="text-end">@details.SubTotal.ToString("0.00")</th>
+                        <th class="text-end">@details.SubTotal.ToString("#,##0.00")</th>
                         @if (Model.ShowCost)
                         {
                             <th></th>
@@ -144,7 +144,7 @@
                     </tr>
                     <tr>
                         <th colspan="6" class="text-end">Tax</th>
-                        <th class="text-end">@details.TaxTotal.ToString("0.00")</th>
+                        <th class="text-end">@details.TaxTotal.ToString("#,##0.00")</th>
                         @if (Model.ShowCost)
                         {
                             <th></th>
@@ -152,7 +152,7 @@
                     </tr>
                     <tr>
                         <th colspan="6" class="text-end">Total</th>
-                        <th class="text-end">@details.Total.ToString("0.00")</th>
+                        <th class="text-end">@details.Total.ToString("#,##0.00")</th>
                         @if (Model.ShowCost)
                         {
                             <th></th>
@@ -163,7 +163,7 @@
                         <tr>
                             <th colspan="7" class="text-end">Gross profit (excl. tax)</th>
                             <th class="text-end @(grossProfit >= 0 ? "text-success" : "text-danger")">
-                                @grossProfit.ToString("0.00")
+                                @grossProfit.ToString("#,##0.00")
                             </th>
                         </tr>
                     }

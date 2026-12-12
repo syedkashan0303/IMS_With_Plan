@@ -320,14 +320,14 @@
                     var lineTotalPkr = isNaN(qty) || isNaN(pricePkr) ? 0 : qty * pricePkr;
 
                     if (lineTotal > 0) {
-                        lineTotalCell.textContent = lineTotal.toFixed(2);
+                        lineTotalCell.textContent = ims.formatMoney(lineTotal);
                     } else {
                         lineTotalCell.innerHTML = '&mdash;';
                     }
 
                     if (lineTotalPkrCell) {
                         if (lineTotalPkr > 0) {
-                            lineTotalPkrCell.textContent = lineTotalPkr.toFixed(2);
+                            lineTotalPkrCell.textContent = ims.formatMoney(lineTotalPkr);
                         } else {
                             lineTotalPkrCell.innerHTML = '&mdash;';
                         }
@@ -343,9 +343,9 @@
                 var subPkrEl = document.getElementById('po-subtotal-pkr');
                 var taxPkrEl = document.getElementById('po-tax-pkr');
                 var totPkrEl = document.getElementById('po-total-pkr-foot');
-                if (subPkrEl) subPkrEl.textContent = subtotalPkr.toFixed(2);
-                if (taxPkrEl) taxPkrEl.textContent = taxPkr.toFixed(2);
-                if (totPkrEl) totPkrEl.textContent = (subtotalPkr + taxPkr).toFixed(2);
+                if (subPkrEl) subPkrEl.textContent = ims.formatMoney(subtotalPkr);
+                if (taxPkrEl) taxPkrEl.textContent = ims.formatMoney(taxPkr);
+                if (totPkrEl) totPkrEl.textContent = ims.formatMoney(subtotalPkr + taxPkr);
 
                 reindex();
             }

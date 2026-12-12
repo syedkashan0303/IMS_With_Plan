@@ -197,9 +197,9 @@ else
                                     <td class="fw-semibold">@line.Code</td>
                                     <td>@line.Name</td>
                                     <td class="text-center">@line.Uom</td>
-                                    <td class="text-end">@line.OrderedQty.ToString("0.####")</td>
-                                    <td class="text-end">@line.DeliveredQty.ToString("0.####")</td>
-                                    <td class="text-end fw-semibold">@line.PendingQty.ToString("0.####")</td>
+                                    <td class="text-end">@line.OrderedQty.ToString("#,##0.####")</td>
+                                    <td class="text-end">@line.DeliveredQty.ToString("#,##0.####")</td>
+                                    <td class="text-end fw-semibold">@line.PendingQty.ToString("#,##0.####")</td>
                                     <td class="text-end">
                                         @if (line.IsFullyDelivered)
                                         {
@@ -218,7 +218,7 @@ else
                                                    class="form-control form-control-sm text-end del-qty" />
                                         }
                                     </td>
-                                    <td class="text-end">@line.UnitPrice.ToString("0.0000")</td>
+                                    <td class="text-end">@line.UnitPrice.ToString("#,##0.0000")</td>
                                     <td class="text-end fw-semibold del-line-total">&mdash;</td>
                                     <td class="text-center del-outcome-cell">
                                         <span class="badge text-bg-secondary">@line.LineStatus</span>
@@ -298,7 +298,7 @@ else
 
                         var lineTotal = qty > 0 ? qty * price * (1 - discount / 100) : 0;
                         if (qty > 0) {
-                            lineTotalCell.textContent = lineTotal.toFixed(2);
+                            lineTotalCell.textContent = ims.formatMoney(lineTotal);
                             subtotal += lineTotal;
                             tax += lineTotal * taxPercent / 100;
                         } else {
@@ -325,9 +325,9 @@ else
                         }
                     });
 
-                    document.getElementById('del-subtotal').textContent = subtotal.toFixed(2);
-                    document.getElementById('del-tax').textContent = tax.toFixed(2);
-                    document.getElementById('del-total').textContent = (subtotal + tax).toFixed(2);
+                    document.getElementById('del-subtotal').textContent = ims.formatMoney(subtotal);
+                    document.getElementById('del-tax').textContent = ims.formatMoney(tax);
+                    document.getElementById('del-total').textContent = ims.formatMoney(subtotal + tax);
 
                     var soOutcome = document.getElementById('del-so-outcome');
                     if (soOutcome) {

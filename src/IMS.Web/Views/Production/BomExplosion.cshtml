@@ -45,7 +45,7 @@
     <div class="card">
         <div class="card-header">
             <h3 class="card-title mb-0">
-                <i class="bi bi-diagram-3 me-2"></i>BOM tree — @r.FinishedItemCode (@r.TargetQtyBase.ToString("0.####") @r.BaseUom via @r.RootBomCode v@r.RootBomVersion)
+                <i class="bi bi-diagram-3 me-2"></i>BOM tree — @r.FinishedItemCode (@r.TargetQtyBase.ToString("#,##0.####") @r.BaseUom via @r.RootBomCode v@r.RootBomVersion)
             </h3>
         </div>
         <div class="card-body p-0">
@@ -70,8 +70,8 @@
                                     <span class="fw-semibold">@node.Code</span> — @node.Name
                                 </td>
                                 <td>@node.ItemType</td>
-                                <td class="text-end fw-semibold">@node.QtyRequiredBase.ToString("0.####") @node.BaseUom</td>
-                                <td class="text-end">@node.ScrapPercent.ToString("0.##")%</td>
+                                <td class="text-end fw-semibold">@node.QtyRequiredBase.ToString("#,##0.####") @node.BaseUom</td>
+                                <td class="text-end">@node.ScrapPercent.ToString("#,##0.##")%</td>
                                 <td>@(node.IsSubAssembly ? $"{node.BomCode} (v{node.BomVersion})" : "Leaf material")</td>
                             </tr>
                         }
@@ -105,10 +105,10 @@
                                 <td class="fw-semibold">@raw.Code</td>
                                 <td>@raw.Name</td>
                                 <td class="text-center">@raw.BaseUom</td>
-                                <td class="text-end fw-semibold">@raw.TotalRequiredQtyBase.ToString("0.####")</td>
-                                <td class="text-end">@raw.AvailableQtyBase.ToString("0.####")</td>
+                                <td class="text-end fw-semibold">@raw.TotalRequiredQtyBase.ToString("#,##0.####")</td>
+                                <td class="text-end">@raw.AvailableQtyBase.ToString("#,##0.####")</td>
                                 <td class="text-end @(raw.ShortageQtyBase > 0 ? "text-danger fw-bold" : "text-success")">
-                                    @(raw.ShortageQtyBase > 0 ? raw.ShortageQtyBase.ToString("0.####") : "OK")
+                                    @(raw.ShortageQtyBase > 0 ? raw.ShortageQtyBase.ToString("#,##0.####") : "OK")
                                 </td>
                             </tr>
                         }

@@ -101,7 +101,7 @@ else if (hasWarehouses)
                                         <div class="text-body-secondary small">@line.Name</div>
                                     </td>
                                     <td class="text-center">@line.BaseUom</td>
-                                    <td class="text-end">@line.QtyOnHand.ToString("0.####")</td>
+                                    <td class="text-end">@line.QtyOnHand.ToString("#,##0.####")</td>
                                     <td class="text-end">
                                         @if (line.IsPosted)
                                         {
@@ -119,7 +119,7 @@ else if (hasWarehouses)
                                     <td class="text-end">
                                         @if (line.IsPosted)
                                         {
-                                            <span>@line.AvgCost.ToString("0.0000")</span>
+                                            <span>@line.AvgCost.ToString("#,##0.0000")</span>
                                             <input type="hidden" asp-for="Lines[i].UnitCost" />
                                         }
                                         else
@@ -196,14 +196,14 @@ else if (hasWarehouses)
 
                     if (row.dataset.posted === 'true') {
                         var bookValue = parseFloat(row.dataset.value || '0');
-                        cell.textContent = isNaN(bookValue) ? '—' : bookValue.toFixed(2);
+                        cell.textContent = isNaN(bookValue) ? '—' : ims.formatMoney(bookValue);
                     }
                     else {
-                        cell.textContent = value > 0 ? value.toFixed(2) : '—';
+                        cell.textContent = value > 0 ? ims.formatMoney(value) : '—';
                     }
                 });
 
-                totalCell.textContent = total.toFixed(2);
+                totalCell.textContent = ims.formatMoney(total);
             }
 
             table.querySelectorAll('.opening-qty, .opening-cost').forEach(function (input) {

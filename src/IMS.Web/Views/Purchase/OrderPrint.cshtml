@@ -106,26 +106,26 @@
                         <td class="fw-semibold">@line.Code</td>
                         <td>@line.Name</td>
                         <td class="text-center">@line.Uom</td>
-                        <td class="text-end">@line.Qty.ToString("0.####")</td>
-                        <td class="text-end">@line.QtyBase.ToString("0.####") @line.BaseUom</td>
-                        <td class="text-end">@line.UnitPrice.ToString("0.0000")</td>
-                        <td class="text-end">@line.TaxPercent.ToString("0.####")</td>
-                        <td class="text-end">@line.LineTotal.ToString("0.00")</td>
+                        <td class="text-end">@line.Qty.ToString("#,##0.####")</td>
+                        <td class="text-end">@line.QtyBase.ToString("#,##0.####") @line.BaseUom</td>
+                        <td class="text-end">@line.UnitPrice.ToString("#,##0.0000")</td>
+                        <td class="text-end">@line.TaxPercent.ToString("#,##0.####")</td>
+                        <td class="text-end">@line.LineTotal.ToString("#,##0.00")</td>
                     </tr>
                 }
             </tbody>
             <tfoot>
                 <tr>
                     <th colspan="8" class="text-end">Subtotal</th>
-                    <th class="text-end">@details.SubTotal.ToString("0.00")</th>
+                    <th class="text-end">@details.SubTotal.ToString("#,##0.00")</th>
                 </tr>
                 <tr>
                     <th colspan="8" class="text-end">Tax</th>
-                    <th class="text-end">@details.TaxTotal.ToString("0.00")</th>
+                    <th class="text-end">@details.TaxTotal.ToString("#,##0.00")</th>
                 </tr>
                 <tr class="table-light">
                     <th colspan="8" class="text-end fs-6">Total</th>
-                    <th class="text-end fs-6">@details.Total.ToString("0.00")</th>
+                    <th class="text-end fs-6">@details.Total.ToString("#,##0.00")</th>
                 </tr>
             </tfoot>
         </table>

@@ -67,7 +67,7 @@ else if (Model.Page is not null)
         <div class="col-md-4">
             <div class="small-box text-bg-secondary">
                 <div class="inner">
-                    <h3>@Model.Page.OpeningBalance.ToString("0.####")</h3>
+                    <h3>@Model.Page.OpeningBalance.ToString("#,##0.####")</h3>
                     <p>Opening balance</p>
                 </div>
                 <i class="small-box-icon bi bi-box-arrow-in-right"></i>
@@ -85,7 +85,7 @@ else if (Model.Page is not null)
         <div class="col-md-4">
             <div class="small-box text-bg-success">
                 <div class="inner">
-                    <h3>@Model.Page.ClosingBalance.ToString("0.####")</h3>
+                    <h3>@Model.Page.ClosingBalance.ToString("#,##0.####")</h3>
                     <p>Closing balance</p>
                 </div>
                 <i class="small-box-icon bi bi-box-arrow-right"></i>
@@ -146,9 +146,9 @@ else if (Model.Page is not null)
                                     </td>
                                     @if (Model.ShowCost)
                                     {
-                                        <td class="text-end">@row.UnitCost.ToString("0.0000")</td>
+                                        <td class="text-end">@row.UnitCost.ToString("#,##0.0000")</td>
                                     }
-                                    <td class="text-end fw-semibold">@row.RunningBalance.ToString("0.####")</td>
+                                    <td class="text-end fw-semibold">@row.RunningBalance.ToString("#,##0.####")</td>
                                 </tr>
                             }
                         }

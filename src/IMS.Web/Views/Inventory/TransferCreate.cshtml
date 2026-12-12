@@ -50,14 +50,14 @@
 
                 <dt class="col-sm-3">Available</dt>
                 <dd class="col-sm-9">
-                    @Model.QtyOnHand.ToString("0.####") @Model.BaseUom
+                    @Model.QtyOnHand.ToString("#,##0.####") @Model.BaseUom
                     <span class="text-body-secondary">in @fromWarehouse?.Name</span>
                 </dd>
 
                 @if (Model.ShowCost)
                 {
                     <dt class="col-sm-3">Average cost</dt>
-                    <dd class="col-sm-9">@Model.AvgCost.ToString("0.0000")</dd>
+                    <dd class="col-sm-9">@Model.AvgCost.ToString("#,##0.0000")</dd>
                 }
             </dl>
         }

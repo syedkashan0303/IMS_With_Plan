@@ -199,9 +199,9 @@ else
                                     <td class="fw-semibold">@line.Code</td>
                                     <td>@line.Name</td>
                                     <td class="text-center">@line.Uom</td>
-                                    <td class="text-end">@line.OrderedQty.ToString("0.####")</td>
-                                    <td class="text-end">@line.ReceivedQty.ToString("0.####")</td>
-                                    <td class="text-end fw-semibold">@line.PendingQty.ToString("0.####")</td>
+                                    <td class="text-end">@line.OrderedQty.ToString("#,##0.####")</td>
+                                    <td class="text-end">@line.ReceivedQty.ToString("#,##0.####")</td>
+                                    <td class="text-end fw-semibold">@line.PendingQty.ToString("#,##0.####")</td>
                                     <td class="text-end">
                                         @if (line.IsFullyReceived)
                                         {
@@ -226,7 +226,7 @@ else
                                             <input type="hidden" name="Lines[@i].UnitPrice"
                                                    value="@line.UnitPrice.ToString("0.0000", CultureInfo.InvariantCulture)"
                                                    class="grn-price" />
-                                            <span>@line.UnitPrice.ToString("0.0000")</span>
+                                            <span>@line.UnitPrice.ToString("#,##0.0000")</span>
                                         }
                                         else
                                         {
@@ -310,7 +310,7 @@ else
                     <div class="col-lg-7">
                         <div class="text-body-secondary small">
                             <i class="bi bi-info-circle me-1"></i>
-                            Over-receipt tolerance: <strong>@prep.TolerancePercent.ToString("0.##")%</strong>.
+                            Over-receipt tolerance: <strong>@prep.TolerancePercent.ToString("#,##0.##")%</strong>.
                             Extra expenses are distributed across received items by value into their landed cost.
                         </div>
                     </div>
@@ -552,7 +552,7 @@ else
 
                         var lineTotal = qty > 0 && price >= 0 ? qty * price : 0;
                         if (qty > 0) {
-                            lineTotalCell.textContent = lineTotal.toFixed(2);
+                            lineTotalCell.textContent = ims.formatMoney(lineTotal);
                             subtotal += lineTotal;
                             tax += lineTotal * taxPercent / 100;
                         } else {
@@ -583,14 +583,14 @@ else
                         ? (goodsPkrInput ? (parseFloat(goodsPkrInput.value || '0') || 0) : 0)
                         : (subtotal + tax);
 
-                    document.getElementById('grn-subtotal').textContent = subtotal.toFixed(2);
-                    document.getElementById('grn-tax').textContent = tax.toFixed(2);
+                    document.getElementById('grn-subtotal').textContent = ims.formatMoney(subtotal);
+                    document.getElementById('grn-tax').textContent = ims.formatMoney(tax);
                     var goodsSummaryEl = document.getElementById('grn-goods-summary');
-                    if (goodsSummaryEl) goodsSummaryEl.textContent = goodsPkr.toFixed(2);
-                    document.getElementById('grn-charges').textContent = charges.toFixed(2);
+                    if (goodsSummaryEl) goodsSummaryEl.textContent = ims.formatMoney(goodsPkr);
+                    document.getElementById('grn-charges').textContent = ims.formatMoney(charges);
                     var expTotalEl = document.getElementById('grn-expenses-total');
-                    if (expTotalEl) expTotalEl.textContent = charges.toFixed(2);
-                    document.getElementById('grn-total').textContent = (goodsPkr + charges).toFixed(2);
+                    if (expTotalEl) expTotalEl.textContent = ims.formatMoney(charges);
+                    document.getElementById('grn-total').textContent = ims.formatMoney(goodsPkr + charges);
 
                     var poOutcome = document.getElementById('grn-po-outcome');
                     if (poOutcome) {

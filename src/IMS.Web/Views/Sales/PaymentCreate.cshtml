@@ -154,9 +154,9 @@
                                         <span>@invoice.DeliveryNo</span>
                                         <div class="small text-body-secondary">SO: @invoice.SoNo</div>
                                     </td>
-                                    <td class="text-end">@invoice.Total.ToString("0.00")</td>
-                                    <td class="text-end">@invoice.PaidAmount.ToString("0.00")</td>
-                                    <td class="text-end fw-semibold">@invoice.Outstanding.ToString("0.00")</td>
+                                    <td class="text-end">@invoice.Total.ToString("#,##0.00")</td>
+                                    <td class="text-end">@invoice.PaidAmount.ToString("#,##0.00")</td>
+                                    <td class="text-end fw-semibold">@invoice.Outstanding.ToString("#,##0.00")</td>
                                     <td>
                                         <input name="Allocations[@i].Amount" type="number" min="0" max="1000000000" step="0.01"
                                                inputmode="decimal" class="form-control form-control-sm text-end customer-alloc-amount"
@@ -218,8 +218,8 @@
 
                 var payment = number(amountInput.value);
 
-                allocatedCell.textContent = allocated.toFixed(2);
-                unallocatedCell.textContent = (payment - allocated).toFixed(2);
+                allocatedCell.textContent = ims.formatMoney(allocated);
+                unallocatedCell.textContent = ims.formatMoney(payment - allocated);
                 unallocatedCell.className = Math.abs(payment - allocated) > 0.004
                     ? 'text-end text-danger'
                     : 'text-end';

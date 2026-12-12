@@ -18,7 +18,7 @@
                     <input type="text" class="form-control bg-body-tertiary"
                            value="@order.FinishedItemCode — @order.FinishedItemName (@order.BaseUom)" readonly />
                     <div class="form-text">
-                        Planned: @order.PlannedQtyBase.ToString("0.####") @order.BaseUom | Output store: @order.OutputWarehouse
+                        Planned: @order.PlannedQtyBase.ToString("#,##0.####") @order.BaseUom | Output store: @order.OutputWarehouse
                     </div>
                 </div>
                 <div class="col-md-3">
@@ -29,7 +29,7 @@
                 <div class="col-md-3">
                     <label class="form-label">Net material cost</label>
                     <input type="text" class="form-control bg-body-tertiary text-end"
-                           value="@order.MaterialCost.ToString("0.00")" readonly />
+                           value="@order.MaterialCost.ToString("#,##0.00")" readonly />
                 </div>
 
                 <div class="col-md-3">

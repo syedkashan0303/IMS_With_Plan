@@ -37,7 +37,7 @@
             <dd class="col-sm-9">@details.Date.ToString("dd MMM yyyy")</dd>
 
             <dt class="col-sm-3">Amount</dt>
-            <dd class="col-sm-9 fw-semibold">@details.Amount.ToString("0.00")</dd>
+            <dd class="col-sm-9 fw-semibold">@details.Amount.ToString("#,##0.00")</dd>
 
             <dt class="col-sm-3">Method</dt>
             <dd class="col-sm-9">@details.Method.DisplayName()</dd>
@@ -78,15 +78,15 @@
                         <tr>
                             <td class="fw-semibold">@allocation.InvoiceNo</td>
                             <td>@allocation.InvoiceDate.ToString("dd MMM yyyy")</td>
-                            <td class="text-end">@allocation.InvoiceTotal.ToString("0.00")</td>
-                            <td class="text-end">@allocation.Amount.ToString("0.00")</td>
+                            <td class="text-end">@allocation.InvoiceTotal.ToString("#,##0.00")</td>
+                            <td class="text-end">@allocation.Amount.ToString("#,##0.00")</td>
                         </tr>
                     }
                 </tbody>
                 <tfoot class="table-light">
                     <tr>
                         <th colspan="3" class="text-end">Total allocated</th>
-                        <th class="text-end">@allocationTotal.ToString("0.00")</th>
+                        <th class="text-end">@allocationTotal.ToString("#,##0.00")</th>
                     </tr>
                 </tfoot>
             </table>

@@ -217,7 +217,7 @@
                                                 data-receive-code="@line.Code"
                                                 data-receive-qty="@line.PendingQty.ToString("0.####")"
                                                 data-receive-uom="@line.Uom"
-                                                title="Receive the remaining @line.PendingQty.ToString("0.####") @line.Uom">
+                                                title="Receive the remaining @line.PendingQty.ToString("#,##0.####") @line.Uom">
                                             <i class="bi bi-box-arrow-in-down me-1"></i>Received
                                         </button>
                                     }
@@ -233,28 +233,28 @@
                             <td>@line.Name</td>
                             <td class="text-center text-nowrap">@line.Uom</td>
                             <td class="text-end">
-                                <div>@line.Qty.ToString("0.####")</div>
+                                <div>@line.Qty.ToString("#,##0.####")</div>
                                 @if (showBaseConversion)
                                 {
-                                    <div class="small text-body-secondary">@line.QtyBase.ToString("0.####") @line.BaseUom</div>
+                                    <div class="small text-body-secondary">@line.QtyBase.ToString("#,##0.####") @line.BaseUom</div>
                                 }
                             </td>
                             <td class="text-end text-nowrap">
                                 <div class="@(line.ReceivedQtyBase > 0 ? "text-success fw-semibold" : "text-body-secondary")">
-                                    @line.ReceivedQty.ToString("0.####")
+                                    @line.ReceivedQty.ToString("#,##0.####")
                                 </div>
                                 @if (showBaseConversion && line.ReceivedQtyBase > 0)
                                 {
-                                    <div class="small text-body-secondary">@line.ReceivedQtyBase.ToString("0.####") @line.BaseUom</div>
+                                    <div class="small text-body-secondary">@line.ReceivedQtyBase.ToString("#,##0.####") @line.BaseUom</div>
                                 }
                             </td>
                             <td class="text-end text-nowrap">
                                 <div class="@(line.PendingQtyBase > 0 ? "fw-semibold" : "text-body-secondary")">
-                                    @line.PendingQty.ToString("0.####")
+                                    @line.PendingQty.ToString("#,##0.####")
                                 </div>
                                 @if (showBaseConversion && line.PendingQtyBase > 0)
                                 {
-                                    <div class="small text-body-secondary">@line.PendingQtyBase.ToString("0.####") @line.BaseUom</div>
+                                    <div class="small text-body-secondary">@line.PendingQtyBase.ToString("#,##0.####") @line.BaseUom</div>
                                 }
                             </td>
                             <td class="text-center">
@@ -263,24 +263,24 @@
                             <td class="text-end text-nowrap">
                                 @if (!string.Equals(details.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase))
                                 {
-                                    <div>@line.UnitPriceFc.ToString("0.0000") @details.CurrencyCode</div>
-                                    <div class="small text-body-secondary">@line.UnitPrice.ToString("0.0000") PKR</div>
+                                    <div>@line.UnitPriceFc.ToString("#,##0.0000") @details.CurrencyCode</div>
+                                    <div class="small text-body-secondary">@line.UnitPrice.ToString("#,##0.0000") PKR</div>
                                 }
                                 else
                                 {
-                                    @line.UnitPrice.ToString("0.0000")
+                                    @line.UnitPrice.ToString("#,##0.0000")
                                 }
                             </td>
-                            <td class="text-end text-nowrap">@line.TaxPercent.ToString("0.####")</td>
+                            <td class="text-end text-nowrap">@line.TaxPercent.ToString("#,##0.####")</td>
                             <td class="text-end text-nowrap">
                                 @if (!string.Equals(details.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase))
                                 {
-                                    <div class="fw-semibold">@line.LineTotalFc.ToString("0.00") @details.CurrencyCode</div>
-                                    <div class="small text-body-secondary">@line.LineTotal.ToString("0.00") PKR</div>
+                                    <div class="fw-semibold">@line.LineTotalFc.ToString("#,##0.00") @details.CurrencyCode</div>
+                                    <div class="small text-body-secondary">@line.LineTotal.ToString("#,##0.00") PKR</div>
                                 }
                                 else
                                 {
-                                    @line.LineTotal.ToString("0.00")
+                                    @line.LineTotal.ToString("#,##0.00")
                                 }
                             </td>
                         </tr>
@@ -289,15 +289,15 @@
                 <tfoot class="table-light">
                     <tr>
                         <th colspan="@(showLineReceive ? 10 : 9)" class="text-end">Subtotal (PKR)</th>
-                        <th class="text-end">@details.SubTotal.ToString("0.00")</th>
+                        <th class="text-end">@details.SubTotal.ToString("#,##0.00")</th>
                     </tr>
                     <tr>
                         <th colspan="@(showLineReceive ? 10 : 9)" class="text-end">Tax (PKR)</th>
-                        <th class="text-end">@details.TaxTotal.ToString("0.00")</th>
+                        <th class="text-end">@details.TaxTotal.ToString("#,##0.00")</th>
                     </tr>
                     <tr>
                         <th colspan="@(showLineReceive ? 10 : 9)" class="text-end">Total (PKR)</th>
-                        <th class="text-end">@details.Total.ToString("0.00")</th>
+                        <th class="text-end">@details.Total.ToString("#,##0.00")</th>
                     </tr>
                 </tfoot>
             </table>
@@ -341,8 +341,8 @@
                                 <td>@grn.ReceiptDate.ToString("dd MMM yyyy")</td>
                                 <td>@grn.Warehouse</td>
                                 <td><span class="badge text-bg-@grnBadge">@grn.Status.DisplayName()</span></td>
-                                <td class="text-end">@grn.OtherCharges.ToString("0.00")</td>
-                                <td class="text-end fw-semibold">@grn.Total.ToString("0.00")</td>
+                                <td class="text-end">@grn.OtherCharges.ToString("#,##0.00")</td>
+                                <td class="text-end fw-semibold">@grn.Total.ToString("#,##0.00")</td>
                                 <td class="text-end">
                                     <a asp-action="ReceiptDetails" asp-route-id="@grn.Id"
                                        class="btn btn-sm btn-outline-secondary" title="View goods receipt">
@@ -355,8 +355,8 @@
                     <tfoot class="table-light">
                         <tr>
                             <th colspan="4" class="text-end">Posted receipts total (PKR)</th>
-                            <th class="text-end">@totalReceiptExpenses.ToString("0.00")</th>
-                            <th class="text-end">@totalReceiptAmount.ToString("0.00")</th>
+                            <th class="text-end">@totalReceiptExpenses.ToString("#,##0.00")</th>
+                            <th class="text-end">@totalReceiptAmount.ToString("#,##0.00")</th>
                             <th></th>
                         </tr>
                     </tfoot>
@@ -404,7 +404,7 @@
                                 <td class="fw-semibold">@exp.ExpenseType</td>
                                 <td>@(string.IsNullOrWhiteSpace(exp.PartyName) ? "—" : exp.PartyName)</td>
                                 <td>@(string.IsNullOrWhiteSpace(exp.BillNo) ? "—" : exp.BillNo)</td>
-                                <td class="text-end fw-semibold">@exp.Amount.ToString("0.00")</td>
+                                <td class="text-end fw-semibold">@exp.Amount.ToString("#,##0.00")</td>
                                 <td>@(string.IsNullOrWhiteSpace(exp.Remarks) ? "—" : exp.Remarks)</td>
                             </tr>
                         }
@@ -412,7 +412,7 @@
                     <tfoot class="table-light">
                         <tr>
                             <th colspan="4" class="text-end">Total extra expenses (PKR)</th>
-                            <th class="text-end">@totalActiveExpenses.ToString("0.00")</th>
+                            <th class="text-end">@totalActiveExpenses.ToString("#,##0.00")</th>
                             <th></th>
                         </tr>
                     </tfoot>

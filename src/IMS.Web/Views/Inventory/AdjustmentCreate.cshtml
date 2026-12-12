@@ -159,7 +159,7 @@ else
                     var diff = isOpening() ? qty : -qty;
                     var tooMuch = !isOpening() && qty > system;
                     var cls = tooMuch ? 'text-danger' : diff > 0 ? 'text-success' : 'text-danger';
-                    var text = (diff > 0 ? '+' : '') + diff.toFixed(4).replace(/\.?0+$/, '');
+                    var text = (diff > 0 ? '+' : '') + ims.formatQty(diff);
 
                     effect.innerHTML = '<span class="' + cls + '">' + text + '</span>' +
                         (tooMuch ? '<div class="small text-danger">More than on hand</div>' : '');

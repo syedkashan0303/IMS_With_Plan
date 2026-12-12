@@ -1023,6 +1023,86 @@
         }
     }
 
+    ims.formatMoney = function (value) {
+        var number = Number(value);
+        if (isNaN(number)) {
+            number = 0;
+        }
+        return number.toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    };
+
+    ims.formatQty = function (value) {
+        var number = Number(value);
+        if (isNaN(number)) {
+            number = 0;
+        }
+        return number.toLocaleString('en-US', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 4
+        });
+    };
+
+    function initDecimalArrowStep() {
+        document.addEventListener('keydown', function (event) {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+                return;
+            }
+
+            var target = event.target;
+            if (!target || target.tagName !== 'INPUT' || target.type !== 'number' || target.readOnly || target.disabled) {
+                return;
+            }
+
+            var stepAttr = (target.getAttribute('step') || '').trim();
+            var isDecimalStep = stepAttr === 'any' || stepAttr.indexOf('.') !== -1;
+            if (!isDecimalStep) {
+                return;
+            }
+
+            event.preventDefault();
+
+            var delta = event.key === 'ArrowUp' ? 1 : -1;
+            var raw = target.value.trim();
+            var current = raw === '' ? 0 : parseFloat(raw);
+            if (isNaN(current)) {
+                current = 0;
+            }
+
+            var next = current + delta;
+
+            var minAttr = target.getAttribute('min');
+            if (minAttr !== null && minAttr !== '') {
+                var minVal = parseFloat(minAttr);
+                if (!isNaN(minVal) && next < minVal) {
+                    next = minVal;
+                }
+            }
+
+            var maxAttr = target.getAttribute('max');
+            if (maxAttr !== null && maxAttr !== '') {
+                var maxVal = parseFloat(maxAttr);
+                if (!isNaN(maxVal) && next > maxVal) {
+                    next = maxVal;
+                }
+            }
+
+            var decimals = 0;
+            var dotIdx = raw.indexOf('.');
+            if (dotIdx !== -1) {
+                decimals = Math.min(6, raw.length - dotIdx - 1);
+            }
+            var factor = Math.pow(10, decimals);
+            next = Math.round(next * factor) / factor;
+
+            target.value = decimals > 0 ? next.toFixed(decimals) : String(next);
+            target.dispatchEvent(new Event('input', { bubbles: true }));
+            target.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    }
+
     function init() {
         initThemeToggle();
         initToasts();
@@ -1033,6 +1113,7 @@
         initDataTables();
         initAuditDetails();
         initItemUomRows();
+        initDecimalArrowStep();
     }
 
     if (document.readyState === 'loading') {

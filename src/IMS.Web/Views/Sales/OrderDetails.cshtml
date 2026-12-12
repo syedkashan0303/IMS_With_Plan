@@ -106,10 +106,10 @@
             <dt class="col-sm-3">Credit</dt>
             <dd class="col-sm-9">
                 <span class="badge text-bg-@creditVariant me-2">
-                    Outstanding @details.Credit.Outstanding.ToString("0.00")
+                    Outstanding @details.Credit.Outstanding.ToString("#,##0.00")
                 </span>
                 <span class="text-body-secondary">
-                    Limit: @(details.Credit.CreditLimit > 0 ? details.Credit.CreditLimit.ToString("0.00") : "no limit")
+                    Limit: @(details.Credit.CreditLimit > 0 ? details.Credit.CreditLimit.ToString("#,##0.00") : "no limit")
                     · Payment terms: @details.Credit.PaymentTermsDays day(s)
                 </span>
                 @if (details.Credit.IsOverLimit)
@@ -157,7 +157,7 @@
                    asp-route-plannedQtyBase="@line.ShortfallQtyBase"
                    asp-route-salesOrderId="@details.Id"
                    class="btn btn-sm btn-outline-dark">
-                    <i class="bi bi-gear-wide-connected me-1"></i>Produce @line.Code (@line.ShortfallQtyBase.ToString("0.####") @line.BaseUom)
+                    <i class="bi bi-gear-wide-connected me-1"></i>Produce @line.Code (@line.ShortfallQtyBase.ToString("#,##0.####") @line.BaseUom)
                 </a>
             }
         </div>
@@ -197,34 +197,34 @@
                             <td>@line.Name</td>
                             <td class="text-center text-nowrap">@line.Uom</td>
                             <td class="text-end">
-                                <div>@line.Qty.ToString("0.####")</div>
+                                <div>@line.Qty.ToString("#,##0.####")</div>
                                 @if (showBaseConversion)
                                 {
-                                    <div class="small text-body-secondary">@line.QtyBase.ToString("0.####") @line.BaseUom</div>
+                                    <div class="small text-body-secondary">@line.QtyBase.ToString("#,##0.####") @line.BaseUom</div>
                                 }
                             </td>
                             <td class="text-end text-nowrap">
                                 <div class="@(line.DeliveredQtyBase > 0 ? "text-success fw-semibold" : "text-body-secondary")">
-                                    @line.DeliveredQty.ToString("0.####")
+                                    @line.DeliveredQty.ToString("#,##0.####")
                                 </div>
                             </td>
                             <td class="text-end text-nowrap @(line.AvailableQtyBase > 0 ? "" : "text-body-secondary")">
-                                @line.AvailableQty.ToString("0.####")
+                                @line.AvailableQty.ToString("#,##0.####")
                             </td>
                             <td class="text-end text-nowrap">
                                 @if (line.HasShortfall)
                                 {
-                                    <span class="text-danger fw-semibold">@line.ShortfallQty.ToString("0.####")</span>
+                                    <span class="text-danger fw-semibold">@line.ShortfallQty.ToString("#,##0.####")</span>
                                 }
                                 else
                                 {
                                     <span class="text-success"><i class="bi bi-check2"></i></span>
                                 }
                             </td>
-                            <td class="text-end text-nowrap">@line.UnitPrice.ToString("0.0000")</td>
-                            <td class="text-end text-nowrap">@line.DiscountPercent.ToString("0.####")</td>
-                            <td class="text-end text-nowrap">@line.TaxPercent.ToString("0.####")</td>
-                            <td class="text-end text-nowrap">@line.LineTotal.ToString("0.00")</td>
+                            <td class="text-end text-nowrap">@line.UnitPrice.ToString("#,##0.0000")</td>
+                            <td class="text-end text-nowrap">@line.DiscountPercent.ToString("#,##0.####")</td>
+                            <td class="text-end text-nowrap">@line.TaxPercent.ToString("#,##0.####")</td>
+                            <td class="text-end text-nowrap">@line.LineTotal.ToString("#,##0.00")</td>
                         </tr>
                     }
                 </tbody>
@@ -233,20 +233,20 @@
                     {
                         <tr>
                             <th colspan="10" class="text-end">Total (@details.CurrencyCode)</th>
-                            <th class="text-end">@details.TotalFc.ToString("0.00")</th>
+                            <th class="text-end">@details.TotalFc.ToString("#,##0.00")</th>
                         </tr>
                     }
                     <tr>
                         <th colspan="10" class="text-end">Subtotal (PKR)</th>
-                        <th class="text-end">@details.SubTotal.ToString("0.00")</th>
+                        <th class="text-end">@details.SubTotal.ToString("#,##0.00")</th>
                     </tr>
                     <tr>
                         <th colspan="10" class="text-end">Tax (PKR)</th>
-                        <th class="text-end">@details.TaxTotal.ToString("0.00")</th>
+                        <th class="text-end">@details.TaxTotal.ToString("#,##0.00")</th>
                     </tr>
                     <tr>
                         <th colspan="10" class="text-end">Total (PKR)</th>
-                        <th class="text-end">@details.Total.ToString("0.00")</th>
+                        <th class="text-end">@details.Total.ToString("#,##0.00")</th>
                     </tr>
                 </tfoot>
             </table>

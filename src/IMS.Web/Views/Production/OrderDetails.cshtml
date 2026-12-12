@@ -79,7 +79,7 @@
                     </dd>
 
                     <dt class="col-sm-4">Planned qty</dt>
-                    <dd class="col-sm-8 fw-semibold">@d.PlannedQtyBase.ToString("0.####") @d.BaseUom</dd>
+                    <dd class="col-sm-8 fw-semibold">@d.PlannedQtyBase.ToString("#,##0.####") @d.BaseUom</dd>
 
                     <dt class="col-sm-4">Source store</dt>
                     <dd class="col-sm-8">@d.SourceWarehouse</dd>
@@ -105,9 +105,9 @@
                     {
                         <dt class="col-sm-4">Good / Scrap</dt>
                         <dd class="col-sm-8">
-                            <span class="text-success fw-semibold">@d.GoodQtyBase.ToString("0.####")</span> /
-                            <span class="text-danger">@d.ScrapQtyBase.ToString("0.####")</span> @d.BaseUom
-                            <span class="badge text-bg-info ms-1">Yield @d.YieldPercent.ToString("0.##")%</span>
+                            <span class="text-success fw-semibold">@d.GoodQtyBase.ToString("#,##0.####")</span> /
+                            <span class="text-danger">@d.ScrapQtyBase.ToString("#,##0.####")</span> @d.BaseUom
+                            <span class="badge text-bg-info ms-1">Yield @d.YieldPercent.ToString("#,##0.##")%</span>
                         </dd>
                     }
 
@@ -115,12 +115,12 @@
                     {
                         <dt class="col-sm-4">Cost summary</dt>
                         <dd class="col-sm-8">
-                            Mat: <strong>@d.MaterialCost.ToString("0.00")</strong>,
-                            Labor: <strong>@d.LaborCost.ToString("0.00")</strong>,
-                            OH: <strong>@d.OverheadCost.ToString("0.00")</strong>
+                            Mat: <strong>@d.MaterialCost.ToString("#,##0.00")</strong>,
+                            Labor: <strong>@d.LaborCost.ToString("#,##0.00")</strong>,
+                            OH: <strong>@d.OverheadCost.ToString("#,##0.00")</strong>
                             @if (d.Status == ProductionOrderStatus.Completed)
                             {
-                                <div>Total: <strong>@d.TotalCost.ToString("0.00")</strong> | Unit cost: <strong>@d.UnitCost.ToString("0.0000")</strong> / @d.BaseUom</div>
+                                <div>Total: <strong>@d.TotalCost.ToString("#,##0.00")</strong> | Unit cost: <strong>@d.UnitCost.ToString("#,##0.0000")</strong> / @d.BaseUom</div>
                             }
                         </dd>
                     }
@@ -178,20 +178,20 @@
                             <td class="fw-semibold">@m.Code</td>
                             <td>@m.Name</td>
                             <td class="text-center">@m.BaseUom</td>
-                            <td class="text-end">@m.RequiredQtyBase.ToString("0.####")</td>
-                            <td class="text-end">@m.IssuedQtyBase.ToString("0.####")</td>
-                            <td class="text-end">@m.ReturnedQtyBase.ToString("0.####")</td>
-                            <td class="text-end fw-semibold">@m.NetIssuedQtyBase.ToString("0.####")</td>
-                            <td class="text-end">@m.AvailableQtyBase.ToString("0.####")</td>
+                            <td class="text-end">@m.RequiredQtyBase.ToString("#,##0.####")</td>
+                            <td class="text-end">@m.IssuedQtyBase.ToString("#,##0.####")</td>
+                            <td class="text-end">@m.ReturnedQtyBase.ToString("#,##0.####")</td>
+                            <td class="text-end fw-semibold">@m.NetIssuedQtyBase.ToString("#,##0.####")</td>
+                            <td class="text-end">@m.AvailableQtyBase.ToString("#,##0.####")</td>
                             <td class="text-end @(m.ShortageQtyBase > 0 ? "text-danger fw-semibold" : "text-body-secondary")">
-                                @(m.ShortageQtyBase > 0 ? m.ShortageQtyBase.ToString("0.####") : "—")
+                                @(m.ShortageQtyBase > 0 ? m.ShortageQtyBase.ToString("#,##0.####") : "—")
                             </td>
                             <td class="text-end @(m.VarianceQtyBase > 0 ? "text-danger" : m.VarianceQtyBase < 0 ? "text-success" : "text-body-secondary")">
-                                @m.VarianceQtyBase.ToString("+0.####;-0.####;0") (@m.VariancePercent.ToString("0.##")%)
+                                @m.VarianceQtyBase.ToString("+0.####;-0.####;0") (@m.VariancePercent.ToString("#,##0.##")%)
                             </td>
                             @if (Model.ShowCost)
                             {
-                                <td class="text-end">@m.NetCost.ToString("0.00")</td>
+                                <td class="text-end">@m.NetCost.ToString("#,##0.00")</td>
                             }
                         </tr>
                     }

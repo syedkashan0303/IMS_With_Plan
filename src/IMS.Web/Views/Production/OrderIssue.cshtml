@@ -52,9 +52,9 @@
                                 </td>
                                 <td>@m.Name</td>
                                 <td class="text-center">@m.BaseUom</td>
-                                <td class="text-end">@m.RequiredQtyBase.ToString("0.####")</td>
-                                <td class="text-end">@m.NetIssuedQtyBase.ToString("0.####")</td>
-                                <td class="text-end">@m.AvailableQtyBase.ToString("0.####")</td>
+                                <td class="text-end">@m.RequiredQtyBase.ToString("#,##0.####")</td>
+                                <td class="text-end">@m.NetIssuedQtyBase.ToString("#,##0.####")</td>
+                                <td class="text-end">@m.AvailableQtyBase.ToString("#,##0.####")</td>
                                 <td class="text-end">
                                     <input type="number" name="Lines[@i].QtyBase"
                                            value="@inputQty.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)"

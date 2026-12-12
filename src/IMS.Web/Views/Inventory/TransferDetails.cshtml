@@ -38,7 +38,7 @@
             <dd class="col-sm-9">@details.ToWarehouse</dd>
 
             <dt class="col-sm-3">Total quantity</dt>
-            <dd class="col-sm-9">@details.TotalQty.ToString("0.####")</dd>
+            <dd class="col-sm-9">@details.TotalQty.ToString("#,##0.####")</dd>
 
             <dt class="col-sm-3">Remarks</dt>
             <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(details.Remarks) ? "—" : details.Remarks)</dd>
@@ -73,11 +73,11 @@
                             <td class="fw-semibold">@line.Code</td>
                             <td>@line.Name</td>
                             <td class="text-center">@line.BaseUom</td>
-                            <td class="text-end">@line.QtyBase.ToString("0.####")</td>
+                            <td class="text-end">@line.QtyBase.ToString("#,##0.####")</td>
                             @if (Model.ShowCost)
                             {
-                                <td class="text-end">@line.UnitCost.ToString("0.0000")</td>
-                                <td class="text-end">@((line.QtyBase * line.UnitCost).ToString("0.00"))</td>
+                                <td class="text-end">@line.UnitCost.ToString("#,##0.0000")</td>
+                                <td class="text-end">@((line.QtyBase * line.UnitCost).ToString("#,##0.00"))</td>
                             }
                         </tr>
                     }

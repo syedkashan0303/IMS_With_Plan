@@ -46,7 +46,7 @@ else
                                     <div class="text-body-secondary small">@line.Name</div>
                                 </td>
                                 <td class="text-center">@line.BaseUom</td>
-                                <td class="text-end">@line.SystemQty.ToString("0.####")</td>
+                                <td class="text-end">@line.SystemQty.ToString("#,##0.####")</td>
                                 <td class="text-end">
                                     <input name="Lines[@i].Qty" type="number" min="0" max="1000000" step="0.0001"
                                            inputmode="decimal" value="@(line.Qty?.ToString("0.####"))"

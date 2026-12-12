@@ -43,7 +43,7 @@
     <div class="col-md-4">
         <div class="small-box text-bg-success">
             <div class="inner">
-                <h3>@Model.Summary.TotalQty.ToString("0.####")</h3>
+                <h3>@Model.Summary.TotalQty.ToString("#,##0.####")</h3>
                 <p>Total quantity</p>
             </div>
             <i class="small-box-icon bi bi-123"></i>
@@ -54,7 +54,7 @@
         <div class="col-md-4">
             <div class="small-box text-bg-warning">
                 <div class="inner">
-                    <h3>@Model.Summary.TotalValue.ToString("0.00")</h3>
+                    <h3>@Model.Summary.TotalValue.ToString("#,##0.00")</h3>
                     <p>Stock value</p>
                 </div>
                 <i class="small-box-icon bi bi-cash-stack"></i>

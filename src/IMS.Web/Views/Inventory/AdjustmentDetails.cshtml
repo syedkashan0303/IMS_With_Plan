@@ -29,7 +29,7 @@
             @if (Model.ShowCost)
             {
                 <dt class="col-sm-3">Adjustment value</dt>
-                <dd class="col-sm-9">@details.TotalValue.ToString("0.00")</dd>
+                <dd class="col-sm-9">@details.TotalValue.ToString("#,##0.00")</dd>
             }
 
             <dt class="col-sm-3">Remarks</dt>
@@ -67,15 +67,15 @@
                             <td class="fw-semibold">@line.Code</td>
                             <td>@line.Name</td>
                             <td class="text-center">@line.BaseUom</td>
-                            <td class="text-end">@line.SystemQty.ToString("0.####")</td>
-                            <td class="text-end">@line.CountedQty.ToString("0.####")</td>
+                            <td class="text-end">@line.SystemQty.ToString("#,##0.####")</td>
+                            <td class="text-end">@line.CountedQty.ToString("#,##0.####")</td>
                             <td class="text-end @(line.DiffQty > 0 ? "text-success" : line.DiffQty < 0 ? "text-danger" : "text-body-secondary")">
                                 @line.DiffQty.ToString("+0.####;-0.####;0")
                             </td>
                             @if (Model.ShowCost)
                             {
-                                <td class="text-end">@line.UnitCost.ToString("0.0000")</td>
-                                <td class="text-end">@line.Value.ToString("0.00")</td>
+                                <td class="text-end">@line.UnitCost.ToString("#,##0.0000")</td>
+                                <td class="text-end">@line.Value.ToString("#,##0.00")</td>
                             }
                         </tr>
                     }
@@ -87,7 +87,7 @@
                         @if (Model.ShowCost)
                         {
                             <th></th>
-                            <th class="text-end">@details.TotalValue.ToString("0.00")</th>
+                            <th class="text-end">@details.TotalValue.ToString("#,##0.00")</th>
                         }
                     </tr>
                 </tfoot>
