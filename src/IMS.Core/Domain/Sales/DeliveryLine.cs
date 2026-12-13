@@ -26,14 +26,21 @@ public class DeliveryLine : BaseEntity
 
     public decimal QtyBase { get; set; }
 
+    /// <summary>Price per <see cref="UomId"/> in PKR.</summary>
     public decimal UnitPrice { get; set; }
+
+    /// <summary>Price per <see cref="UomId"/> in the order's currency.</summary>
+    public decimal UnitPriceFc { get; set; }
 
     public decimal DiscountPercent { get; set; }
 
     public decimal TaxPercent { get; set; }
 
-    /// <summary>Qty × price after discount, excluding tax.</summary>
+    /// <summary>Qty × price in PKR after discount, excluding tax.</summary>
     public decimal LineTotal { get; set; }
+
+    /// <summary>Qty × price in the order's currency after discount, excluding tax.</summary>
+    public decimal LineTotalFc { get; set; }
 
     /// <summary>Weighted average cost per base unit at the moment the delivery was posted.</summary>
     public decimal CostAtSale { get; set; }

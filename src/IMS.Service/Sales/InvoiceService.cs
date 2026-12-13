@@ -248,8 +248,23 @@ public class InvoiceService : IInvoiceService
                 PostedAtUtc = DateTime.UtcNow
             };
 
+            var order = await _dbContext.SalesOrders
+                .FirstOrDefaultAsync(s => s.Id == delivery.SoId, cancellationToken);
+
+            var isBaseCurrency = order is null || string.Equals(
+                order.CurrencyCode,
+                CurrencyCatalog.BaseCurrency,
+                StringComparison.OrdinalIgnoreCase);
+
             foreach (var line in delivery.Lines)
             {
+                var lineUnitPriceFc = line.UnitPriceFc > 0m || !isBaseCurrency
+                    ? line.UnitPriceFc
+                    : line.UnitPrice;
+                var lineTotalFc = line.LineTotalFc > 0m || !isBaseCurrency
+                    ? line.LineTotalFc
+                    : line.LineTotal;
+
                 invoice.Lines.Add(new InvoiceLine
                 {
                     DeliveryLineId = line.Id,
@@ -258,39 +273,61 @@ public class InvoiceService : IInvoiceService
                     Qty = line.Qty,
                     QtyBase = line.QtyBase,
                     UnitPrice = line.UnitPrice,
+                    UnitPriceFc = lineUnitPriceFc,
                     TaxPercent = line.TaxPercent,
                     LineTotal = line.LineTotal,
+                    LineTotalFc = lineTotalFc,
                     CostAtSale = line.CostAtSale,
                     LineCost = line.LineCost
                 });
             }
 
-            var subTotalFc = invoice.Lines.Sum(l => l.LineTotal);
-            var taxTotalFc = invoice.Lines.Sum(l => decimal.Round(l.LineTotal * l.TaxPercent / 100m, 2));
-            var totalFc = subTotalFc + taxTotalFc;
-
-            var order = await _dbContext.SalesOrders
-                .FirstOrDefaultAsync(s => s.Id == delivery.SoId, cancellationToken);
-
             invoice.OrderScope = order?.OrderScope ?? TradeScope.National;
             invoice.Country = order?.Country ?? CurrencyCatalog.BaseCountry;
             invoice.CurrencyCode = order?.CurrencyCode ?? CurrencyCatalog.BaseCurrency;
-            invoice.TotalFc = totalFc;
 
-            if (order is not null
-                && !string.Equals(order.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase)
-                && order.TotalFc > 0m)
+            if (isBaseCurrency)
             {
-                var totalPkr = decimal.Round(order.Total * (totalFc / order.TotalFc), 2);
-                invoice.Total = totalPkr;
-                invoice.TaxTotal = totalFc > 0m ? decimal.Round(totalPkr * (taxTotalFc / totalFc), 2) : 0m;
-                invoice.SubTotal = totalPkr - invoice.TaxTotal;
+                var subTotal = invoice.Lines.Sum(l => l.LineTotal);
+                var taxTotal = invoice.Lines.Sum(l => decimal.Round(l.LineTotal * l.TaxPercent / 100m, 2));
+                var total = subTotal + taxTotal;
+
+                invoice.SubTotal = subTotal;
+                invoice.TaxTotal = taxTotal;
+                invoice.Total = total;
+                invoice.TotalFc = total;
+            }
+            else if (delivery.Lines.Any(l => l.UnitPriceFc > 0m || l.LineTotalFc > 0m))
+            {
+                var subTotalFc = invoice.Lines.Sum(l => l.LineTotalFc);
+                var taxTotalFc = invoice.Lines.Sum(l => decimal.Round(l.LineTotalFc * l.TaxPercent / 100m, 2));
+                invoice.TotalFc = subTotalFc + taxTotalFc;
+
+                invoice.SubTotal = invoice.Lines.Sum(l => l.LineTotal);
+                invoice.TaxTotal = invoice.Lines.Sum(l => decimal.Round(l.LineTotal * l.TaxPercent / 100m, 2));
+                invoice.Total = invoice.SubTotal + invoice.TaxTotal;
             }
             else
             {
-                invoice.SubTotal = subTotalFc;
-                invoice.TaxTotal = taxTotalFc;
-                invoice.Total = totalFc;
+                // Legacy fallback for international orders created before per-line PKR columns existed.
+                var subTotalFc = invoice.Lines.Sum(l => l.LineTotal);
+                var taxTotalFc = invoice.Lines.Sum(l => decimal.Round(l.LineTotal * l.TaxPercent / 100m, 2));
+                var totalFc = subTotalFc + taxTotalFc;
+                invoice.TotalFc = totalFc;
+
+                if (order is not null && order.TotalFc > 0m)
+                {
+                    var totalPkr = decimal.Round(order.Total * (totalFc / order.TotalFc), 2);
+                    invoice.Total = totalPkr;
+                    invoice.TaxTotal = totalFc > 0m ? decimal.Round(totalPkr * (taxTotalFc / totalFc), 2) : 0m;
+                    invoice.SubTotal = totalPkr - invoice.TaxTotal;
+                }
+                else
+                {
+                    invoice.SubTotal = subTotalFc;
+                    invoice.TaxTotal = taxTotalFc;
+                    invoice.Total = totalFc;
+                }
             }
 
             if (invoice.Total <= 0m)
@@ -509,11 +546,12 @@ public class InvoiceService : IInvoiceService
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var search = query.Search.Trim();
+            var pattern = $"%{search}%";
             invoices = invoices.Where(x =>
-                x.i.InvoiceNo.Contains(search)
-                || x.CustomerName.Contains(search)
-                || x.DeliveryNo.Contains(search)
-                || x.SoNo.Contains(search));
+                EF.Functions.ILike(x.i.InvoiceNo, pattern)
+                || EF.Functions.ILike(x.CustomerName, pattern)
+                || EF.Functions.ILike(x.DeliveryNo, pattern)
+                || EF.Functions.ILike(x.SoNo, pattern));
         }
 
         if (Enum.TryParse<InvoiceStatus>(query.Status, ignoreCase: true, out var status))

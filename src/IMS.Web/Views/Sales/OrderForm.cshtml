@@ -46,14 +46,14 @@
                     <input asp-for="DeliveryDate" type="date" class="form-control" />
                     <div class="form-text">Optional.</div>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-4">
                     <label class="form-label" asp-for="OrderScope">Sale type</label>
                     <select asp-for="OrderScope" class="form-select" id="so-order-scope">
                         <option value="@TradeScope.National">National (Local)</option>
                         <option value="@TradeScope.International">International (Export)</option>
                     </select>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-4">
                     <label class="form-label" asp-for="Country">Country</label>
                     <select asp-for="Country" class="form-select" id="so-country">
                         @foreach (var country in CurrencyCatalog.Countries)
@@ -62,7 +62,7 @@
                         }
                     </select>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-4">
                     <label class="form-label" asp-for="CurrencyCode">Currency</label>
                     <select asp-for="CurrencyCode" class="form-select" id="so-currency">
                         @foreach (var cur in CurrencyCatalog.Currencies)
@@ -70,12 +70,6 @@
                             <option value="@cur.Code">@cur.Label</option>
                         }
                     </select>
-                </div>
-                <div class="col-md-3 d-none" id="so-pkr-group">
-                    <label class="form-label" asp-for="TotalPkr">Total amount (PKR) <span class="text-danger">*</span></label>
-                    <input asp-for="TotalPkr" type="number" min="0.01" step="0.01" inputmode="decimal"
-                           class="form-control text-end" id="so-total-pkr" placeholder="Enter PKR equivalent..." />
-                    <div class="form-text">Enter total in PKR for international SO.</div>
                 </div>
                 <div class="col-md-12">
                     <label class="form-label" asp-for="Remarks">Remarks</label>
@@ -107,28 +101,30 @@
                             <th scope="col" class="text-end" style="width: 110px;">Base qty</th>
                             <th scope="col" class="text-end" style="width: 105px;">Available</th>
                             <th scope="col" class="text-end" style="width: 105px;">Shortfall</th>
-                            <th scope="col" class="text-end" style="width: 130px;">Unit price</th>
+                            <th scope="col" class="text-end" style="width: 135px;">Unit price (<span class="so-cur-label">@Model.CurrencyCode</span>)</th>
+                            <th scope="col" class="text-end so-pkr-col d-none" style="width: 135px;">Unit price (PKR)</th>
                             <th scope="col" class="text-end" style="width: 90px;">Disc %</th>
                             <th scope="col" class="text-end" style="width: 90px;">Tax %</th>
-                            <th scope="col" class="text-end" style="width: 120px;">Line total</th>
+                            <th scope="col" class="text-end" style="width: 125px;">Line total (<span class="so-cur-label">@Model.CurrencyCode</span>)</th>
+                            <th scope="col" class="text-end so-pkr-col d-none" style="width: 125px;">Line total (PKR)</th>
                             <th scope="col" style="width: 50px;"></th>
                         </tr>
                     </thead>
                     <tbody id="so-lines"></tbody>
                     <tfoot class="table-light">
                         <tr>
-                            <th colspan="9" class="text-end">Subtotal</th>
-                            <th class="text-end" id="so-subtotal">0.00</th>
+                            <th colspan="9" class="text-end so-foot-label">Subtotal (PKR)</th>
+                            <th class="text-end" id="so-subtotal-pkr">0.00</th>
                             <th></th>
                         </tr>
                         <tr>
-                            <th colspan="9" class="text-end">Tax</th>
-                            <th class="text-end" id="so-tax">0.00</th>
+                            <th colspan="9" class="text-end so-foot-label">Tax (PKR)</th>
+                            <th class="text-end" id="so-tax-pkr">0.00</th>
                             <th></th>
                         </tr>
                         <tr>
-                            <th colspan="9" class="text-end">Total (<span id="so-currency-label">@Model.CurrencyCode</span>)</th>
-                            <th class="text-end" id="so-total">0.00</th>
+                            <th colspan="9" class="text-end so-foot-label">Total (PKR)</th>
+                            <th class="text-end" id="so-total-pkr-foot">0.00</th>
                             <th></th>
                         </tr>
                     </tfoot>
@@ -142,7 +138,7 @@
             <div class="ms-auto d-flex gap-2">
                 <a asp-action="Orders" class="btn btn-outline-secondary">Cancel</a>
                 <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save me-1"></i>Save draft
+                    <i class="bi bi-save me-1"></i>Save sales order
                 </button>
             </div>
         </div>
@@ -164,6 +160,10 @@
             <input type="number" min="0" max="100000000" step="0.0001" inputmode="decimal"
                    class="form-control form-control-sm text-end so-price" />
         </td>
+        <td class="so-pkr-col d-none">
+            <input type="number" min="0" max="100000000" step="0.0001" inputmode="decimal"
+                   class="form-control form-control-sm text-end so-price-pkr" placeholder="PKR..." />
+        </td>
         <td>
             <input type="number" min="0" max="100" step="0.01" inputmode="decimal"
                    class="form-control form-control-sm text-end so-disc" />
@@ -173,6 +173,7 @@
                    class="form-control form-control-sm text-end so-tax" />
         </td>
         <td class="text-end fw-semibold so-line-total">&mdash;</td>
+        <td class="text-end fw-semibold so-line-total-pkr so-pkr-col d-none">&mdash;</td>
         <td class="text-end">
             <button type="button" class="btn btn-sm btn-outline-danger so-remove" title="Remove line">
                 <i class="bi bi-x-lg"></i>
@@ -184,6 +185,7 @@
 <script type="application/json" id="so-items">@Html.Raw(itemsJson)</script>
 <script type="application/json" id="so-lines-data">@Html.Raw(linesJson)</script>
 <script type="application/json" id="so-customers">@Html.Raw(customersJson)</script>
+<script type="application/json" id="so-country-currencies">@Html.Raw(JsonSerializer.Serialize(CurrencyCatalog.CountryDefaultCurrencies))</script>
 
 @section Scripts {
     <script>
@@ -263,20 +265,29 @@
                     row.querySelector('.so-uom').name = 'Lines[' + index + '].UomId';
                     row.querySelector('.so-qty').name = 'Lines[' + index + '].Qty';
                     row.querySelector('.so-price').name = 'Lines[' + index + '].UnitPrice';
+                    row.querySelector('.so-price-pkr').name = 'Lines[' + index + '].UnitPricePkr';
                     row.querySelector('.so-disc').name = 'Lines[' + index + '].DiscountPercent';
                     row.querySelector('.so-tax').name = 'Lines[' + index + '].TaxPercent';
                 });
             }
 
+            function isInternationalCurrency() {
+                return currencySelect && (currencySelect.value || 'PKR').toUpperCase() !== 'PKR';
+            }
+
             function recalc() {
-                var subtotal = 0;
-                var tax = 0;
+                var subtotalPkr = 0;
+                var taxPkr = 0;
+                var foreign = isInternationalCurrency();
 
                 tbody.querySelectorAll('tr').forEach(function (row) {
                     var itemId = row.querySelector('.so-item').value;
                     var item = itemById(itemId);
                     var qty = parseFloat(row.querySelector('.so-qty').value || '0');
                     var price = parseFloat(row.querySelector('.so-price').value || '0');
+                    var pricePkr = foreign
+                        ? parseFloat(row.querySelector('.so-price-pkr').value || '0')
+                        : price;
                     var discount = parseFloat(row.querySelector('.so-disc').value || '0');
                     var taxPercent = parseFloat(row.querySelector('.so-tax').value || '0');
                     var factor = factorOf(row);
@@ -284,6 +295,7 @@
                     var availableCell = row.querySelector('.so-available');
                     var shortfallCell = row.querySelector('.so-shortfall');
                     var lineTotalCell = row.querySelector('.so-line-total');
+                    var lineTotalPkrCell = row.querySelector('.so-line-total-pkr');
 
                     if (!isNaN(qty) && qty > 0 && factor > 0) {
                         baseCell.textContent = (qty * factor).toLocaleString('en-US', {
@@ -316,9 +328,14 @@
                         shortfallCell.innerHTML = '&mdash;';
                     }
 
+                    var dPct = isNaN(discount) ? 0 : discount;
+                    var tPct = isNaN(taxPercent) ? 0 : taxPercent;
                     var lineTotal = isNaN(qty) || isNaN(price)
                         ? 0
-                        : qty * price * (1 - (isNaN(discount) ? 0 : discount) / 100);
+                        : qty * price * (1 - dPct / 100);
+                    var lineTotalPkr = isNaN(qty) || isNaN(pricePkr)
+                        ? 0
+                        : qty * pricePkr * (1 - dPct / 100);
 
                     if (lineTotal > 0) {
                         lineTotalCell.textContent = ims.formatMoney(lineTotal);
@@ -326,13 +343,24 @@
                         lineTotalCell.innerHTML = '&mdash;';
                     }
 
-                    subtotal += lineTotal;
-                    tax += lineTotal * (isNaN(taxPercent) ? 0 : taxPercent) / 100;
+                    if (lineTotalPkrCell) {
+                        if (lineTotalPkr > 0) {
+                            lineTotalPkrCell.textContent = ims.formatMoney(lineTotalPkr);
+                        } else {
+                            lineTotalPkrCell.innerHTML = '&mdash;';
+                        }
+                    }
+
+                    subtotalPkr += lineTotalPkr;
+                    taxPkr += lineTotalPkr * tPct / 100;
                 });
 
-                document.getElementById('so-subtotal').textContent = ims.formatMoney(subtotal);
-                document.getElementById('so-tax').textContent = ims.formatMoney(tax);
-                document.getElementById('so-total').textContent = ims.formatMoney(subtotal + tax);
+                var subPkrEl = document.getElementById('so-subtotal-pkr');
+                var taxPkrEl = document.getElementById('so-tax-pkr');
+                var totPkrEl = document.getElementById('so-total-pkr-foot');
+                if (subPkrEl) subPkrEl.textContent = ims.formatMoney(subtotalPkr);
+                if (taxPkrEl) taxPkrEl.textContent = ims.formatMoney(taxPkr);
+                if (totPkrEl) totPkrEl.textContent = ims.formatMoney(subtotalPkr + taxPkr);
 
                 reindex();
             }
@@ -344,6 +372,7 @@
                 var uomSelect = row.querySelector('.so-uom');
                 var qtyInput = row.querySelector('.so-qty');
                 var priceInput = row.querySelector('.so-price');
+                var pricePkrInput = row.querySelector('.so-price-pkr');
                 var discInput = row.querySelector('.so-disc');
                 var taxInput = row.querySelector('.so-tax');
 
@@ -352,6 +381,7 @@
 
                 qtyInput.value = line ? line.qty : '';
                 priceInput.value = line ? line.unitPrice : '';
+                pricePkrInput.value = line && line.unitPricePkr !== undefined && line.unitPricePkr !== null ? line.unitPricePkr : '';
                 discInput.value = line && line.discountPercent !== undefined ? line.discountPercent : 0;
                 taxInput.value = line && line.taxPercent !== undefined ? line.taxPercent : defaultTax;
 
@@ -359,7 +389,7 @@
                     var item = itemById(itemSelect.value);
                     fillUoms(uomSelect, item, '');
 
-                    if (item && !parseFloat(priceInput.value || '0')) {
+                    if (item && !parseFloat(priceInput.value || '0') && !isInternationalCurrency()) {
                         var uomId = uomSelect.value;
                         var uom = item.uoms.filter(function (candidate) {
                             return String(candidate.id) === String(uomId);
@@ -386,26 +416,51 @@
                 });
 
                 tbody.appendChild(row);
+                syncCurrencyUi();
                 recalc();
             }
 
             var scopeSelect = document.getElementById('so-order-scope');
             var countrySelect = document.getElementById('so-country');
             var currencySelect = document.getElementById('so-currency');
-            var pkrGroup = document.getElementById('so-pkr-group');
-            var pkrInput = document.getElementById('so-total-pkr');
-            var currencyLabel = document.getElementById('so-currency-label');
+            var countryCurrenciesEl = document.getElementById('so-country-currencies');
+            var countryCurrencies = JSON.parse(countryCurrenciesEl ? (countryCurrenciesEl.textContent || '{}') : '{}');
 
             function syncCurrencyUi() {
-                if (!currencySelect || !pkrGroup) return;
+                if (!currencySelect) return;
                 var code = (currencySelect.value || 'PKR').toUpperCase();
-                if (currencyLabel) currencyLabel.textContent = code;
-                if (code === 'PKR') {
-                    pkrGroup.classList.add('d-none');
-                    if (pkrInput) pkrInput.value = '';
-                } else {
-                    pkrGroup.classList.remove('d-none');
-                }
+                var foreign = code !== 'PKR';
+
+                document.querySelectorAll('.so-cur-label').forEach(function (el) {
+                    el.textContent = code;
+                });
+
+                document.querySelectorAll('.so-pkr-col').forEach(function (el) {
+                    if (foreign) {
+                        el.classList.remove('d-none');
+                    } else {
+                        el.classList.add('d-none');
+                    }
+                });
+
+                document.querySelectorAll('.so-foot-label').forEach(function (el) {
+                    el.setAttribute('colspan', foreign ? '11' : '9');
+                });
+            }
+
+            if (countrySelect) {
+                countrySelect.addEventListener('change', function () {
+                    var country = countrySelect.value || 'Pakistan';
+                    var mappedCurrency = countryCurrencies[country] || (country === 'Pakistan' ? 'PKR' : 'USD');
+                    if (currencySelect) {
+                        currencySelect.value = mappedCurrency;
+                    }
+                    if (scopeSelect) {
+                        scopeSelect.value = country === 'Pakistan' ? '@TradeScope.National' : '@TradeScope.International';
+                    }
+                    syncCurrencyUi();
+                    recalc();
+                });
             }
 
             if (currencySelect) {
@@ -414,6 +469,7 @@
                         scopeSelect.value = '@TradeScope.International';
                     }
                     syncCurrencyUi();
+                    recalc();
                 });
             }
 
@@ -422,8 +478,12 @@
                     if (scopeSelect.value === '@TradeScope.National') {
                         if (countrySelect) countrySelect.value = 'Pakistan';
                         if (currencySelect) currencySelect.value = 'PKR';
-                        syncCurrencyUi();
+                    } else if (countrySelect && countrySelect.value === 'Pakistan') {
+                        countrySelect.value = 'China';
+                        if (currencySelect) currencySelect.value = countryCurrencies['China'] || 'CNY';
                     }
+                    syncCurrencyUi();
+                    recalc();
                 });
             }
 
@@ -454,6 +514,7 @@
                             : '@TradeScope.National';
                     }
                     syncCurrencyUi();
+                    recalc();
                 }
 
                 var text = 'Outstanding: ' + ims.formatMoney(parseFloat(customer.outstanding) || 0) +
@@ -476,7 +537,7 @@
             }
 
             tbody.addEventListener('input', function (event) {
-                if (event.target.matches('.so-qty, .so-price, .so-disc, .so-tax')) {
+                if (event.target.matches('.so-qty, .so-price, .so-price-pkr, .so-disc, .so-tax')) {
                     recalc();
                 }
             });

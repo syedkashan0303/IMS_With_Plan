@@ -485,10 +485,11 @@ public class CustomerPaymentService : ICustomerPaymentService
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var search = query.Search.Trim();
+            var pattern = $"%{search}%";
             payments = payments.Where(x =>
-                x.p.PayNo.Contains(search)
-                || x.CustomerName.Contains(search)
-                || (x.p.RefNo != null && x.p.RefNo.Contains(search)));
+                EF.Functions.ILike(x.p.PayNo, pattern)
+                || EF.Functions.ILike(x.CustomerName, pattern)
+                || (x.p.RefNo != null && EF.Functions.ILike(x.p.RefNo, pattern)));
         }
 
         if (query.CustomerId.HasValue)

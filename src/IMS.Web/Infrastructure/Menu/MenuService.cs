@@ -171,7 +171,7 @@ public class MenuService : IMenuService
             Icon = "bi-receipt",
             Children = new List<MenuItem>
             {
-                new() { Title = "Sales Orders", Icon = "bi-circle", Url = "/Sales/Orders", ActivePrefixes = new[] { "/Sales/OrderCreate", "/Sales/OrderEdit", "/Sales/OrderDetails" }, Permission = PermissionNames.SalesView },
+                new() { Title = "Sales Orders", Icon = "bi-circle", Url = "/Sales/Orders", ActivePrefixes = new[] { "/Sales/OrderCreate", "/Sales/OrderEdit", "/Sales/OrderDetails", "/Sales/OrderPrint" }, Permission = PermissionNames.SalesView },
                 new() { Title = "Deliveries", Icon = "bi-circle", Url = "/Sales/Deliveries", ActivePrefixes = new[] { "/Sales/DeliveryCreate", "/Sales/DeliveryDetails", "/Sales/OrderDeliver" }, Permission = PermissionNames.SalesView },
                 new() { Title = "Invoices", Icon = "bi-circle", Url = "/Sales/Invoices", ActivePrefixes = new[] { "/Sales/InvoiceCreate", "/Sales/InvoiceFromDelivery", "/Sales/InvoiceDetails" }, Permission = PermissionNames.SalesView },
                 new() { Title = "Customer Payments", Icon = "bi-circle", Url = "/Sales/Payments", ActivePrefixes = new[] { "/Sales/PaymentCreate", "/Sales/PaymentDetails", "/Sales/CustomerLedger" }, Permission = PermissionNames.PaymentsManage }

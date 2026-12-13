@@ -60,9 +60,11 @@ public class DeliveryLineConfiguration : IEntityTypeConfiguration<DeliveryLine>
         builder.Property(l => l.Qty).HasPrecision(18, 4);
         builder.Property(l => l.QtyBase).HasPrecision(18, 4);
         builder.Property(l => l.UnitPrice).HasPrecision(18, 4);
+        builder.Property(l => l.UnitPriceFc).HasPrecision(18, 4);
         builder.Property(l => l.DiscountPercent).HasPrecision(9, 4);
         builder.Property(l => l.TaxPercent).HasPrecision(9, 4);
         builder.Property(l => l.LineTotal).HasPrecision(18, 2);
+        builder.Property(l => l.LineTotalFc).HasPrecision(18, 2);
         builder.Property(l => l.CostAtSale).HasPrecision(18, 6);
         builder.Property(l => l.LineCost).HasPrecision(18, 2);
 

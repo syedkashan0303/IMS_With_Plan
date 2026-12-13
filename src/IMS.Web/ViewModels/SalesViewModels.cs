@@ -29,9 +29,6 @@ public sealed class SalesOrderEditorViewModel
     [StringLength(10)]
     public string CurrencyCode { get; set; } = "PKR";
 
-    /// <summary>Total in PKR entered by the user when CurrencyCode != PKR.</summary>
-    public decimal? TotalPkr { get; set; }
-
     public DateTime OrderDate { get; set; } = DateTime.Today;
 
     public DateTime? DeliveryDate { get; set; }
@@ -63,6 +60,8 @@ public sealed class SalesOrderLineEditViewModel
 
     public decimal UnitPrice { get; set; }
 
+    public decimal? UnitPricePkr { get; set; }
+
     public decimal DiscountPercent { get; set; }
 
     public decimal TaxPercent { get; set; }
@@ -71,6 +70,17 @@ public sealed class SalesOrderLineEditViewModel
 public sealed class SalesOrderDetailsViewModel
 {
     public SalesOrderDetails Details { get; init; } = null!;
+}
+
+public sealed class SalesOrderPrintViewModel
+{
+    public SalesOrderDetails Details { get; init; } = null!;
+
+    public string CompanyName { get; init; } = "Button Company";
+
+    public string? CompanyAddress { get; init; }
+
+    public string? CompanyPhone { get; init; }
 }
 
 /// <summary>Delivery grid.</summary>

@@ -2,11 +2,16 @@
 @{
     var details = Model.Details;
     var isDraft = details.Status == SalesOrderStatus.Draft;
-    var canCancel = details.Status is SalesOrderStatus.Draft or SalesOrderStatus.Confirmed;
+    var hasActiveDeliveries = details.DeliveryList.Any(d => d.Status != StockDocumentStatus.Cancelled);
+    var canEdit = details.Status is SalesOrderStatus.Draft or SalesOrderStatus.Confirmed && !hasActiveDeliveries;
+    var canCancel = details.Status is SalesOrderStatus.Draft or SalesOrderStatus.Confirmed && !hasActiveDeliveries;
 
     var deliveredLineCount = details.Lines.Count(l => l.LineStatus == "Delivered");
     var partialLineCount = details.Lines.Count(l => l.LineStatus == "Partial");
     var pendingLineCount = details.Lines.Count(l => l.LineStatus == "Pending");
+    var deliveredPercent = details.Lines.Count > 0
+        ? (int)Math.Round(deliveredLineCount * 100d / details.Lines.Count)
+        : 0;
 
     var statusVariant = details.Status switch
     {
@@ -29,15 +34,19 @@
         <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
             <partial name="_StatusBadge" model="new StatusBadgeModel(details.Status.DisplayName(), statusVariant)" />
 
-            @if (isDraft)
+            @if (canEdit)
             {
                 <a asp-action="OrderEdit" asp-route-id="@details.Id"
                    class="btn btn-sm btn-outline-primary" ims-permission="Sales.Create">
                     <i class="bi bi-pencil me-1"></i>Edit
                 </a>
+            }
+
+            @if (isDraft)
+            {
                 <form asp-action="OrderConfirm" asp-route-id="@details.Id" method="post" class="d-inline"
                       data-loading-text="Confirming sales order…"
-                      data-confirm="Confirm this sales order? It cannot be edited afterwards.">
+                      data-confirm="Confirm this sales order?">
                     <button type="submit" class="btn btn-sm btn-primary" ims-permission="Sales.Confirm">
                         <i class="bi bi-check-lg me-1"></i>Confirm
                     </button>
@@ -48,7 +57,7 @@
             {
                 <a asp-action="OrderDeliver" asp-route-id="@details.Id"
                    class="btn btn-sm btn-success" ims-permission="Sales.Deliver">
-                    <i class="bi bi-truck me-1"></i>Deliver items
+                    <i class="bi bi-truck me-1"></i>@(details.Status == SalesOrderStatus.PartiallyDelivered ? "Deliver remaining items" : "Deliver items")
                 </a>
             }
 
@@ -62,6 +71,11 @@
                     </button>
                 </form>
             }
+
+            <a asp-action="OrderPrint" asp-route-id="@details.Id" target="_blank"
+               class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-printer me-1"></i>Print
+            </a>
 
             <a asp-action="Orders" class="btn btn-sm btn-outline-secondary">
                 <i class="bi bi-arrow-left me-1"></i>Back to list
@@ -129,6 +143,15 @@
                 }
                 <span class="badge text-bg-secondary">@pendingLineCount Pending</span>
                 <span class="text-body-secondary small ms-2">(@details.Lines.Count total line(s))</span>
+
+                <div class="d-flex align-items-center gap-2 mt-2" style="max-width: 380px;">
+                    <div class="progress ims-receive-progress flex-grow-1" role="progressbar"
+                         aria-valuenow="@deliveredPercent" aria-valuemin="0" aria-valuemax="100"
+                         aria-label="Order lines fully delivered">
+                        <div class="progress-bar bg-success" style="width: @(deliveredPercent)%;"></div>
+                    </div>
+                    <span class="small text-body-secondary text-nowrap">@deliveredPercent% delivered</span>
+                </div>
             </dd>
 
             <dt class="col-sm-3">Remarks</dt>
@@ -178,19 +201,28 @@
                         <th scope="col" class="text-center text-nowrap" style="width: 85px;">UoM</th>
                         <th scope="col" class="text-end text-nowrap" style="width: 110px;">Ordered</th>
                         <th scope="col" class="text-end text-nowrap" style="width: 110px;">Delivered</th>
+                        <th scope="col" class="text-end text-nowrap" style="width: 110px;">Pending</th>
+                        <th scope="col" class="text-center text-nowrap" style="width: 100px;">Line status</th>
                         <th scope="col" class="text-end text-nowrap" style="width: 110px;">Available</th>
                         <th scope="col" class="text-end text-nowrap" style="width: 110px;">Shortfall</th>
-                        <th scope="col" class="text-end text-nowrap" style="width: 110px;">Unit price</th>
+                        <th scope="col" class="text-end text-nowrap" style="width: 115px;">Unit price</th>
                         <th scope="col" class="text-end text-nowrap" style="width: 85px;">Disc %</th>
                         <th scope="col" class="text-end text-nowrap" style="width: 80px;">Tax %</th>
-                        <th scope="col" class="text-end text-nowrap" style="width: 115px;">Line total</th>
+                        <th scope="col" class="text-end text-nowrap" style="width: 120px;">Line total</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var line in details.Lines)
                     {
+                        var lineBadge = line.LineStatus switch
+                        {
+                            "Delivered" => "success",
+                            "Partial" => "warning",
+                            _ => "secondary"
+                        };
                         var showBaseConversion = !string.Equals(line.Uom, line.BaseUom, StringComparison.OrdinalIgnoreCase)
                                                  && !string.IsNullOrWhiteSpace(line.BaseUom);
+                        var isForeign = !string.Equals(details.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase);
 
                         <tr>
                             <td class="fw-semibold text-nowrap">@line.Code</td>
@@ -207,6 +239,22 @@
                                 <div class="@(line.DeliveredQtyBase > 0 ? "text-success fw-semibold" : "text-body-secondary")">
                                     @line.DeliveredQty.ToString("#,##0.####")
                                 </div>
+                                @if (showBaseConversion && line.DeliveredQtyBase > 0)
+                                {
+                                    <div class="small text-body-secondary">@line.DeliveredQtyBase.ToString("#,##0.####") @line.BaseUom</div>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <div class="@(line.PendingQtyBase > 0 ? "fw-semibold" : "text-body-secondary")">
+                                    @line.PendingQty.ToString("#,##0.####")
+                                </div>
+                                @if (showBaseConversion && line.PendingQtyBase > 0)
+                                {
+                                    <div class="small text-body-secondary">@line.PendingQtyBase.ToString("#,##0.####") @line.BaseUom</div>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <span class="badge text-bg-@lineBadge text-nowrap">@line.LineStatus</span>
                             </td>
                             <td class="text-end text-nowrap @(line.AvailableQtyBase > 0 ? "" : "text-body-secondary")">
                                 @line.AvailableQty.ToString("#,##0.####")
@@ -221,31 +269,44 @@
                                     <span class="text-success"><i class="bi bi-check2"></i></span>
                                 }
                             </td>
-                            <td class="text-end text-nowrap">@line.UnitPrice.ToString("#,##0.0000")</td>
+                            <td class="text-end text-nowrap">
+                                @if (isForeign)
+                                {
+                                    <div>@line.UnitPriceFc.ToString("#,##0.0000") @details.CurrencyCode</div>
+                                    <div class="small text-body-secondary">@line.UnitPrice.ToString("#,##0.0000") PKR</div>
+                                }
+                                else
+                                {
+                                    @line.UnitPrice.ToString("#,##0.0000")
+                                }
+                            </td>
                             <td class="text-end text-nowrap">@line.DiscountPercent.ToString("#,##0.####")</td>
                             <td class="text-end text-nowrap">@line.TaxPercent.ToString("#,##0.####")</td>
-                            <td class="text-end text-nowrap">@line.LineTotal.ToString("#,##0.00")</td>
+                            <td class="text-end text-nowrap">
+                                @if (isForeign)
+                                {
+                                    <div class="fw-semibold">@line.LineTotalFc.ToString("#,##0.00") @details.CurrencyCode</div>
+                                    <div class="small text-body-secondary">@line.LineTotal.ToString("#,##0.00") PKR</div>
+                                }
+                                else
+                                {
+                                    @line.LineTotal.ToString("#,##0.00")
+                                }
+                            </td>
                         </tr>
                     }
                 </tbody>
                 <tfoot class="table-light">
-                    @if (!string.Equals(details.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase))
-                    {
-                        <tr>
-                            <th colspan="10" class="text-end">Total (@details.CurrencyCode)</th>
-                            <th class="text-end">@details.TotalFc.ToString("#,##0.00")</th>
-                        </tr>
-                    }
                     <tr>
-                        <th colspan="10" class="text-end">Subtotal (PKR)</th>
+                        <th colspan="12" class="text-end">Subtotal (PKR)</th>
                         <th class="text-end">@details.SubTotal.ToString("#,##0.00")</th>
                     </tr>
                     <tr>
-                        <th colspan="10" class="text-end">Tax (PKR)</th>
+                        <th colspan="12" class="text-end">Tax (PKR)</th>
                         <th class="text-end">@details.TaxTotal.ToString("#,##0.00")</th>
                     </tr>
                     <tr>
-                        <th colspan="10" class="text-end">Total (PKR)</th>
+                        <th colspan="12" class="text-end">Total (PKR)</th>
                         <th class="text-end">@details.Total.ToString("#,##0.00")</th>
                     </tr>
                 </tfoot>
@@ -253,3 +314,128 @@
         </div>
     </div>
 </div>
+
+@if (details.DeliveryList.Count > 0)
+{
+    var totalDeliveryAmount = details.DeliveryList
+        .Where(d => d.Status != StockDocumentStatus.Cancelled)
+        .Sum(d => d.Total);
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-0"><i class="bi bi-truck me-2"></i>Deliveries against this order</h3>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col" style="width: 170px;">Delivery No</th>
+                            <th scope="col" style="width: 130px;">Date</th>
+                            <th scope="col">Warehouse</th>
+                            <th scope="col" style="width: 130px;">Status</th>
+                            <th scope="col" class="text-end" style="width: 140px;">Total (PKR)</th>
+                            <th scope="col" style="width: 90px;" class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var delivery in details.DeliveryList)
+                        {
+                            var delBadge = delivery.Status == StockDocumentStatus.Posted ? "success" : "danger";
+                            <tr>
+                                <td class="fw-semibold">@delivery.DeliveryNo</td>
+                                <td>@delivery.Date.ToString("dd MMM yyyy")</td>
+                                <td>@delivery.Warehouse</td>
+                                <td><span class="badge text-bg-@delBadge">@delivery.Status.DisplayName()</span></td>
+                                <td class="text-end fw-semibold">@delivery.Total.ToString("#,##0.00")</td>
+                                <td class="text-end">
+                                    <a asp-action="DeliveryDetails" asp-route-id="@delivery.Id"
+                                       class="btn btn-sm btn-outline-secondary" title="View delivery">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr>
+                            <th colspan="4" class="text-end">Posted deliveries total (PKR)</th>
+                            <th class="text-end">@totalDeliveryAmount.ToString("#,##0.00")</th>
+                            <th></th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+
+@if (details.InvoiceList.Count > 0)
+{
+    var totalInvoiceAmount = details.InvoiceList
+        .Where(i => i.Status != InvoiceStatus.Cancelled)
+        .Sum(i => i.Total);
+    var totalInvoicePaid = details.InvoiceList
+        .Where(i => i.Status != InvoiceStatus.Cancelled)
+        .Sum(i => i.PaidAmount);
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-0"><i class="bi bi-file-earmark-text me-2"></i>Invoices against this order</h3>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col" style="width: 170px;">Invoice No</th>
+                            <th scope="col" style="width: 120px;">Date</th>
+                            <th scope="col" style="width: 120px;">Due date</th>
+                            <th scope="col" style="width: 130px;">Status</th>
+                            <th scope="col" class="text-end" style="width: 130px;">Total (PKR)</th>
+                            <th scope="col" class="text-end" style="width: 130px;">Paid (PKR)</th>
+                            <th scope="col" class="text-end" style="width: 130px;">Outstanding</th>
+                            <th scope="col" style="width: 90px;" class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var invoice in details.InvoiceList)
+                        {
+                            var invBadge = invoice.Status switch
+                            {
+                                InvoiceStatus.Paid => "success",
+                                InvoiceStatus.Partial => "warning",
+                                InvoiceStatus.Cancelled => "danger",
+                                _ => "secondary"
+                            };
+                            <tr>
+                                <td class="fw-semibold">@invoice.InvoiceNo</td>
+                                <td>@invoice.Date.ToString("dd MMM yyyy")</td>
+                                <td>@invoice.DueDate.ToString("dd MMM yyyy")</td>
+                                <td><span class="badge text-bg-@invBadge">@invoice.Status.DisplayName()</span></td>
+                                <td class="text-end fw-semibold">@invoice.Total.ToString("#,##0.00")</td>
+                                <td class="text-end">@invoice.PaidAmount.ToString("#,##0.00")</td>
+                                <td class="text-end">@invoice.Outstanding.ToString("#,##0.00")</td>
+                                <td class="text-end">
+                                    <a asp-action="InvoiceDetails" asp-route-id="@invoice.Id"
+                                       class="btn btn-sm btn-outline-secondary" title="View invoice">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr>
+                            <th colspan="4" class="text-end">Active invoices total (PKR)</th>
+                            <th class="text-end">@totalInvoiceAmount.ToString("#,##0.00")</th>
+                            <th class="text-end">@totalInvoicePaid.ToString("#,##0.00")</th>
+                            <th class="text-end">@((totalInvoiceAmount - totalInvoicePaid).ToString("#,##0.00"))</th>
+                            <th></th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+}

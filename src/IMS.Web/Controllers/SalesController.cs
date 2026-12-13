@@ -74,6 +74,7 @@ public class SalesController : Controller
                         "Status",
                         "status",
                         Enum.GetValues<SalesOrderStatus>()
+                            .Where(s => s != SalesOrderStatus.Draft)
                             .Select(s => new FilterOption(s.ToString(), s.DisplayName()))
                             .ToArray()),
                     new FilterSelect(
@@ -143,9 +144,10 @@ public class SalesController : Controller
                 model.OrderScope,
                 model.Country,
                 model.CurrencyCode,
-                model.TotalPkr);
+                totalPkr: null,
+                confirmerUserId: _workContext.UserId);
 
-            TempData.ToastSuccess($"Sales order {result.SoNo} was saved as a draft.");
+            TempData.ToastSuccess($"Sales order {result.SoNo} was saved.");
 
             return RedirectToAction(nameof(OrderDetails), new { id = result.Id });
         }
@@ -170,11 +172,18 @@ public class SalesController : Controller
             return NotFound();
         }
 
-        if (details.Status != SalesOrderStatus.Draft)
+        var hasActiveDeliveries = details.DeliveryList.Any(d => d.Status != StockDocumentStatus.Cancelled);
+
+        if (details.Status is not (SalesOrderStatus.Draft or SalesOrderStatus.Confirmed) || hasActiveDeliveries)
         {
-            TempData.ToastError("Only a draft sales order can be edited.");
+            TempData.ToastError("Only an undelivered sales order can be edited.");
             return RedirectToAction(nameof(OrderDetails), new { id });
         }
+
+        var isBaseCurrency = string.Equals(
+            details.CurrencyCode,
+            CurrencyCatalog.BaseCurrency,
+            StringComparison.OrdinalIgnoreCase);
 
         var model = new SalesOrderEditorViewModel
         {
@@ -183,9 +192,6 @@ public class SalesController : Controller
             OrderScope = details.OrderScope,
             Country = details.Country,
             CurrencyCode = details.CurrencyCode,
-            TotalPkr = string.Equals(details.CurrencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase)
-                ? null
-                : details.Total,
             OrderDate = details.OrderDate,
             DeliveryDate = details.DeliveryDate,
             Remarks = details.Remarks,
@@ -195,7 +201,8 @@ public class SalesController : Controller
                     ItemId = l.ItemId,
                     UomId = l.UomId,
                     Qty = l.Qty,
-                    UnitPrice = l.UnitPrice,
+                    UnitPrice = isBaseCurrency ? l.UnitPrice : l.UnitPriceFc,
+                    UnitPricePkr = isBaseCurrency ? null : l.UnitPrice,
                     DiscountPercent = l.DiscountPercent,
                     TaxPercent = l.TaxPercent
                 })
@@ -233,7 +240,7 @@ public class SalesController : Controller
                 model.OrderScope,
                 model.Country,
                 model.CurrencyCode,
-                model.TotalPkr);
+                totalPkr: null);
 
             TempData.ToastSuccess($"Sales order {result.SoNo} was updated.");
 
@@ -261,6 +268,31 @@ public class SalesController : Controller
         SetHeader($"Sales order {details.SoNo}");
 
         return View(new SalesOrderDetailsViewModel { Details = details });
+    }
+
+    [HttpGet]
+    [Route("Sales/OrderPrint/{id:int}")]
+    [HasPermission(PermissionNames.SalesView)]
+    public async Task<IActionResult> OrderPrint(int id)
+    {
+        var details = await _orderService.GetAsync(id);
+
+        if (details is null)
+        {
+            return NotFound();
+        }
+
+        var companyName = await _settingService.GetValueAsync(SettingNames.CompanyName);
+        var companyAddress = await _settingService.GetValueAsync(SettingNames.CompanyAddress);
+        var companyPhone = await _settingService.GetValueAsync(SettingNames.CompanyPhone);
+
+        return View(new SalesOrderPrintViewModel
+        {
+            Details = details,
+            CompanyName = string.IsNullOrWhiteSpace(companyName) ? "Button Company" : companyName,
+            CompanyAddress = companyAddress,
+            CompanyPhone = companyPhone
+        });
     }
 
     [HttpPost]
@@ -996,7 +1028,8 @@ public class SalesController : Controller
                 line.Qty,
                 line.UnitPrice,
                 line.DiscountPercent,
-                line.TaxPercent))
+                line.TaxPercent,
+                line.UnitPricePkr))
             .ToList();
 
     private int? ParseFormInt(string key) =>

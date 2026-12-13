@@ -22,6 +22,8 @@ public class SalesOrderConfiguration : IEntityTypeConfiguration<SalesOrder>
         builder.Property(s => s.SubTotal).HasPrecision(18, 2);
         builder.Property(s => s.TaxTotal).HasPrecision(18, 2);
         builder.Property(s => s.Total).HasPrecision(18, 2);
+        builder.Property(s => s.SubTotalFc).HasPrecision(18, 2);
+        builder.Property(s => s.TaxTotalFc).HasPrecision(18, 2);
         builder.Property(s => s.TotalFc).HasPrecision(18, 2);
         builder.Property(s => s.Remarks).HasMaxLength(500);
 
@@ -56,9 +58,11 @@ public class SalesOrderLineConfiguration : IEntityTypeConfiguration<SalesOrderLi
         builder.Property(l => l.Qty).HasPrecision(18, 4);
         builder.Property(l => l.QtyBase).HasPrecision(18, 4);
         builder.Property(l => l.UnitPrice).HasPrecision(18, 4);
+        builder.Property(l => l.UnitPriceFc).HasPrecision(18, 4);
         builder.Property(l => l.DiscountPercent).HasPrecision(9, 4);
         builder.Property(l => l.TaxPercent).HasPrecision(9, 4);
         builder.Property(l => l.LineTotal).HasPrecision(18, 2);
+        builder.Property(l => l.LineTotalFc).HasPrecision(18, 2);
         builder.Property(l => l.DeliveredQtyBase).HasPrecision(18, 4);
 
         builder.HasOne(l => l.Item)

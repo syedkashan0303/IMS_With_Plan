@@ -29,12 +29,18 @@ public class SalesOrder : BaseEntity
 
     public string CurrencyCode { get; set; } = "PKR";
 
-    /// <summary>Sum of the line values after discount, excluding tax.</summary>
+    /// <summary>Sum of the line values in PKR after discount, excluding tax.</summary>
     public decimal SubTotal { get; set; }
 
     public decimal TaxTotal { get; set; }
 
     public decimal Total { get; set; }
+
+    /// <summary>Subtotal in the order's currency (equals <see cref="SubTotal"/> when CurrencyCode is PKR).</summary>
+    public decimal SubTotalFc { get; set; }
+
+    /// <summary>Tax total in the order's currency (equals <see cref="TaxTotal"/> when CurrencyCode is PKR).</summary>
+    public decimal TaxTotalFc { get; set; }
 
     /// <summary>Total in the order's currency (equals <see cref="Total"/> when CurrencyCode is PKR).</summary>
     public decimal TotalFc { get; set; }

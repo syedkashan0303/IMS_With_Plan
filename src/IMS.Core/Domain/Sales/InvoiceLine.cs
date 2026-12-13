@@ -26,11 +26,19 @@ public class InvoiceLine : BaseEntity
 
     public decimal QtyBase { get; set; }
 
+    /// <summary>Price per <see cref="UomId"/> in PKR.</summary>
     public decimal UnitPrice { get; set; }
+
+    /// <summary>Price per <see cref="UomId"/> in the order's currency.</summary>
+    public decimal UnitPriceFc { get; set; }
 
     public decimal TaxPercent { get; set; }
 
+    /// <summary>Line total in PKR after discount, excluding tax.</summary>
     public decimal LineTotal { get; set; }
+
+    /// <summary>Line total in the order's currency after discount, excluding tax.</summary>
+    public decimal LineTotalFc { get; set; }
 
     public decimal CostAtSale { get; set; }
 

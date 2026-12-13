@@ -425,8 +425,19 @@ public class DeliveryService : IDeliveryService
                         $"of {pendingInUom:0.####}.");
                 }
 
-                var gross = decimal.Round(input.Qty * soLine.UnitPrice, 2);
-                var lineTotal = decimal.Round(gross * (1m - (soLine.DiscountPercent / 100m)), 2);
+                var isBaseCurrency = string.Equals(
+                    order.CurrencyCode,
+                    CurrencyCatalog.BaseCurrency,
+                    StringComparison.OrdinalIgnoreCase);
+                var unitPriceFc = soLine.UnitPriceFc > 0m || !isBaseCurrency
+                    ? soLine.UnitPriceFc
+                    : soLine.UnitPrice;
+
+                var grossPkr = decimal.Round(input.Qty * soLine.UnitPrice, 2);
+                var lineTotalPkr = decimal.Round(grossPkr * (1m - (soLine.DiscountPercent / 100m)), 2);
+
+                var grossFc = decimal.Round(input.Qty * unitPriceFc, 2);
+                var lineTotalFc = decimal.Round(grossFc * (1m - (soLine.DiscountPercent / 100m)), 2);
 
                 staged.Add(new DeliveryLine
                 {
@@ -436,9 +447,11 @@ public class DeliveryService : IDeliveryService
                     Qty = input.Qty,
                     QtyBase = qtyBase,
                     UnitPrice = soLine.UnitPrice,
+                    UnitPriceFc = unitPriceFc,
                     DiscountPercent = soLine.DiscountPercent,
                     TaxPercent = soLine.TaxPercent,
-                    LineTotal = lineTotal
+                    LineTotal = lineTotalPkr,
+                    LineTotalFc = lineTotalFc
                 });
             }
 
@@ -748,12 +761,13 @@ public class DeliveryService : IDeliveryService
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var search = query.Search.Trim();
+            var pattern = $"%{search}%";
             deliveries = deliveries.Where(x =>
-                x.d.DeliveryNo.Contains(search)
-                || x.SoNo.Contains(search)
-                || x.CustomerName.Contains(search)
-                || (x.d.VehicleNo != null && x.d.VehicleNo.Contains(search))
-                || (x.d.Remarks != null && x.d.Remarks.Contains(search)));
+                EF.Functions.ILike(x.d.DeliveryNo, pattern)
+                || EF.Functions.ILike(x.SoNo, pattern)
+                || EF.Functions.ILike(x.CustomerName, pattern)
+                || (x.d.VehicleNo != null && EF.Functions.ILike(x.d.VehicleNo, pattern))
+                || (x.d.Remarks != null && EF.Functions.ILike(x.d.Remarks, pattern)));
         }
 
         if (Enum.TryParse<StockDocumentStatus>(query.Status, ignoreCase: true, out var status))

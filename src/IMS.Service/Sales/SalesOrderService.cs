@@ -18,7 +18,8 @@ public sealed record SalesOrderLineInput(
     decimal Qty,
     decimal UnitPrice,
     decimal DiscountPercent,
-    decimal TaxPercent);
+    decimal TaxPercent,
+    decimal? UnitPricePkr = null);
 
 /// <summary>Identity of a saved sales order.</summary>
 public sealed record SalesOrderResult(int Id, string SoNo);
@@ -63,7 +64,9 @@ public sealed record SalesOrderLineRow(
     decimal DeliveredQtyBase,
     decimal PendingQtyBase,
     decimal AvailableQtyBase,
-    decimal ShortfallQtyBase)
+    decimal ShortfallQtyBase,
+    decimal UnitPriceFc = 0m,
+    decimal LineTotalFc = 0m)
 {
     public decimal DeliveredQty => FactorToBase > 0 ? decimal.Round(DeliveredQtyBase / FactorToBase, 4) : DeliveredQtyBase;
 
@@ -81,6 +84,26 @@ public sealed record SalesOrderLineRow(
             : PendingQtyBase <= 0m
                 ? "Delivered"
                 : "Partial";
+}
+
+public sealed record SalesOrderDeliverySummary(
+    int Id,
+    string DeliveryNo,
+    DateTime Date,
+    string Warehouse,
+    StockDocumentStatus Status,
+    decimal Total);
+
+public sealed record SalesOrderInvoiceSummary(
+    int Id,
+    string InvoiceNo,
+    DateTime Date,
+    DateTime DueDate,
+    InvoiceStatus Status,
+    decimal Total,
+    decimal PaidAmount)
+{
+    public decimal Outstanding => decimal.Round(Total - PaidAmount, 2);
 }
 
 public sealed record SalesOrderDetails(
@@ -107,10 +130,20 @@ public sealed record SalesOrderDetails(
     TradeScope OrderScope = TradeScope.National,
     string Country = "Pakistan",
     string CurrencyCode = "PKR",
-    decimal TotalFc = 0m)
+    decimal TotalFc = 0m,
+    decimal SubTotalFc = 0m,
+    decimal TaxTotalFc = 0m,
+    IReadOnlyList<SalesOrderDeliverySummary> Deliveries = null!,
+    IReadOnlyList<SalesOrderInvoiceSummary> Invoices = null!)
 {
     /// <summary>True when at least one ordered line cannot be covered from finished goods stock.</summary>
     public bool HasShortfall => Lines.Any(l => l.HasShortfall);
+
+    public IReadOnlyList<SalesOrderDeliverySummary> DeliveryList =>
+        Deliveries ?? Array.Empty<SalesOrderDeliverySummary>();
+
+    public IReadOnlyList<SalesOrderInvoiceSummary> InvoiceList =>
+        Invoices ?? Array.Empty<SalesOrderInvoiceSummary>();
 }
 
 /// <summary>One unit an item can be sold in, with its factor to the base unit.</summary>
@@ -170,9 +203,10 @@ public interface ISalesOrderService
         TradeScope orderScope = TradeScope.National,
         string? country = null,
         string? currencyCode = null,
-        decimal? totalPkr = null);
+        decimal? totalPkr = null,
+        int? confirmerUserId = null);
 
-    /// <summary>Replaces the header and lines of a draft order.</summary>
+    /// <summary>Replaces the header and lines of an undelivered order.</summary>
     Task<SalesOrderResult> UpdateAsync(
         int id,
         int customerId,
@@ -239,13 +273,32 @@ public class SalesOrderService : ISalesOrderService
         TradeScope orderScope = TradeScope.National,
         string? country = null,
         string? currencyCode = null,
-        decimal? totalPkr = null)
+        decimal? totalPkr = null,
+        int? confirmerUserId = null)
     {
-        await EnsureActiveCustomerAsync(customerId, cancellationToken);
+        var customer = await EnsureActiveCustomerAsync(customerId, cancellationToken);
         ValidateDates(orderDate, deliveryDate);
 
-        var built = await BuildLinesAsync(lines, cancellationToken);
         var (normCountry, normCurrency) = NormalizeTrade(orderScope, country, currencyCode);
+        var built = await BuildLinesAsync(lines, normCurrency, cancellationToken);
+
+        var order = new SalesOrder
+        {
+            CustomerId = customerId,
+            OrderDate = orderDate.Date,
+            DeliveryDate = deliveryDate?.Date,
+            Status = SalesOrderStatus.Confirmed,
+            OrderScope = orderScope,
+            Country = normCountry,
+            CurrencyCode = normCurrency,
+            Remarks = Trim(remarks, 500),
+            ConfirmedByUserId = confirmerUserId,
+            ConfirmedAtUtc = DateTime.UtcNow
+        };
+
+        ApplyTotals(order, built, normCurrency, totalPkr);
+        await EnsureCreditLimitAsync(customer, order.Total, excludeOrderId: null, cancellationToken);
+        AddLines(order, built);
 
         // The document number and the order are saved together, so a failed save never burns a number
         // and two users never receive the same one (plan §8.7).
@@ -259,21 +312,7 @@ public class SalesOrderService : ISalesOrderService
                 orderDate,
                 cancellationToken);
 
-            var order = new SalesOrder
-            {
-                SoNo = soNo,
-                CustomerId = customerId,
-                OrderDate = orderDate.Date,
-                DeliveryDate = deliveryDate?.Date,
-                Status = SalesOrderStatus.Draft,
-                OrderScope = orderScope,
-                Country = normCountry,
-                CurrencyCode = normCurrency,
-                Remarks = Trim(remarks, 500)
-            };
-
-            ApplyTotals(order, built, normCurrency, totalPkr);
-            AddLines(order, built);
+            order.SoNo = soNo;
 
             _dbContext.SalesOrders.Add(order);
             await _dbContext.SaveChangesAsync(cancellationToken);
@@ -317,16 +356,27 @@ public class SalesOrderService : ISalesOrderService
             throw new BusinessException("The sales order was not found.");
         }
 
-        if (order.Status != SalesOrderStatus.Draft)
+        if (order.Status is not (SalesOrderStatus.Draft or SalesOrderStatus.Confirmed))
         {
-            throw new BusinessException("Only a draft sales order can be edited.");
+            throw new BusinessException("Only an undelivered sales order can be edited.");
         }
 
-        await EnsureActiveCustomerAsync(customerId, cancellationToken);
+        var hasDeliveries = await _dbContext.Deliveries
+            .AnyAsync(
+                d => d.SoId == order.Id && d.Status != StockDocumentStatus.Cancelled,
+                cancellationToken);
+
+        if (hasDeliveries)
+        {
+            throw new BusinessException(
+                "This sales order has deliveries and can no longer be edited.");
+        }
+
+        var customer = await EnsureActiveCustomerAsync(customerId, cancellationToken);
         ValidateDates(orderDate, deliveryDate);
 
-        var built = await BuildLinesAsync(lines, cancellationToken);
         var (normCountry, normCurrency) = NormalizeTrade(orderScope, country, currencyCode);
+        var built = await BuildLinesAsync(lines, normCurrency, cancellationToken);
 
         order.CustomerId = customerId;
         order.OrderDate = orderDate.Date;
@@ -336,10 +386,10 @@ public class SalesOrderService : ISalesOrderService
         order.CurrencyCode = normCurrency;
         order.Remarks = Trim(remarks, 500);
 
-        // Rebuild the lines: a draft order is the only place where they can still change.
         _dbContext.SalesOrderLines.RemoveRange(order.Lines);
         order.Lines.Clear();
         ApplyTotals(order, built, normCurrency, totalPkr);
+        await EnsureCreditLimitAsync(customer, order.Total, excludeOrderId: order.Id, cancellationToken);
         AddLines(order, built);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -408,6 +458,17 @@ public class SalesOrderService : ISalesOrderService
                 "Only a draft or confirmed sales order can be cancelled.");
         }
 
+        var hasDeliveries = await _dbContext.Deliveries
+            .AnyAsync(
+                d => d.SoId == order.Id && d.Status != StockDocumentStatus.Cancelled,
+                cancellationToken);
+
+        if (hasDeliveries)
+        {
+            throw new BusinessException(
+                "This sales order has deliveries. Cancel those deliveries first.");
+        }
+
         order.Status = SalesOrderStatus.Cancelled;
 
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -454,9 +515,11 @@ public class SalesOrderService : ISalesOrderService
                 l.Qty,
                 l.QtyBase,
                 l.UnitPrice,
+                l.UnitPriceFc,
                 l.DiscountPercent,
                 l.TaxPercent,
                 l.LineTotal,
+                l.LineTotalFc,
                 l.DeliveredQtyBase
             })
             .ToListAsync(cancellationToken);
@@ -492,6 +555,11 @@ public class SalesOrderService : ISalesOrderService
                 var pendingBase = Math.Max(0m, l.QtyBase - l.DeliveredQtyBase);
                 var availableBase = availability.GetValueOrDefault(l.ItemId);
 
+                var isBaseCurrency = string.Equals(
+                    header.CurrencyCode,
+                    CurrencyCatalog.BaseCurrency,
+                    StringComparison.OrdinalIgnoreCase);
+
                 return new SalesOrderLineRow(
                     l.Id,
                     l.ItemId,
@@ -510,9 +578,44 @@ public class SalesOrderService : ISalesOrderService
                     l.DeliveredQtyBase,
                     pendingBase,
                     availableBase,
-                    Math.Max(0m, l.QtyBase - availableBase));
+                    Math.Max(0m, l.QtyBase - availableBase),
+                    l.UnitPriceFc > 0m || !isBaseCurrency ? l.UnitPriceFc : l.UnitPrice,
+                    l.LineTotalFc > 0m || !isBaseCurrency ? l.LineTotalFc : l.LineTotal);
             })
             .ToList();
+
+        var deliveries = await (
+                from d in _dbContext.Deliveries.AsNoTracking()
+                join w in _dbContext.Warehouses.AsNoTracking() on d.WarehouseId equals w.Id
+                where d.SoId == id
+                orderby d.Date descending, d.Id descending
+                select new SalesOrderDeliverySummary(
+                    d.Id,
+                    d.DeliveryNo,
+                    d.Date,
+                    w.Name,
+                    d.Status,
+                    decimal.Round(
+                        _dbContext.DeliveryLines
+                            .Where(l => l.DeliveryId == d.Id)
+                            .Sum(l => (decimal?)(l.LineTotal * (1m + (l.TaxPercent / 100m)))) ?? 0m,
+                        2)))
+            .ToListAsync(cancellationToken);
+
+        var invoices = await _dbContext.Invoices
+            .AsNoTracking()
+            .Where(i => i.SoId == id)
+            .OrderByDescending(i => i.Date)
+            .ThenByDescending(i => i.Id)
+            .Select(i => new SalesOrderInvoiceSummary(
+                i.Id,
+                i.InvoiceNo,
+                i.Date,
+                i.DueDate,
+                i.Status,
+                i.Total,
+                i.PaidAmount))
+            .ToListAsync(cancellationToken);
 
         var outstanding = await GetOutstandingAsync(header.CustomerId, id, cancellationToken);
 
@@ -547,7 +650,11 @@ public class SalesOrderService : ISalesOrderService
             header.OrderScope,
             header.Country,
             header.CurrencyCode,
-            header.TotalFc);
+            header.TotalFc,
+            header.SubTotalFc,
+            header.TaxTotalFc,
+            deliveries,
+            invoices);
     }
 
     public async Task<IPagedList<SalesOrderListRow>> SearchAsync(
@@ -562,10 +669,11 @@ public class SalesOrderService : ISalesOrderService
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var search = query.Search.Trim();
+            var pattern = $"%{search}%";
             orders = orders.Where(x =>
-                x.s.SoNo.Contains(search)
-                || x.CustomerName.Contains(search)
-                || (x.s.Remarks != null && x.s.Remarks.Contains(search)));
+                EF.Functions.ILike(x.s.SoNo, pattern)
+                || EF.Functions.ILike(x.CustomerName, pattern)
+                || (x.s.Remarks != null && EF.Functions.ILike(x.s.Remarks, pattern)));
         }
 
         if (Enum.TryParse<SalesOrderStatus>(query.Status, ignoreCase: true, out var status))
@@ -780,7 +888,7 @@ public class SalesOrderService : ISalesOrderService
     /// </summary>
     private async Task<decimal> GetOutstandingAsync(
         int customerId,
-        int excludeOrderId,
+        int? excludeOrderId,
         CancellationToken cancellationToken)
     {
         var opening = await _dbContext.Customers
@@ -792,7 +900,7 @@ public class SalesOrderService : ISalesOrderService
         var unpaid = await _dbContext.Invoices
             .AsNoTracking()
             .Where(i => i.CustomerId == customerId
-                        && i.SoId != excludeOrderId
+                        && (!excludeOrderId.HasValue || i.SoId != excludeOrderId.Value)
                         && i.Status != InvoiceStatus.Cancelled)
             .SumAsync(i => (decimal?)(i.Total - i.PaidAmount), cancellationToken) ?? 0m;
 
@@ -801,6 +909,7 @@ public class SalesOrderService : ISalesOrderService
 
     private async Task<List<BuiltLine>> BuildLinesAsync(
         IReadOnlyList<SalesOrderLineInput> lines,
+        string currencyCode,
         CancellationToken cancellationToken)
     {
         if (lines.Count == 0)
@@ -837,6 +946,16 @@ public class SalesOrderService : ISalesOrderService
 
             EntryLimits.Qty(line.Qty, "Ordered quantity");
             EntryLimits.UnitPrice(line.UnitPrice);
+
+            if (line.UnitPricePkr.HasValue)
+            {
+                if (line.UnitPricePkr.Value < 0m)
+                {
+                    throw new BusinessException("PKR unit price cannot be negative.");
+                }
+
+                EntryLimits.UnitPrice(line.UnitPricePkr.Value, "PKR unit price");
+            }
         }
 
         var duplicate = lines
@@ -881,6 +1000,11 @@ public class SalesOrderService : ISalesOrderService
             .Where(c => itemIds.Contains(c.ItemId) && uomIds.Contains(c.UomId))
             .ToDictionaryAsync(c => (c.ItemId, c.UomId), c => c.FactorToBase, cancellationToken);
 
+        var isBaseCurrency = string.Equals(
+            currencyCode,
+            CurrencyCatalog.BaseCurrency,
+            StringComparison.OrdinalIgnoreCase);
+
         var built = new List<BuiltLine>(lines.Count);
 
         foreach (var line in lines)
@@ -899,30 +1023,46 @@ public class SalesOrderService : ISalesOrderService
                     $"The unit '{uoms[line.UomId]}' is not defined for item '{item.Code}'.");
             }
 
-            var gross = decimal.Round(line.Qty * line.UnitPrice, 2);
-            var lineTotal = decimal.Round(gross * (1m - (line.DiscountPercent / 100m)), 2);
-            var taxAmount = decimal.Round(lineTotal * line.TaxPercent / 100m, 2);
+            var unitPriceFc = line.UnitPrice;
+            var grossFc = decimal.Round(line.Qty * unitPriceFc, 2);
+            var lineTotalFc = decimal.Round(grossFc * (1m - (line.DiscountPercent / 100m)), 2);
+            var taxAmountFc = decimal.Round(lineTotalFc * line.TaxPercent / 100m, 2);
+
+            var unitPricePkr = isBaseCurrency ? unitPriceFc : (line.UnitPricePkr ?? 0m);
+            var grossPkr = isBaseCurrency ? grossFc : decimal.Round(line.Qty * unitPricePkr, 2);
+            var lineTotalPkr = isBaseCurrency
+                ? lineTotalFc
+                : decimal.Round(grossPkr * (1m - (line.DiscountPercent / 100m)), 2);
+            var taxAmountPkr = isBaseCurrency
+                ? taxAmountFc
+                : decimal.Round(lineTotalPkr * line.TaxPercent / 100m, 2);
 
             built.Add(new BuiltLine(
                 line.ItemId,
                 line.UomId,
                 line.Qty,
                 decimal.Round(line.Qty * factor, 4),
-                line.UnitPrice,
+                unitPricePkr,
+                unitPriceFc,
                 line.DiscountPercent,
                 line.TaxPercent,
-                lineTotal,
-                taxAmount));
+                lineTotalPkr,
+                lineTotalFc,
+                taxAmountPkr,
+                taxAmountFc,
+                line.UnitPricePkr.HasValue));
         }
 
         return built;
     }
 
-    private async Task EnsureActiveCustomerAsync(int customerId, CancellationToken cancellationToken)
+    private async Task<CustomerInfo> EnsureActiveCustomerAsync(int customerId, CancellationToken cancellationToken)
     {
         var customer = await _dbContext.Customers
             .AsNoTracking()
-            .FirstOrDefaultAsync(c => c.Id == customerId, cancellationToken);
+            .Where(c => c.Id == customerId)
+            .Select(c => new CustomerInfo(c.Id, c.IsActive, c.CreditLimit))
+            .FirstOrDefaultAsync(cancellationToken);
 
         if (customer is null)
         {
@@ -931,7 +1071,30 @@ public class SalesOrderService : ISalesOrderService
 
         if (!customer.IsActive)
         {
-            throw new BusinessException("An inactive customer cannot be used on a new sales order.");
+            throw new BusinessException("An inactive customer cannot be used on a sales order.");
+        }
+
+        return customer;
+    }
+
+    private async Task EnsureCreditLimitAsync(
+        CustomerInfo customer,
+        decimal orderTotalPkr,
+        int? excludeOrderId,
+        CancellationToken cancellationToken)
+    {
+        if (customer.CreditLimit <= 0m)
+        {
+            return;
+        }
+
+        var outstanding = await GetOutstandingAsync(customer.Id, excludeOrderId, cancellationToken);
+
+        if (outstanding + orderTotalPkr > customer.CreditLimit)
+        {
+            throw new BusinessException(
+                $"The credit limit is not enough. Outstanding: {outstanding:0.00}, " +
+                $"this order: {orderTotalPkr:0.00}, credit limit: {customer.CreditLimit:0.00}.");
         }
     }
 
@@ -970,8 +1133,8 @@ public class SalesOrderService : ISalesOrderService
         string currencyCode,
         decimal? totalPkr)
     {
-        var subTotalFc = lines.Sum(l => l.LineTotal);
-        var taxTotalFc = lines.Sum(l => l.TaxAmount);
+        var subTotalFc = lines.Sum(l => l.LineTotalFc);
+        var taxTotalFc = lines.Sum(l => l.TaxAmountFc);
         var totalFc = subTotalFc + taxTotalFc;
 
         if (string.Equals(currencyCode, CurrencyCatalog.BaseCurrency, StringComparison.OrdinalIgnoreCase))
@@ -979,22 +1142,45 @@ public class SalesOrderService : ISalesOrderService
             order.SubTotal = subTotalFc;
             order.TaxTotal = taxTotalFc;
             order.Total = totalFc;
+            order.SubTotalFc = subTotalFc;
+            order.TaxTotalFc = taxTotalFc;
             order.TotalFc = totalFc;
 
             EntryLimits.Total(order.Total, "The order total");
             return;
         }
 
+        order.SubTotalFc = subTotalFc;
+        order.TaxTotalFc = taxTotalFc;
+        order.TotalFc = totalFc;
+
+        // Primary path: PKR prices entered on each line.
+        if (lines.All(l => l.HasExplicitPkr))
+        {
+            if (lines.Any(l => l.UnitPriceFc > 0m && l.UnitPricePkr <= 0m))
+            {
+                throw new BusinessException(
+                    $"Enter the {CurrencyCatalog.BaseCurrency} unit price for every international line.");
+            }
+
+            order.SubTotal = lines.Sum(l => l.LineTotalPkr);
+            order.TaxTotal = lines.Sum(l => l.TaxAmountPkr);
+            order.Total = order.SubTotal + order.TaxTotal;
+
+            EntryLimits.Total(order.Total, "The PKR total");
+            return;
+        }
+
+        // Fallback when an API/test caller passes header-level totalPkr without line-level UnitPricePkr.
         if (!totalPkr.HasValue || totalPkr.Value <= 0m)
         {
             throw new BusinessException(
-                $"Enter the total amount in {CurrencyCatalog.BaseCurrency} for an international sales order.");
+                $"Enter the {CurrencyCatalog.BaseCurrency} unit price for every international line.");
         }
 
         var roundedPkr = decimal.Round(totalPkr.Value, 2);
         EntryLimits.Total(roundedPkr, "The PKR total");
 
-        order.TotalFc = totalFc;
         order.Total = roundedPkr;
         order.TaxTotal = totalFc > 0m ? decimal.Round(roundedPkr * (taxTotalFc / totalFc), 2) : 0m;
         order.SubTotal = roundedPkr - order.TaxTotal;
@@ -1010,10 +1196,12 @@ public class SalesOrderService : ISalesOrderService
                 UomId = line.UomId,
                 Qty = line.Qty,
                 QtyBase = line.QtyBase,
-                UnitPrice = line.UnitPrice,
+                UnitPrice = line.UnitPricePkr,
+                UnitPriceFc = line.UnitPriceFc,
                 DiscountPercent = line.DiscountPercent,
                 TaxPercent = line.TaxPercent,
-                LineTotal = line.LineTotal
+                LineTotal = line.LineTotalPkr,
+                LineTotalFc = line.LineTotalFc
             });
         }
     }
@@ -1029,14 +1217,20 @@ public class SalesOrderService : ISalesOrderService
         return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength];
     }
 
+    private sealed record CustomerInfo(int Id, bool IsActive, decimal CreditLimit);
+
     private sealed record BuiltLine(
         int ItemId,
         int UomId,
         decimal Qty,
         decimal QtyBase,
-        decimal UnitPrice,
+        decimal UnitPricePkr,
+        decimal UnitPriceFc,
         decimal DiscountPercent,
         decimal TaxPercent,
-        decimal LineTotal,
-        decimal TaxAmount);
+        decimal LineTotalPkr,
+        decimal LineTotalFc,
+        decimal TaxAmountPkr,
+        decimal TaxAmountFc,
+        bool HasExplicitPkr);
 }
