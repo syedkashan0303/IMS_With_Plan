@@ -1,59 +1,446 @@
+@model DashboardIndexViewModel
 @{
     ViewData["Title"] = "Dashboard";
+    var topRowColClass = Model.CanViewCost ? "col-xl-3 col-md-6" : "col-xl-4 col-md-6";
 }
 
-<div class="row">
-    <div class="col-lg-3 col-6">
-        <div class="small-box text-bg-primary">
-            <div class="inner">
-                <h3>&mdash;</h3>
-                <p>Sales today</p>
+<div id="ims-dashboard"
+     data-can-view-cost="@(Model.CanViewCost ? "true" : "false")"
+     data-can-create-po="@(Model.CanCreatePurchaseOrder ? "true" : "false")"
+     data-sales-summary-url="@Url.Action("SalesSummary", "Dashboard")"
+     data-purchase-summary-url="@Url.Action("PurchaseSummary", "Dashboard")"
+     data-inventory-summary-url="@Url.Action("InventorySummary", "Dashboard")"
+     data-finance-summary-url="@Url.Action("FinanceSummary", "Dashboard")"
+     data-sales-vs-purchase-url="@Url.Action("SalesVsPurchase", "Dashboard")"
+     data-top-items-url="@Url.Action("TopItems", "Dashboard")"
+     data-top-customers-url="@Url.Action("TopCustomers", "Dashboard")"
+     data-stock-by-category-url="@(Model.CanViewCost ? Url.Action("StockByCategory", "Dashboard") : string.Empty)"
+     data-production-output-url="@Url.Action("ProductionOutput", "Dashboard")"
+     data-low-stock-url="@Url.Action("LowStock", "Dashboard")"
+     data-po-create-url="@Url.Action("OrderCreate", "Purchase")">
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div class="text-body-secondary small d-flex align-items-center gap-2">
+            <span class="badge text-bg-success-subtle text-success-emphasis border border-success-subtle">
+                <i class="bi bi-lightning-charge-fill me-1"></i>Live
+            </span>
+            <span id="ims-dashboard-updated">Loading widgets independently…</span>
+        </div>
+        <button type="button"
+                id="ims-dashboard-refresh"
+                class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-arrow-clockwise me-1" id="ims-dashboard-refresh-icon"></i>Refresh all
+        </button>
+    </div>
+
+    <!-- Row 1: Commercial & Inventory KPIs -->
+    <div class="row g-3 mb-3">
+        <div class="@topRowColClass">
+            <div class="card ims-kpi-card h-100" data-kpi-group="sales">
+                <div class="card-body">
+                    <div class="d-flex align-items-start justify-content-between gap-2">
+                        <div class="flex-grow-1">
+                            <div class="text-body-secondary small fw-medium mb-1">Sales (This Month)</div>
+                            <div class="ims-kpi-value" id="kpi-sales-month">
+                                <span class="ims-skeleton-line" aria-hidden="true"></span>
+                            </div>
+                            <div class="ims-kpi-sub text-body-secondary mt-1" id="kpi-sales-today">
+                                <span class="ims-skeleton-line ims-skeleton-line-sm" aria-hidden="true"></span>
+                            </div>
+                        </div>
+                        <span class="ims-kpi-icon bg-primary-subtle text-primary">
+                            <i class="bi bi-cash-coin"></i>
+                        </span>
+                    </div>
+                </div>
+                @if (Model.CanViewSales)
+                {
+                    <div class="card-footer bg-transparent border-top-0 pt-0 pb-2">
+                        <a asp-controller="Sales" asp-action="Invoices" class="small text-decoration-none">
+                            View sales invoices <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                }
             </div>
-            <i class="small-box-icon bi bi-cash-coin"></i>
+        </div>
+
+        <div class="@topRowColClass">
+            <div class="card ims-kpi-card h-100" data-kpi-group="purchase">
+                <div class="card-body">
+                    <div class="d-flex align-items-start justify-content-between gap-2">
+                        <div class="flex-grow-1">
+                            <div class="text-body-secondary small fw-medium mb-1">Purchases (This Month)</div>
+                            <div class="ims-kpi-value" id="kpi-purchase-month">
+                                <span class="ims-skeleton-line" aria-hidden="true"></span>
+                            </div>
+                            <div class="ims-kpi-sub text-body-secondary mt-1" id="kpi-purchase-today">
+                                <span class="ims-skeleton-line ims-skeleton-line-sm" aria-hidden="true"></span>
+                            </div>
+                        </div>
+                        <span class="ims-kpi-icon bg-success-subtle text-success">
+                            <i class="bi bi-cart-check"></i>
+                        </span>
+                    </div>
+                </div>
+                @if (Model.CanViewPurchase)
+                {
+                    <div class="card-footer bg-transparent border-top-0 pt-0 pb-2">
+                        <a asp-controller="Purchase" asp-action="Receipts" class="small text-decoration-none">
+                            View goods receipts <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @if (Model.CanViewCost)
+        {
+            <div class="col-xl-3 col-md-6" ims-permission="@PermissionNames.ReportsViewCost">
+                <div class="card ims-kpi-card h-100" data-kpi-group="inventory">
+                    <div class="card-body">
+                        <div class="d-flex align-items-start justify-content-between gap-2">
+                            <div class="flex-grow-1">
+                                <div class="text-body-secondary small fw-medium mb-1">Total Stock Value</div>
+                                <div class="ims-kpi-value" id="kpi-stock-value">
+                                    <span class="ims-skeleton-line" aria-hidden="true"></span>
+                                </div>
+                                <div class="ims-kpi-sub text-body-secondary mt-1" id="kpi-stock-items">
+                                    <span class="ims-skeleton-line ims-skeleton-line-sm" aria-hidden="true"></span>
+                                </div>
+                            </div>
+                            <span class="ims-kpi-icon bg-warning-subtle text-warning-emphasis">
+                                <i class="bi bi-boxes"></i>
+                            </span>
+                        </div>
+                    </div>
+                    @if (Model.CanViewInventory)
+                    {
+                        <div class="card-footer bg-transparent border-top-0 pt-0 pb-2">
+                            <a asp-controller="Inventory" asp-action="StockOnHand" class="small text-decoration-none">
+                                View stock on hand <i class="bi bi-arrow-right"></i>
+                            </a>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        <div class="@topRowColClass">
+            <div class="card ims-kpi-card h-100" data-kpi-group="inventory">
+                <div class="card-body">
+                    <div class="d-flex align-items-start justify-content-between gap-2">
+                        <div class="flex-grow-1">
+                            <div class="text-body-secondary small fw-medium mb-1">Low Stock Alerts</div>
+                            <div class="ims-kpi-value" id="kpi-low-stock">
+                                <span class="ims-skeleton-line" aria-hidden="true"></span>
+                            </div>
+                            <div class="ims-kpi-sub text-body-secondary mt-1" id="kpi-low-stock-sub">
+                                <span class="ims-skeleton-line ims-skeleton-line-sm" aria-hidden="true"></span>
+                            </div>
+                        </div>
+                        <span class="ims-kpi-icon bg-danger-subtle text-danger">
+                            <i class="bi bi-exclamation-triangle"></i>
+                        </span>
+                    </div>
+                </div>
+                @if (Model.CanViewInventory)
+                {
+                    <div class="card-footer bg-transparent border-top-0 pt-0 pb-2">
+                        <a asp-controller="Inventory" asp-action="LowStock" class="small text-decoration-none">
+                            View low stock list <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                }
+            </div>
         </div>
     </div>
-    <div class="col-lg-3 col-6">
-        <div class="small-box text-bg-success">
-            <div class="inner">
-                <h3>&mdash;</h3>
-                <p>Purchases this month</p>
+
+    <!-- Row 2: Open Orders & Sub-Ledger KPIs -->
+    <div class="row g-3 mb-4">
+        <div class="col-xl-3 col-md-6">
+            <div class="card ims-kpi-card h-100" data-kpi-group="sales">
+                <div class="card-body">
+                    <div class="d-flex align-items-start justify-content-between gap-2">
+                        <div class="flex-grow-1">
+                            <div class="text-body-secondary small fw-medium mb-1">Pending Sales Orders</div>
+                            <div class="ims-kpi-value" id="kpi-pending-so">
+                                <span class="ims-skeleton-line" aria-hidden="true"></span>
+                            </div>
+                            <div class="ims-kpi-sub text-body-secondary mt-1" id="kpi-pending-so-sub">
+                                <span class="ims-skeleton-line ims-skeleton-line-sm" aria-hidden="true"></span>
+                            </div>
+                        </div>
+                        <span class="ims-kpi-icon bg-info-subtle text-info-emphasis">
+                            <i class="bi bi-truck"></i>
+                        </span>
+                    </div>
+                </div>
+                @if (Model.CanViewSales)
+                {
+                    <div class="card-footer bg-transparent border-top-0 pt-0 pb-2">
+                        <a asp-controller="Sales" asp-action="Orders" class="small text-decoration-none">
+                            Open sales orders <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                }
             </div>
-            <i class="small-box-icon bi bi-cart-plus"></i>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card ims-kpi-card h-100" data-kpi-group="purchase">
+                <div class="card-body">
+                    <div class="d-flex align-items-start justify-content-between gap-2">
+                        <div class="flex-grow-1">
+                            <div class="text-body-secondary small fw-medium mb-1">Pending Purchase Orders</div>
+                            <div class="ims-kpi-value" id="kpi-pending-po">
+                                <span class="ims-skeleton-line" aria-hidden="true"></span>
+                            </div>
+                            <div class="ims-kpi-sub text-body-secondary mt-1" id="kpi-pending-po-sub">
+                                <span class="ims-skeleton-line ims-skeleton-line-sm" aria-hidden="true"></span>
+                            </div>
+                        </div>
+                        <span class="ims-kpi-icon bg-secondary-subtle text-secondary-emphasis">
+                            <i class="bi bi-clipboard-check"></i>
+                        </span>
+                    </div>
+                </div>
+                @if (Model.CanViewPurchase)
+                {
+                    <div class="card-footer bg-transparent border-top-0 pt-0 pb-2">
+                        <a asp-controller="Purchase" asp-action="Orders" class="small text-decoration-none">
+                            Open purchase orders <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card ims-kpi-card h-100" data-kpi-group="finance">
+                <div class="card-body">
+                    <div class="d-flex align-items-start justify-content-between gap-2">
+                        <div class="flex-grow-1">
+                            <div class="text-body-secondary small fw-medium mb-1">Receivables (Customers)</div>
+                            <div class="ims-kpi-value" id="kpi-receivable">
+                                <span class="ims-skeleton-line" aria-hidden="true"></span>
+                            </div>
+                            <div class="ims-kpi-sub text-body-secondary mt-1" id="kpi-receivable-sub">
+                                <span class="ims-skeleton-line ims-skeleton-line-sm" aria-hidden="true"></span>
+                            </div>
+                        </div>
+                        <span class="ims-kpi-icon bg-primary-subtle text-primary">
+                            <i class="bi bi-arrow-down-left-circle"></i>
+                        </span>
+                    </div>
+                </div>
+                @if (Model.CanManagePayments)
+                {
+                    <div class="card-footer bg-transparent border-top-0 pt-0 pb-2">
+                        <a asp-controller="Sales" asp-action="Payments" class="small text-decoration-none">
+                            Customer payments <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card ims-kpi-card h-100" data-kpi-group="finance">
+                <div class="card-body">
+                    <div class="d-flex align-items-start justify-content-between gap-2">
+                        <div class="flex-grow-1">
+                            <div class="text-body-secondary small fw-medium mb-1">Payables (Suppliers)</div>
+                            <div class="ims-kpi-value" id="kpi-payable">
+                                <span class="ims-skeleton-line" aria-hidden="true"></span>
+                            </div>
+                            <div class="ims-kpi-sub text-body-secondary mt-1" id="kpi-payable-sub">
+                                <span class="ims-skeleton-line ims-skeleton-line-sm" aria-hidden="true"></span>
+                            </div>
+                        </div>
+                        <span class="ims-kpi-icon bg-danger-subtle text-danger">
+                            <i class="bi bi-arrow-up-right-circle"></i>
+                        </span>
+                    </div>
+                </div>
+                @if (Model.CanManagePayments)
+                {
+                    <div class="card-footer bg-transparent border-top-0 pt-0 pb-2">
+                        <a asp-controller="Purchase" asp-action="Payments" class="small text-decoration-none">
+                            Supplier payments <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                }
+            </div>
         </div>
     </div>
-    <div class="col-lg-3 col-6">
-        <div class="small-box text-bg-warning">
-            <div class="inner">
-                <h3>&mdash;</h3>
-                <p>Stock value</p>
+
+    <!-- Row 3: Monthly Sales vs Purchase + Stock Value by Category (or Top Customers when cost is hidden) -->
+    <div class="row g-3 mb-4">
+        <div class="@(Model.CanViewCost ? "col-lg-8" : "col-lg-12")">
+            <div class="card h-100">
+                <div class="card-header d-flex align-items-center justify-content-between">
+                    <h3 class="card-title mb-0">
+                        <i class="bi bi-bar-chart-line me-2 text-primary"></i>Monthly Sales vs. Purchases (Last 12 Months)
+                    </h3>
+                    <span class="badge text-bg-secondary-subtle text-secondary-emphasis">PKR</span>
+                </div>
+                <div class="card-body">
+                    <div class="ims-chart-wrap" id="wrap-sales-vs-purchase">
+                        <div class="ims-widget-state" data-widget-state>
+                            <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>
+                            <span class="small text-body-secondary">Loading monthly trade data…</span>
+                        </div>
+                        <canvas id="chart-sales-vs-purchase" aria-label="Monthly sales versus purchases chart"></canvas>
+                    </div>
+                </div>
             </div>
-            <i class="small-box-icon bi bi-boxes"></i>
+        </div>
+
+        @if (Model.CanViewCost)
+        {
+            <div class="col-lg-4" ims-permission="@PermissionNames.ReportsViewCost">
+                <div class="card h-100">
+                    <div class="card-header d-flex align-items-center justify-content-between">
+                        <h3 class="card-title mb-0">
+                            <i class="bi bi-pie-chart me-2 text-warning-emphasis"></i>Stock Value by Category
+                        </h3>
+                        <span class="badge text-bg-secondary-subtle text-secondary-emphasis">PKR</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="ims-chart-wrap" id="wrap-stock-by-category">
+                            <div class="ims-widget-state" data-widget-state>
+                                <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>
+                                <span class="small text-body-secondary">Loading category valuation…</span>
+                            </div>
+                            <canvas id="chart-stock-by-category" aria-label="Stock value by category chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Row 4: Production Output & Scrap % + Top 10 Selling Items -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h3 class="card-title mb-0">
+                        <i class="bi bi-gear-wide-connected me-2 text-success"></i>Production Output &amp; Scrap % (12 Months)
+                    </h3>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge text-bg-info-subtle text-info-emphasis d-none" id="badge-prod-active"></span>
+                        @if (Model.CanViewProduction)
+                        {
+                            <a asp-controller="Production" asp-action="Orders" class="btn btn-sm btn-outline-secondary py-0 px-2">
+                                Orders
+                            </a>
+                        }
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="ims-chart-wrap-sm" id="wrap-production-output">
+                        <div class="ims-widget-state" data-widget-state>
+                            <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>
+                            <span class="small text-body-secondary">Loading production output…</span>
+                        </div>
+                        <canvas id="chart-production-output" aria-label="Monthly production output and scrap percentage chart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header d-flex align-items-center justify-content-between">
+                    <h3 class="card-title mb-0">
+                        <i class="bi bi-trophy me-2 text-primary"></i>Top 10 Selling Items (Last 12 Months)
+                    </h3>
+                    <span class="badge text-bg-secondary-subtle text-secondary-emphasis">Base Qty</span>
+                </div>
+                <div class="card-body">
+                    <div class="ims-chart-wrap-sm" id="wrap-top-items">
+                        <div class="ims-widget-state" data-widget-state>
+                            <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>
+                            <span class="small text-body-secondary">Loading top selling items…</span>
+                        </div>
+                        <canvas id="chart-top-items" aria-label="Top 10 selling items chart"></canvas>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
-    <div class="col-lg-3 col-6">
-        <div class="small-box text-bg-danger">
-            <div class="inner">
-                <h3>&mdash;</h3>
-                <p>Low stock items</p>
+
+    <!-- Row 5: Top 5 Customers + Low Stock Alerts Table -->
+    <div class="row g-3 mb-2">
+        <div class="col-lg-5">
+            <div class="card h-100">
+                <div class="card-header d-flex align-items-center justify-content-between">
+                    <h3 class="card-title mb-0">
+                        <i class="bi bi-people me-2 text-info-emphasis"></i>Top 5 Customers (Last 12 Months)
+                    </h3>
+                    <span class="badge text-bg-secondary-subtle text-secondary-emphasis">PKR</span>
+                </div>
+                <div class="card-body">
+                    <div class="ims-chart-wrap-sm" id="wrap-top-customers">
+                        <div class="ims-widget-state" data-widget-state>
+                            <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>
+                            <span class="small text-body-secondary">Loading top customers…</span>
+                        </div>
+                        <canvas id="chart-top-customers" aria-label="Top 5 customers chart"></canvas>
+                    </div>
+                </div>
             </div>
-            <i class="small-box-icon bi bi-exclamation-triangle"></i>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card h-100">
+                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h3 class="card-title mb-0">
+                        <i class="bi bi-exclamation-octagon me-2 text-danger"></i>Low Stock Items (Top 10)
+                    </h3>
+                    <div class="d-flex align-items-center gap-2">
+                        @if (Model.CanCreatePurchaseOrder)
+                        {
+                            <a asp-controller="Purchase" asp-action="OrderCreate" class="btn btn-sm btn-outline-primary py-0 px-2">
+                                <i class="bi bi-plus-lg me-1"></i>New PO
+                            </a>
+                        }
+                        @if (Model.CanViewInventory)
+                        {
+                            <a asp-controller="Inventory" asp-action="LowStock" class="btn btn-sm btn-outline-secondary py-0 px-2">
+                                View all
+                            </a>
+                        }
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div id="low-stock-state" class="p-4 text-center">
+                        <span class="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>
+                        <span class="small text-body-secondary">Checking stock reorder levels…</span>
+                    </div>
+                    <div class="table-responsive d-none" id="low-stock-table-wrap">
+                        <table class="table table-hover table-sm mb-0 align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3">Item</th>
+                                    <th>Category</th>
+                                    <th class="text-end">On Hand</th>
+                                    <th class="text-end">Reorder Level</th>
+                                    <th class="text-end pe-3">Suggested Qty</th>
+                                </tr>
+                            </thead>
+                            <tbody id="low-stock-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
+
 </div>
 
-<div class="card">
-    <div class="card-header">
-        <h3 class="card-title mb-0"><i class="bi bi-info-circle me-2"></i>Welcome to Button IMS</h3>
-    </div>
-    <div class="card-body">
-        <p class="mb-2">
-            The foundation is in place: sign-in, users, roles and permission-based access control.
-            The sidebar shows every module that will be built; entries you cannot access are hidden,
-            and direct URLs are rejected by the server.
-        </p>
-        <p class="mb-0 text-body-secondary">
-            Dashboard figures are placeholders and will be filled once stock, purchase, sales and
-            production data exist (see <code>Claude_Plan.md</code>, week 2 and 3).
-        </p>
-    </div>
-</div>
+@section Scripts {
+    <script src="~/lib/chartjs/chart.umd.min.js" asp-append-version="true"></script>
+    <script src="~/js/dashboard.js" asp-append-version="true"></script>
+}

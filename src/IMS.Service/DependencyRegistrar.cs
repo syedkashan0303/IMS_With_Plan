@@ -1,6 +1,7 @@
 using IMS.Core.Domain.Users;
 using IMS.Core.Interfaces;
 using IMS.Service.Configuration;
+using IMS.Service.Dashboard;
 using IMS.Service.Data;
 using IMS.Service.Inventory;
 using IMS.Service.Logging;
@@ -91,6 +92,7 @@ public static class DependencyRegistrar
         services.AddScoped<ICustomerPaymentService, CustomerPaymentService>();
         services.AddScoped<IBomService, BomService>();
         services.AddScoped<IProductionOrderService, ProductionOrderService>();
+        services.AddScoped<IDashboardService, DashboardService>();
 
         services.AddScoped<DataSeeder>();
         services.AddScoped<DemoDataSeeder>();
