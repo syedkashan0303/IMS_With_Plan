@@ -431,13 +431,14 @@ public class PurchaseOrderTests
         db.Customers.Add(customer);
         await db.SaveChangesAsync();
 
+        var finishedItem = await StockTestData.CreateItemAsync(db, itemType: ItemType.Finished);
         var soService = new SalesOrderService(db, new DocumentSequenceService(db));
         var so = await soService.CreateAsync(
             customer.Id,
             new DateTime(2034, 6, 15),
             null,
             "Export order",
-            new[] { new SalesOrderLineInput(item.Id, item.BaseUomId, 100m, 5m, 0m, 0m) },
+            new[] { new SalesOrderLineInput(finishedItem.Id, finishedItem.BaseUomId, 100m, 5m, 0m, 0m) },
             CancellationToken.None,
             TradeScope.International,
             "United States",

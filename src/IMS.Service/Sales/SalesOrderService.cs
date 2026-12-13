@@ -743,7 +743,7 @@ public class SalesOrderService : ISalesOrderService
     {
         var items = await _dbContext.Items
             .AsNoTracking()
-            .Where(i => i.IsActive)
+            .Where(i => i.IsActive && i.ItemType == ItemType.Finished)
             .OrderBy(i => i.Code)
             .Select(i => new
             {
@@ -981,6 +981,11 @@ public class SalesOrderService : ISalesOrderService
         if (items.Values.Any(i => !i.IsActive))
         {
             throw new BusinessException("An inactive item cannot be sold.");
+        }
+
+        if (items.Values.Any(i => i.ItemType != ItemType.Finished))
+        {
+            throw new BusinessException("Only finished selling items can be added to a sales order.");
         }
 
         var uomIds = lines.Select(l => l.UomId).Distinct().ToArray();

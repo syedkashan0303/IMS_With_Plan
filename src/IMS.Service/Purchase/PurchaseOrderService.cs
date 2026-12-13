@@ -694,7 +694,7 @@ public class PurchaseOrderService : IPurchaseOrderService
     {
         var items = await _dbContext.Items
             .AsNoTracking()
-            .Where(i => i.IsActive)
+            .Where(i => i.IsActive && i.ItemType != ItemType.Finished)
             .OrderBy(i => i.Code)
             .Select(i => new
             {

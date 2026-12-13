@@ -56,10 +56,43 @@ public class MastersController : Controller
 
         return View(new ItemListViewModel
         {
+            IsRawMaterials = false,
             Filter = new FilterBarModel
             {
-                Placeholder = "Search item code or name...",
+                Placeholder = "Search selling product code or name...",
                 ClearUrl = Url.Action(nameof(Items)),
+                Selects = new[]
+                {
+                    new FilterSelect(
+                        "ims-filter-category",
+                        "Category",
+                        "categoryId",
+                        categories.Select(c => new FilterOption(c.Id.ToString(), c.Name)).ToArray()),
+                    new FilterSelect(
+                        "ims-filter-status",
+                        "Status",
+                        "isActive",
+                        new[] { new FilterOption("true", "Active"), new FilterOption("false", "Inactive") })
+                }
+            }
+        });
+    }
+
+    [HttpGet]
+    [HasPermission(PermissionNames.MastersView)]
+    public async Task<IActionResult> RawMaterials()
+    {
+        var categories = await _categoryService.GetAllAsync();
+
+        SetHeader("Raw Materials", "Raw Materials");
+
+        return View("Items", new ItemListViewModel
+        {
+            IsRawMaterials = true,
+            Filter = new FilterBarModel
+            {
+                Placeholder = "Search raw material code or name...",
+                ClearUrl = Url.Action(nameof(RawMaterials)),
                 Selects = new[]
                 {
                     new FilterSelect(
@@ -72,6 +105,7 @@ public class MastersController : Controller
                         "Type",
                         "itemType",
                         Enum.GetValues<ItemType>()
+                            .Where(t => t != ItemType.Finished)
                             .Select(t => new FilterOption(t.ToString(), t.ToDisplayName()))
                             .ToArray()),
                     new FilterSelect(
@@ -89,12 +123,19 @@ public class MastersController : Controller
     public async Task<IActionResult> ItemList()
     {
         var request = DataTableRequest.FromRequest(Request);
+        var scope = Request.Form["scope"].ToString();
+        bool? onlyFinished = string.Equals(scope, "raw", StringComparison.OrdinalIgnoreCase)
+            ? false
+            : string.Equals(scope, "finished", StringComparison.OrdinalIgnoreCase)
+                ? true
+                : null;
 
         var page = await _itemService.SearchAsync(new ItemSearchQuery
         {
             Search = string.IsNullOrWhiteSpace(request.SearchValue) ? null : request.SearchValue,
             CategoryId = int.TryParse(Request.Form["categoryId"], out var categoryId) ? categoryId : null,
             ItemType = Request.Form["itemType"].ToString(),
+            OnlyFinished = onlyFinished,
             IsActive = bool.TryParse(Request.Form["isActive"], out var isActive) ? isActive : null,
             PageIndex = request.PageIndex,
             PageSize = request.PageSize,
@@ -107,11 +148,12 @@ public class MastersController : Controller
 
     [HttpGet]
     [HasPermission(PermissionNames.MastersManage)]
-    public async Task<IActionResult> ItemCreate()
+    public async Task<IActionResult> ItemCreate(ItemType? type = null)
     {
-        SetHeader("New item", "Items", Url.Action(nameof(Items)), "New item");
+        var itemType = type ?? ItemType.Finished;
+        SetItemFormHeader(itemType, isEdit: false);
 
-        return View(await BuildItemModelAsync(new ItemSaveViewModel()));
+        return View(await BuildItemModelAsync(new ItemSaveViewModel { ItemType = itemType }));
     }
 
     [HttpPost]
@@ -121,7 +163,7 @@ public class MastersController : Controller
     {
         if (!ModelState.IsValid)
         {
-            SetHeader("New item", "Items", Url.Action(nameof(Items)), "New item");
+            SetItemFormHeader(model.ItemType, isEdit: false);
             return View(await BuildItemModelAsync(model));
         }
 
@@ -129,12 +171,12 @@ public class MastersController : Controller
         {
             await _itemService.CreateAsync(ToSaveRequest(model));
             TempData.ToastSuccess($"The item '{model.Code}' was created.");
-            return RedirectToAction(nameof(Items));
+            return RedirectToAction(model.ItemType == ItemType.Finished ? nameof(Items) : nameof(RawMaterials));
         }
         catch (BusinessException exception)
         {
             ModelState.AddModelError(string.Empty, exception.Message);
-            SetHeader("New item", "Items", Url.Action(nameof(Items)), "New item");
+            SetItemFormHeader(model.ItemType, isEdit: false);
             return View(await BuildItemModelAsync(model));
         }
     }
@@ -149,7 +191,7 @@ public class MastersController : Controller
             return NotFound();
         }
 
-        SetHeader("Edit item", "Items", Url.Action(nameof(Items)), "Edit item");
+        SetItemFormHeader(data.Item.ItemType, isEdit: true);
 
         var model = new ItemSaveViewModel
         {
@@ -185,7 +227,7 @@ public class MastersController : Controller
     {
         if (!ModelState.IsValid)
         {
-            SetHeader("Edit item", "Items", Url.Action(nameof(Items)), "Edit item");
+            SetItemFormHeader(model.ItemType, isEdit: true);
             return View(await BuildItemModelAsync(model));
         }
 
@@ -193,12 +235,12 @@ public class MastersController : Controller
         {
             await _itemService.UpdateAsync(model.Id, ToSaveRequest(model));
             TempData.ToastSuccess($"The item '{model.Code}' was saved.");
-            return RedirectToAction(nameof(Items));
+            return RedirectToAction(model.ItemType == ItemType.Finished ? nameof(Items) : nameof(RawMaterials));
         }
         catch (BusinessException exception)
         {
             ModelState.AddModelError(string.Empty, exception.Message);
-            SetHeader("Edit item", "Items", Url.Action(nameof(Items)), "Edit item");
+            SetItemFormHeader(model.ItemType, isEdit: true);
             return View(await BuildItemModelAsync(model));
         }
     }
@@ -1004,6 +1046,18 @@ public class MastersController : Controller
         }
 
         ViewData["Breadcrumbs"] = breadcrumbs;
+    }
+
+    private void SetItemFormHeader(ItemType itemType, bool isEdit)
+    {
+        var isSelling = itemType == ItemType.Finished;
+        var parentTitle = isSelling ? "Items" : "Raw Materials";
+        var parentAction = isSelling ? nameof(Items) : nameof(RawMaterials);
+        var pageTitle = isEdit
+            ? (isSelling ? "Edit item" : "Edit raw material")
+            : (isSelling ? "New item" : "New raw material");
+
+        SetHeader(pageTitle, parentTitle, Url.Action(parentAction), pageTitle);
     }
 
     private async Task<ItemSaveViewModel> BuildItemModelAsync(ItemSaveViewModel model)

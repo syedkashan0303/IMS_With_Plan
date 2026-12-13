@@ -32,6 +32,8 @@ public sealed class ItemSearchQuery
 
     public string? ItemType { get; set; }
 
+    public bool? OnlyFinished { get; set; }
+
     public bool? IsActive { get; set; }
 
     public int PageIndex { get; set; } = 1;
@@ -115,13 +117,23 @@ public class ItemService : IItemService
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var search = query.Search.Trim();
-            items = items.Where(i => i.Code.Contains(search) || i.Name.Contains(search));
+            var pattern = $"%{search}%";
+            items = items.Where(i =>
+                EF.Functions.ILike(i.Code, pattern)
+                || EF.Functions.ILike(i.Name, pattern));
         }
 
         if (query.CategoryId.HasValue)
         {
             var categoryId = query.CategoryId.Value;
             items = items.Where(i => i.CategoryId == categoryId);
+        }
+
+        if (query.OnlyFinished.HasValue)
+        {
+            items = query.OnlyFinished.Value
+                ? items.Where(i => i.ItemType == IMS.Core.Enums.ItemType.Finished)
+                : items.Where(i => i.ItemType != IMS.Core.Enums.ItemType.Finished);
         }
 
         if (Enum.TryParse<ItemType>(query.ItemType, ignoreCase: true, out var itemType))

@@ -9,6 +9,8 @@ namespace IMS.Tests;
 public class MenuServiceTests
 {
     [Theory]
+    [InlineData("/Masters/Items", "Masters", "Items")]
+    [InlineData("/Masters/RawMaterials", "Masters", "Raw Materials")]
     [InlineData("/Purchase/Payments", "Purchase", "Supplier Payments")]
     [InlineData("/Purchase/PaymentDetails/12", "Purchase", "Supplier Payments")]
     [InlineData("/Purchase/PaymentAddInstallment/12", "Purchase", "Supplier Payments")]

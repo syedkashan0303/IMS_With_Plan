@@ -8,6 +8,8 @@ namespace IMS.Web.ViewModels;
 
 public sealed class ItemListViewModel
 {
+    public bool IsRawMaterials { get; init; }
+
     public FilterBarModel Filter { get; init; } = new();
 }
 

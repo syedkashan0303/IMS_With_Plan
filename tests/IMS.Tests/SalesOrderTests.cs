@@ -244,6 +244,29 @@ public class SalesOrderTests
         Assert.Contains(page, r => r.Id == created.Id);
     }
 
+    [Fact]
+    public async Task Raw_materials_are_excluded_from_so_item_options_and_rejected_on_so_create()
+    {
+        using var db = _database.CreateContext();
+        var finished = await StockTestData.CreateItemAsync(db, itemType: ItemType.Finished);
+        var raw = await StockTestData.CreateItemAsync(db, itemType: ItemType.RawMaterial);
+        var packaging = await StockTestData.CreateItemAsync(db, itemType: ItemType.Packaging);
+        var customer = await CreateCustomerAsync(db);
+        var service = CreateService(db);
+
+        var options = await service.GetItemOptionsAsync();
+        Assert.Contains(options, o => o.Id == finished.Id);
+        Assert.DoesNotContain(options, o => o.Id == raw.Id);
+        Assert.DoesNotContain(options, o => o.Id == packaging.Id);
+
+        await Assert.ThrowsAsync<BusinessException>(() => service.CreateAsync(
+            customer.Id,
+            new DateTime(2034, 6, 2),
+            null,
+            null,
+            new[] { new SalesOrderLineInput(raw.Id, raw.BaseUomId, 2m, 50m, 0m, 0m) }));
+    }
+
     private static SalesOrderService CreateService(AppDbContext db) =>
         new(db, new DocumentSequenceService(db));
 

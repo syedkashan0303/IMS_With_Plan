@@ -1,11 +1,16 @@
 @model ItemListViewModel
 @{
+    var title = Model.IsRawMaterials ? "Raw Materials" : "Items (Selling Products)";
+    var emptyMsg = Model.IsRawMaterials
+        ? "No raw materials match the current filters."
+        : "No selling items match the current filters.";
+
     var table = new DataTableModel
     {
         Id = "items-table",
         AjaxUrl = Url.Action("ItemList", "Masters")!,
         OrderColumn = "code",
-        EmptyMessage = "No items match the current filters.",
+        EmptyMessage = emptyMsg,
         Columns = new DataTableColumn[]
         {
             new("Code", "code", Width: "170px"),
@@ -19,15 +24,26 @@
     };
 }
 
+<input type="hidden" data-dt-filter="scope" value="@(Model.IsRawMaterials ? "raw" : "finished")" />
+
 <partial name="_FilterBar" model="Model.Filter" />
 
 <div class="card">
     <div class="card-header d-flex align-items-center">
-        <h3 class="card-title mb-0"><i class="bi bi-box-seam me-2"></i>Items</h3>
+        <h3 class="card-title mb-0"><i class="bi bi-box-seam me-2"></i>@title</h3>
         <div class="ms-auto">
-            <a asp-action="ItemCreate" class="btn btn-primary btn-sm" ims-permission="Masters.Manage">
-                <i class="bi bi-plus-lg me-1"></i>New item
-            </a>
+            @if (Model.IsRawMaterials)
+            {
+                <a asp-action="ItemCreate" asp-route-type="@ItemType.RawMaterial" class="btn btn-primary btn-sm" ims-permission="Masters.Manage">
+                    <i class="bi bi-plus-lg me-1"></i>New raw material
+                </a>
+            }
+            else
+            {
+                <a asp-action="ItemCreate" asp-route-type="@ItemType.Finished" class="btn btn-primary btn-sm" ims-permission="Masters.Manage">
+                    <i class="bi bi-plus-lg me-1"></i>New item
+                </a>
+            }
         </div>
     </div>
     <div class="card-body">

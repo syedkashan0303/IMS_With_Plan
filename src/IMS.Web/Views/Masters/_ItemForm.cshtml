@@ -143,7 +143,7 @@
                 <button type="submit" class="btn btn-primary">
                     <i class="bi bi-check-lg me-1"></i>Save item
                 </button>
-                <a asp-action="Items" class="btn btn-outline-secondary">Cancel</a>
+                <a asp-action="@(Model.ItemType == ItemType.Finished ? "Items" : "RawMaterials")" class="btn btn-outline-secondary">Cancel</a>
             </div>
         </div>
 

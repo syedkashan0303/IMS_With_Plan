@@ -132,6 +132,7 @@ public class MenuService : IMenuService
             Children = new List<MenuItem>
             {
                 new() { Title = "Items", Icon = "bi-circle", Url = "/Masters/Items", ActivePrefixes = new[] { "/Masters/ItemCreate", "/Masters/ItemEdit" }, Permission = PermissionNames.MastersView },
+                new() { Title = "Raw Materials", Icon = "bi-circle", Url = "/Masters/RawMaterials", Permission = PermissionNames.MastersView },
                 new() { Title = "Units of Measure", Icon = "bi-circle", Url = "/Masters/Uoms", ActivePrefixes = new[] { "/Masters/UomCreate", "/Masters/UomEdit" }, Permission = PermissionNames.MastersView },
                 new() { Title = "Item Categories", Icon = "bi-circle", Url = "/Masters/Categories", ActivePrefixes = new[] { "/Masters/CategoryCreate", "/Masters/CategoryEdit" }, Permission = PermissionNames.MastersView },
                 new() { Title = "Suppliers", Icon = "bi-circle", Url = "/Masters/Suppliers", ActivePrefixes = new[] { "/Masters/SupplierCreate", "/Masters/SupplierEdit" }, Permission = PermissionNames.SuppliersManage },
