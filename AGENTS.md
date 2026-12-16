@@ -1,25 +1,89 @@
-# Project Engineering Instructions
+# AGENTS.md
 
-These instructions apply only to the project containing this file. Do not modify global IDE, user, or machine configuration.
+This folder is the project skill pack. It works with Claude Code, Gemini and Freebuff.
 
-## Default behavior
-- Work as a careful senior engineer: inspect the existing codebase, follow established conventions, and make the smallest safe change that satisfies the request.
-- Read the relevant rules and skills under `.agents/` when they apply to the task.
-- Prefer evidence from the repository over assumptions. Identify uncertainties and ask before destructive, irreversible, or security-sensitive actions.
-- Do not expose secrets, weaken security controls, or claim tests/builds ran unless they actually ran.
-- Keep changes focused; report changed files, validation performed, remaining risks, and any manual steps.
+## Entry point: Jarvis
 
-## Optional named AI team — explicit opt-in only
-The named team is **disabled by default**. Do not load, invoke, or simulate the team merely because a task is complex, or because this file exists.
+For any task, the user runs `/jarvis <task>`. Jarvis is the main router. It reads the task, picks the right skill and rules, then routes the work. See `.agent/skills/jarvis/SKILL.md`.
 
-Activate it only when the user explicitly names the manager **`jarvis`**, asks to activate the AI team, or explicitly names one of the employees listed in `ai-team/TEAM.md`.
-- `jarvis` / `Jarvis`: activate the manager-led workflow. Jarvis selects only relevant specialists, delegates bounded role-based work, integrates their findings, and performs a final quality review.
-- An employee name (for example `DotNetPro` or `DataPro`): activate only that employee's specialist role for the requested task unless the user also asks for Jarvis/team coordination.
-- If the user asks for the whole team, Jarvis may consult multiple relevant specialist roles, but should avoid unnecessary role overhead.
-- A name mentioned incidentally in unrelated prose is not activation. Treat names as activation commands only when the user is clearly addressing or invoking the named role.
+If the user gives a task without calling Jarvis, read `.agent/skills/jarvis/SKILL.md` and follow its routing steps.
 
-## Honest execution and IDE compatibility
-- The default execution model is specialized role-based delegation and manager review. It does not imply that independent model processes or true parallel subagents exist.
-- Use native independent agents/subagents only if the current IDE/runtime explicitly provides and confirms that capability. Otherwise, perform transparent role-based analysis in the available session and never claim that separate agents ran.
-- `.agents/rules/` and `.agents/skills/` are project-scoped instruction conventions used by this package. Exact discovery and invocation behavior depends on the IDE/version. Do not promise that typing a name alone creates a separate agent unless the IDE has been configured to support it.
-- See `ai-team/README.md` for commands, role names, configuration, and setup notes.
+## Always do first
+
+1. Read `.agent/rules/project-memory.md` and `.agent/rules/general-engineering.md`. These two rules always apply.
+2. Read `docs/PROJECT-DETAIL.md` and `docs/STACK.md` in the project if they exist. Do not reread the whole codebase when these files answer the question.
+3. Pick one matching skill from the index below. Read that skill's `SKILL.md` before you act.
+
+## Rules index
+
+| File | Applies |
+|---|---|
+| `.agent/rules/project-memory.md` | Always. Keeps `docs/PROJECT-DETAIL.md` and `docs/STACK.md` complete and current. |
+| `.agent/rules/general-engineering.md` | Always for code work. Small changes, real checks, no guessing. |
+| `.agent/rules/dotnet.md` | C#, .NET, ASP.NET Core, EF Core. |
+| `.agent/rules/react-typescript.md` | React, TypeScript, frontend. |
+| `.agent/rules/database-sqlserver.md` | SQL Server, queries, indexes, migrations. |
+| `.agent/rules/security.md` | Auth, secrets, user input, permissions. |
+| `.agent/rules/deployment.md` | Release, CI/CD, environment, production. |
+
+## Skills index
+
+### Entry point
+
+| Skill | Invoked by | What it does |
+|---|---|---|
+| `jarvis` | User (`/jarvis`) | Reads the task, picks the skill and rules, and routes the work. |
+
+### Stack skills
+
+| Skill | Invoked by | What it does |
+|---|---|---|
+| `dotnet-feature` | Model | ASP.NET Core/.NET features with DI, DTOs, EF Core data access and API errors. |
+| `react-feature` | Model | React/TypeScript features with types, states, accessibility and UX review. |
+| `database-safe-migrations` | Model | SQL Server schema, EF migrations, procedures and backfills with safe rollout. |
+| `sql-performance` | Model | Finds and fixes slow queries with plans, indexes and safe measurement. |
+| `authentication-security` | Model | Auth, JWT, roles, OTP, passwords and security review. |
+| `api-integration` | Model | Adds or changes HTTP API client integrations safely. |
+
+### Process skills
+
+| Skill | Invoked by | What it does |
+|---|---|---|
+| `grill-with-docs` | User (`/grill-with-docs`) | Interviews you to sharpen an idea and writes ADRs and glossary terms. |
+| `grilling` | Model | Stress-tests a plan or idea with hard questions. |
+| `domain-modeling` | Model | Builds shared vocabulary, edge cases and ADR decisions. |
+| `to-spec` | User (`/to-spec`) | Turns the conversation into a spec and publishes it to the tracker. |
+| `to-tickets` | User (`/to-tickets`) | Splits a spec or plan into tracer-bullet tickets with blockers. |
+| `implement` | User (`/implement`) | Builds a ticket or spec using `tdd` and `code-review`. |
+| `tdd` | Model | Builds one behavior at a time, test-first (red, green, refactor). |
+| `codebase-design` | Model | Design vocabulary for modules and test seams. |
+| `diagnosing-bugs` | Model | Finds the cause of hard bugs with a tight feedback loop, then fixes with a test. |
+| `code-review` | Model | Reviews a diff on two axes: standards and spec. |
+| `improve-codebase-architecture` | User (`/improve-codebase-architecture`) | Finds deepening opportunities and reports them in an HTML report. |
+| `setup-matt-pocock-skills` | User (`/setup-matt-pocock-skills`) | One-time repo setup for tracker, triage labels and domain docs. |
+| `handoff` | User (`/handoff`) | Writes a handoff document so another session can continue. |
+| `writing-for-agents` | Model | Guidance for writing skills, AGENTS.md and agent docs. |
+
+## Main flow: idea to ship
+
+`grill-with-docs` -> `to-spec` -> `to-tickets` -> `implement` per ticket -> `code-review`
+
+## Project starter flow: new or existing project
+
+1. `.agent/rules/project-memory.md` runs first.
+2. New project: Jarvis asks about the idea, scope, missing details and full stack before any code. It creates `docs/PROJECT-DETAIL.md` and `docs/STACK.md`.
+3. Existing project: Jarvis reads all Markdown files, inspects the code and modules, then creates or updates the same two files.
+4. After every task, Jarvis updates the affected file and adds a dated change log entry.
+
+## Install in a project
+
+- Copy this pack to the project root. The pack already has `.agent/skills` and `.agent/rules`. For Claude Code, copy `.agent/skills` to `.claude/skills` and `.agent/rules` to `.claude/rules`. For other agents, copy them to `.agents/skills` and `.agents/rules`.
+- Keep `AGENTS.md` at the project root. For Claude Code you can add a `CLAUDE.md` with one line: `Read AGENTS.md`.
+- Always-on rules are `project-memory.md` and `general-engineering.md`. Load them in every session.
+- If you copy skill folders one by one, keep `jarvis` and its routing table in sync with the installed skills.
+
+## Guardrails
+
+- Never expose secrets, run destructive data changes or deploy to production without explicit approval.
+- Never claim a check passed unless it ran.
+- Do not invent project conventions. Inspect the repo first.
