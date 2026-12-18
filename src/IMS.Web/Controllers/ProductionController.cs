@@ -50,12 +50,13 @@ public class ProductionController : Controller
     [HttpGet]
     [Route("Production/Bom")]
     [HasPermission(PermissionNames.ProductionView)]
-    public IActionResult Bom()
+    public async Task<IActionResult> Bom()
     {
         SetHeader("Bill of Materials");
 
         return View(new BomListViewModel
         {
+            Summary = await _bomService.GetSummaryAsync(),
             Filter = new FilterBarModel
             {
                 Placeholder = "Search BOM code or finished item...",
@@ -117,6 +118,14 @@ public class ProductionController : Controller
 
         if (!ModelState.IsValid)
         {
+            return View("BomForm", await BuildBomEditorAsync(model));
+        }
+
+        if (await _bomService.HasAnyBomAsync(model.FinishedItemId))
+        {
+            ModelState.AddModelError(
+                nameof(model.FinishedItemId),
+                "A BOM already exists for this item. Open the existing BOM and use 'New version' instead.");
             return View("BomForm", await BuildBomEditorAsync(model));
         }
 
@@ -194,6 +203,14 @@ public class ProductionController : Controller
 
         if (!ModelState.IsValid)
         {
+            return View("BomForm", await BuildBomEditorAsync(model));
+        }
+
+        if (await _bomService.HasAnyBomAsync(model.FinishedItemId))
+        {
+            ModelState.AddModelError(
+                nameof(model.FinishedItemId),
+                "A BOM already exists for this item. Open the existing BOM and use 'New version' instead.");
             return View("BomForm", await BuildBomEditorAsync(model));
         }
 
@@ -281,7 +298,7 @@ public class ProductionController : Controller
         {
             FinishedItemId = finishedItemId ?? 0,
             TargetQtyBase = targetQtyBase is > 0m ? targetQtyBase.Value : 1000m,
-            FinishedItems = await _bomService.GetFinishedItemOptionsAsync()
+            FinishedItems = await _bomService.GetItemsWithActiveBomOptionsAsync()
         };
 
         if (model.FinishedItemId > 0)
@@ -680,7 +697,10 @@ public class ProductionController : Controller
 
     private async Task<BomEditorViewModel> BuildBomEditorAsync(BomEditorViewModel model)
     {
-        model.FinishedItems = await _bomService.GetFinishedItemOptionsAsync();
+        // On create, only show finished/semi-finished items that do not already have a BOM.
+        model.FinishedItems = model.Id > 0
+            ? await _bomService.GetFinishedItemOptionsAsync()
+            : await _bomService.GetAvailableFinishedItemOptionsAsync();
         model.ComponentItems = await _bomService.GetComponentItemOptionsAsync();
 
         if (model.EffectiveFrom == default)

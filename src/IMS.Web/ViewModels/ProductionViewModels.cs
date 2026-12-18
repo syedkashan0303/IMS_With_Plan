@@ -8,6 +8,8 @@ namespace IMS.Web.ViewModels;
 public sealed class BomListViewModel
 {
     public FilterBarModel Filter { get; init; } = new();
+
+    public BomSummary Summary { get; init; } = new(0, 0, 0);
 }
 
 public sealed class BomEditorViewModel

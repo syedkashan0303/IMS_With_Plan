@@ -293,6 +293,46 @@ public class ProductionTests
         Assert.Equal(ProductionOrderStatus.Cancelled, cancelled!.Status);
     }
 
+    [Fact]
+    public async Task Bom_create_options_exclude_items_that_already_have_a_bom()
+    {
+        using var db = _database.CreateContext();
+        var resin = await StockTestData.CreateItemAsync(db, itemType: ItemType.RawMaterial);
+        var withActiveBom = await StockTestData.CreateItemAsync(db, itemType: ItemType.Finished);
+        var withInactiveBom = await StockTestData.CreateItemAsync(db, itemType: ItemType.SemiFinished);
+        var withoutBom = await StockTestData.CreateItemAsync(db, itemType: ItemType.Finished);
+
+        var bomService = CreateBomService(db);
+
+        await bomService.CreateAsync(
+            withActiveBom.Id, 1000m, DateTime.Today, true, null,
+            new[] { new BomLineInput(resin.Id, 5m, 0m) });
+
+        await bomService.CreateAsync(
+            withInactiveBom.Id, 1000m, DateTime.Today, false, null,
+            new[] { new BomLineInput(resin.Id, 2m, 0m) });
+
+        var available = await bomService.GetAvailableFinishedItemOptionsAsync();
+        Assert.Contains(available, i => i.Id == withoutBom.Id);
+        Assert.DoesNotContain(available, i => i.Id == withActiveBom.Id);
+        Assert.DoesNotContain(available, i => i.Id == withInactiveBom.Id);
+        Assert.DoesNotContain(available, i => i.Id == resin.Id);
+
+        var activeBomItems = await bomService.GetItemsWithActiveBomOptionsAsync();
+        Assert.Contains(activeBomItems, i => i.Id == withActiveBom.Id);
+        Assert.DoesNotContain(activeBomItems, i => i.Id == withInactiveBom.Id);
+        Assert.DoesNotContain(activeBomItems, i => i.Id == withoutBom.Id);
+
+        Assert.True(await bomService.HasAnyBomAsync(withActiveBom.Id));
+        Assert.True(await bomService.HasAnyBomAsync(withInactiveBom.Id));
+        Assert.False(await bomService.HasAnyBomAsync(withoutBom.Id));
+
+        var summary = await bomService.GetSummaryAsync();
+        Assert.True(summary.ActiveBoms >= 1);
+        Assert.True(summary.TotalVersions >= 2);
+        Assert.True(summary.ItemsWithoutBom >= 1);
+    }
+
     private static StockService CreateStockService(AppDbContext dbContext) =>
         new(dbContext, new SettingService(dbContext));
 

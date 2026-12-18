@@ -2,212 +2,352 @@
 @using System.Text.Json
 @{
     var isEdit = Model.Id > 0;
+    var noAvailableItems = !isEdit && Model.FinishedItems.Count == 0;
     var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     var componentsJson = JsonSerializer.Serialize(Model.ComponentItems, jsonOptions);
     var linesJson = JsonSerializer.Serialize(Model.Lines, jsonOptions);
 }
 
-<form asp-action="@(isEdit ? "BomEdit" : "BomCreate")"
-      asp-route-id="@(isEdit ? Model.Id : (int?)null)"
-      method="post" novalidate>
-    <input type="hidden" asp-for="Id" />
-    <input type="hidden" asp-for="Version" />
-
-    <div asp-validation-summary="ModelOnly" class="alert alert-danger d-none-empty"></div>
-
-    <div class="card">
-        <div class="card-header d-flex align-items-center">
-            <h3 class="card-title mb-0">
-                <i class="bi bi-diagram-3 me-2"></i>@(isEdit ? $"{Model.BomCode} (v{Model.Version})" : "Bill of materials")
-            </h3>
+<div class="card ims-bom-hero shadow-sm mb-3">
+    <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3 py-3">
+        <div class="d-flex align-items-center gap-3">
+            <div class="ims-kpi-icon bg-primary-subtle text-primary">
+                <i class="bi bi-diagram-3-fill"></i>
+            </div>
+            <div>
+                <h4 class="mb-0 fw-semibold">
+                    @(isEdit ? $"Edit {Model.BomCode} (v{Model.Version})" : "Create New Bill of Materials")
+                </h4>
+                <div class="text-body-secondary small">
+                    @(isEdit
+                        ? "Update batch output and raw material lines. Used recipes are locked."
+                        : "Map raw materials, quantities, and scrap % to a product that does not have a BOM yet.")
+                </div>
+            </div>
         </div>
-        <div class="card-body">
-            <div class="row g-3">
-                <div class="col-md-5">
-                    <label class="form-label" asp-for="FinishedItemId">Finished / semi-finished item <span class="text-danger">*</span></label>
-                    @if (isEdit)
-                    {
-                        <input type="hidden" asp-for="FinishedItemId" />
-                    }
-                    <select asp-for="FinishedItemId" class="form-select" disabled="@(isEdit ? "disabled" : null)">
-                        <option value="">Select item...</option>
-                        @foreach (var item in Model.FinishedItems)
+        <a asp-action="Bom" class="btn btn-outline-secondary btn-sm ms-auto">
+            <i class="bi bi-arrow-left me-1"></i>Back to BOMs
+        </a>
+    </div>
+</div>
+
+@if (noAvailableItems)
+{
+    <div class="card shadow-sm">
+        <div class="card-body text-center py-5">
+            <div class="ims-kpi-icon bg-success-subtle text-success mx-auto mb-3" style="width: 3.5rem; height: 3.5rem; font-size: 1.75rem;">
+                <i class="bi bi-patch-check-fill"></i>
+            </div>
+            <h5 class="fw-semibold">Every active product already has a BOM</h5>
+            <p class="text-body-secondary mb-4">
+                To change an existing product's recipe, open its BOM and click <strong>New version</strong>.<br />
+                Or create a new finished / semi-finished item first.
+            </p>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                <a asp-action="Bom" class="btn btn-primary">
+                    <i class="bi bi-diagram-3 me-1"></i>View Existing BOMs
+                </a>
+                <a asp-controller="Masters" asp-action="ItemCreate" class="btn btn-outline-secondary" ims-permission="Masters.Manage">
+                    <i class="bi bi-plus-lg me-1"></i>Create New Item
+                </a>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <form asp-action="@(isEdit ? "BomEdit" : "BomCreate")"
+          asp-route-id="@(isEdit ? Model.Id : (int?)null)"
+          method="post" novalidate
+          data-loading-text="@(isEdit ? "Updating BOM…" : "Saving BOM…")">
+        <input type="hidden" asp-for="Id" />
+        <input type="hidden" asp-for="Version" />
+
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger d-none-empty"></div>
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-header d-flex align-items-center gap-2">
+                <span class="ims-bom-step-pill">1</span>
+                <h3 class="card-title mb-0">Product &amp; Batch Setup</h3>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold" asp-for="FinishedItemId">
+                            Finished / Semi-Finished Item <span class="text-danger">*</span>
+                        </label>
+                        @if (isEdit)
                         {
-                            <option value="@item.Id">@item.Code — @item.Name (@item.BaseUom)</option>
+                            <input type="hidden" asp-for="FinishedItemId" />
                         }
-                    </select>
-                    <span asp-validation-for="FinishedItemId" class="text-danger small"></span>
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label" asp-for="OutputQtyBase">Batch output qty (base UoM) <span class="text-danger">*</span></label>
-                    <input asp-for="OutputQtyBase" type="number" min="0.0001" step="0.0001" inputmode="decimal" class="form-control text-end" />
-                    <span asp-validation-for="OutputQtyBase" class="text-danger small"></span>
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label" asp-for="EffectiveFrom">Effective from</label>
-                    <input asp-for="EffectiveFrom" type="date" class="form-control" />
-                    <span asp-validation-for="EffectiveFrom" class="text-danger small"></span>
-                </div>
-                <div class="col-md-2 d-flex align-items-end">
-                    <div class="form-check mb-2">
-                        <input asp-for="IsActive" class="form-check-input" />
-                        <label asp-for="IsActive" class="form-check-label">Active version</label>
+                        <select asp-for="FinishedItemId" class="form-select" id="bom-finished-item" disabled="@(isEdit ? "disabled" : null)">
+                            <option value="">Select item...</option>
+                            @foreach (var item in Model.FinishedItems)
+                            {
+                                <option value="@item.Id" data-uom="@item.BaseUom">@item.Code — @item.Name (@item.BaseUom)</option>
+                            }
+                        </select>
+                        <span asp-validation-for="FinishedItemId" class="text-danger small"></span>
+                        @if (!isEdit)
+                        {
+                            <div class="form-text">
+                                <i class="bi bi-info-circle me-1"></i>Only items without an existing BOM are listed. (@Model.FinishedItems.Count available)
+                            </div>
+                        }
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold" asp-for="OutputQtyBase">
+                            Batch Output Qty <span class="text-danger">*</span>
+                        </label>
+                        <div class="input-group">
+                            <input asp-for="OutputQtyBase" id="bom-output-qty" type="number" min="0.0001" step="0.0001" inputmode="decimal" class="form-control text-end" />
+                            <span class="input-group-text" id="bom-output-uom">Unit</span>
+                        </div>
+                        <span asp-validation-for="OutputQtyBase" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold" asp-for="EffectiveFrom">Effective From</label>
+                        <input asp-for="EffectiveFrom" type="date" class="form-control" />
+                        <span asp-validation-for="EffectiveFrom" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <div class="form-check form-switch mb-2">
+                            <input asp-for="IsActive" class="form-check-input" />
+                            <label asp-for="IsActive" class="form-check-label fw-semibold">Active</label>
+                        </div>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label" asp-for="Notes">Notes</label>
+                        <input asp-for="Notes" class="form-control" maxlength="500" placeholder="Optional recipe or manufacturing instructions..." />
                     </div>
                 </div>
-                <div class="col-md-12">
-                    <label class="form-label" asp-for="Notes">Notes</label>
-                    <input asp-for="Notes" class="form-control" maxlength="500" placeholder="Optional recipe or process notes..." />
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 ims-no-clearfix">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="ims-bom-step-pill">2</span>
+                    <h3 class="card-title mb-0">Components (Per Batch Output)</h3>
+                    <span class="badge text-bg-secondary" id="bom-line-count">0</span>
+                </div>
+                <div class="d-flex align-items-center gap-2 ms-auto">
+                    <span class="small text-body-secondary d-none d-md-inline" id="bom-batch-summary"></span>
+                    <button type="button" id="bom-add-line" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-plus-lg me-1"></i>Add Component
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col">Component Item</th>
+                                <th scope="col" style="width: 130px;">Type</th>
+                                <th scope="col" class="text-center" style="width: 85px;">Base UoM</th>
+                                <th scope="col" class="text-end" style="width: 135px;">Qty (base)</th>
+                                <th scope="col" class="text-end" style="width: 110px;">Scrap %</th>
+                                <th scope="col" class="text-end" style="width: 135px;">Effective Qty</th>
+                                <th scope="col" style="width: 210px;">Remarks</th>
+                                <th scope="col" style="width: 50px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="bom-lines"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer d-flex flex-wrap align-items-center gap-2 ims-no-clearfix">
+                <span class="text-body-secondary small">
+                    <i class="bi bi-lightbulb me-1"></i>Effective Qty = Batch Qty × (1 + Scrap % / 100). Each component can appear only once.
+                </span>
+                <div class="ms-auto d-flex gap-2">
+                    <a asp-action="Bom" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save me-1"></i>Save BOM
+                    </button>
                 </div>
             </div>
         </div>
-    </div>
+    </form>
 
-    <div class="card">
-        <div class="card-header d-flex align-items-center">
-            <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Components (per batch output)</h3>
-            <div class="ms-auto">
-                <button type="button" id="bom-add-line" class="btn btn-outline-secondary btn-sm">
-                    <i class="bi bi-plus-lg me-1"></i>Add component
+    <template id="bom-line-template">
+        <tr>
+            <td><select class="form-select form-select-sm bom-comp"></select></td>
+            <td class="bom-type"><span class="text-body-secondary small">&mdash;</span></td>
+            <td class="text-center text-body-secondary bom-uom">&mdash;</td>
+            <td>
+                <input type="number" min="0" step="0.0001" inputmode="decimal"
+                       class="form-control form-control-sm text-end bom-qty" placeholder="0.00" />
+            </td>
+            <td>
+                <input type="number" min="0" max="100" step="0.01" inputmode="decimal"
+                       class="form-control form-control-sm text-end bom-scrap" value="0" />
+            </td>
+            <td class="text-end fw-semibold text-primary bom-effective">&mdash;</td>
+            <td>
+                <input type="text" maxlength="300" class="form-control form-control-sm bom-remarks" placeholder="Optional note..." />
+            </td>
+            <td class="text-end">
+                <button type="button" class="btn btn-sm btn-outline-danger bom-remove" title="Remove component">
+                    <i class="bi bi-trash"></i>
                 </button>
-            </div>
-        </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-sm table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th scope="col">Component item</th>
-                            <th scope="col" class="text-center" style="width: 90px;">Base UoM</th>
-                            <th scope="col" class="text-end" style="width: 140px;">Qty (base)</th>
-                            <th scope="col" class="text-end" style="width: 120px;">Scrap %</th>
-                            <th scope="col" style="width: 240px;">Remarks</th>
-                            <th scope="col" style="width: 50px;"></th>
-                        </tr>
-                    </thead>
-                    <tbody id="bom-lines"></tbody>
-                </table>
-            </div>
-        </div>
-        <div class="card-footer d-flex flex-wrap align-items-center gap-2">
-            <span class="text-body-secondary small">
-                Quantities are entered in each component's base UoM. Only one BOM version per item can be active at a time.
-            </span>
-            <div class="ms-auto d-flex gap-2">
-                <a asp-action="Bom" class="btn btn-outline-secondary">Cancel</a>
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save me-1"></i>Save BOM
-                </button>
-            </div>
-        </div>
-    </div>
-</form>
+            </td>
+        </tr>
+    </template>
 
-<template id="bom-line-template">
-    <tr>
-        <td><select class="form-select form-select-sm bom-comp"></select></td>
-        <td class="text-center text-body-secondary bom-uom">&mdash;</td>
-        <td>
-            <input type="number" min="0" step="0.0001" inputmode="decimal"
-                   class="form-control form-control-sm text-end bom-qty" />
-        </td>
-        <td>
-            <input type="number" min="0" max="100" step="0.01" inputmode="decimal"
-                   class="form-control form-control-sm text-end bom-scrap" value="0" />
-        </td>
-        <td>
-            <input type="text" maxlength="300" class="form-control form-control-sm bom-remarks" />
-        </td>
-        <td class="text-end">
-            <button type="button" class="btn btn-sm btn-outline-danger bom-remove" title="Remove component">
-                <i class="bi bi-x-lg"></i>
-            </button>
-        </td>
-    </tr>
-</template>
+    <script type="application/json" id="bom-components">@Html.Raw(componentsJson)</script>
+    <script type="application/json" id="bom-lines-data">@Html.Raw(linesJson)</script>
 
-<script type="application/json" id="bom-components">@Html.Raw(componentsJson)</script>
-<script type="application/json" id="bom-lines-data">@Html.Raw(linesJson)</script>
+    @section Scripts {
+        <script>
+            (function () {
+                var compsEl = document.getElementById('bom-components');
+                var linesEl = document.getElementById('bom-lines-data');
+                var tbody = document.getElementById('bom-lines');
+                var template = document.getElementById('bom-line-template');
+                var addBtn = document.getElementById('bom-add-line');
+                var finishedSelect = document.getElementById('bom-finished-item');
+                var outputQtyInput = document.getElementById('bom-output-qty');
+                var outputUomSpan = document.getElementById('bom-output-uom');
+                var countBadge = document.getElementById('bom-line-count');
+                var batchSummary = document.getElementById('bom-batch-summary');
 
-@section Scripts {
-    <script>
-        (function () {
-            var compsEl = document.getElementById('bom-components');
-            var linesEl = document.getElementById('bom-lines-data');
-            var tbody = document.getElementById('bom-lines');
-            var template = document.getElementById('bom-line-template');
-            var addBtn = document.getElementById('bom-add-line');
-            if (!compsEl || !linesEl || !tbody || !template) return;
+                if (!compsEl || !linesEl || !tbody || !template) return;
 
-            var components = JSON.parse(compsEl.textContent || '[]');
-            var initialLines = JSON.parse(linesEl.textContent || '[]');
+                var components = JSON.parse(compsEl.textContent || '[]');
+                var initialLines = JSON.parse(linesEl.textContent || '[]');
 
-            function compById(id) {
-                return components.filter(function (c) { return String(c.id) === String(id); })[0];
-            }
+                function typeBadge(type) {
+                    var label = String(type || '');
+                    var map = {
+                        'RawMaterial': 'text-bg-primary',
+                        'SemiFinished': 'text-bg-warning',
+                        'Packaging': 'text-bg-info',
+                        'Consumable': 'text-bg-secondary',
+                        'Finished': 'text-bg-dark',
+                        '0': 'text-bg-primary',
+                        '1': 'text-bg-warning',
+                        '2': 'text-bg-dark',
+                        '3': 'text-bg-info',
+                        '4': 'text-bg-secondary'
+                    };
+                    var names = {
+                        '0': 'Raw Material',
+                        '1': 'Semi-Finished',
+                        '2': 'Finished',
+                        '3': 'Packaging',
+                        '4': 'Consumable',
+                        'RawMaterial': 'Raw Material',
+                        'SemiFinished': 'Semi-Finished',
+                        'Packaging': 'Packaging',
+                        'Consumable': 'Consumable',
+                        'Finished': 'Finished'
+                    };
+                    var cls = map[label] || 'text-bg-secondary';
+                    var text = names[label] || label;
+                    return '<span class="badge ' + cls + '">' + text + '</span>';
+                }
 
-            function fillSelect(select, selectedId) {
-                select.innerHTML = '';
-                select.appendChild(new Option('Select component...', ''));
-                components.forEach(function (c) {
-                    var opt = new Option(c.code + ' — ' + c.name, c.id);
-                    if (String(c.id) === String(selectedId)) opt.selected = true;
-                    select.appendChild(opt);
-                });
-            }
+                function compById(id) {
+                    return components.filter(function (c) { return String(c.id) === String(id); })[0];
+                }
 
-            function reindex() {
-                Array.prototype.forEach.call(tbody.querySelectorAll('tr'), function (row, index) {
-                    row.querySelector('.bom-comp').name = 'Lines[' + index + '].ComponentItemId';
-                    row.querySelector('.bom-qty').name = 'Lines[' + index + '].QtyBase';
-                    row.querySelector('.bom-scrap').name = 'Lines[' + index + '].ScrapPercent';
-                    row.querySelector('.bom-remarks').name = 'Lines[' + index + '].Remarks';
-                });
-            }
+                function fillSelect(select, selectedId) {
+                    select.innerHTML = '';
+                    select.appendChild(new Option('Select component...', ''));
+                    components.forEach(function (c) {
+                        var opt = new Option(c.code + ' — ' + c.name, c.id);
+                        if (String(c.id) === String(selectedId)) opt.selected = true;
+                        select.appendChild(opt);
+                    });
+                }
 
-            function updateUom(row) {
-                var comp = compById(row.querySelector('.bom-comp').value);
-                row.querySelector('.bom-uom').textContent = comp ? comp.baseUom : '—';
-            }
+                function reindex() {
+                    var rows = tbody.querySelectorAll('tr');
+                    Array.prototype.forEach.call(rows, function (row, index) {
+                        row.querySelector('.bom-comp').name = 'Lines[' + index + '].ComponentItemId';
+                        row.querySelector('.bom-qty').name = 'Lines[' + index + '].QtyBase';
+                        row.querySelector('.bom-scrap').name = 'Lines[' + index + '].ScrapPercent';
+                        row.querySelector('.bom-remarks').name = 'Lines[' + index + '].Remarks';
+                    });
+                    if (countBadge) countBadge.textContent = String(rows.length);
+                }
 
-            function addRow(line) {
-                var row = template.content.cloneNode(true).querySelector('tr');
-                var select = row.querySelector('.bom-comp');
-                var qty = row.querySelector('.bom-qty');
-                var scrap = row.querySelector('.bom-scrap');
-                var remarks = row.querySelector('.bom-remarks');
-
-                fillSelect(select, line ? line.componentItemId : '');
-                qty.value = line ? line.qtyBase : '';
-                scrap.value = line && line.scrapPercent !== undefined ? line.scrapPercent : 0;
-                remarks.value = line && line.remarks ? line.remarks : '';
-
-                select.addEventListener('change', function () {
-                    updateUom(row);
-                });
-
-                row.querySelector('.bom-remove').addEventListener('click', function () {
-                    row.remove();
-                    if (!tbody.querySelector('tr')) {
-                        addRow(null);
-                        return;
+                function updateBatchHeader() {
+                    if (!finishedSelect || !outputUomSpan) return;
+                    var opt = finishedSelect.options[finishedSelect.selectedIndex];
+                    var uom = opt ? (opt.getAttribute('data-uom') || 'Unit') : 'Unit';
+                    outputUomSpan.textContent = uom;
+                    if (batchSummary && outputQtyInput) {
+                        var qty = parseFloat(outputQtyInput.value || '0') || 0;
+                        batchSummary.textContent = qty > 0
+                            ? 'Recipe per ' + qty.toLocaleString('en-US', { maximumFractionDigits: 4 }) + ' ' + uom
+                            : '';
                     }
+                }
+
+                function updateRowPreview(row) {
+                    var comp = compById(row.querySelector('.bom-comp').value);
+                    row.querySelector('.bom-uom').textContent = comp ? comp.baseUom : '—';
+                    row.querySelector('.bom-type').innerHTML = comp
+                        ? typeBadge(comp.itemType)
+                        : '<span class="text-body-secondary small">&mdash;</span>';
+
+                    var qty = parseFloat(row.querySelector('.bom-qty').value || '0');
+                    var scrap = parseFloat(row.querySelector('.bom-scrap').value || '0');
+                    var effCell = row.querySelector('.bom-effective');
+
+                    if (!isNaN(qty) && qty > 0) {
+                        var scrapVal = isNaN(scrap) ? 0 : Math.max(0, scrap);
+                        var eff = qty * (1 + scrapVal / 100);
+                        effCell.textContent = eff.toLocaleString('en-US', { maximumFractionDigits: 4 }) + (comp ? ' ' + comp.baseUom : '');
+                    } else {
+                        effCell.innerHTML = '&mdash;';
+                    }
+                }
+
+                function addRow(line) {
+                    var row = template.content.cloneNode(true).querySelector('tr');
+                    var select = row.querySelector('.bom-comp');
+                    var qty = row.querySelector('.bom-qty');
+                    var scrap = row.querySelector('.bom-scrap');
+                    var remarks = row.querySelector('.bom-remarks');
+
+                    fillSelect(select, line ? line.componentItemId : '');
+                    qty.value = line ? line.qtyBase : '';
+                    scrap.value = line && line.scrapPercent !== undefined ? line.scrapPercent : 0;
+                    remarks.value = line && line.remarks ? line.remarks : '';
+
+                    select.addEventListener('change', function () { updateRowPreview(row); });
+                    qty.addEventListener('input', function () { updateRowPreview(row); });
+                    scrap.addEventListener('input', function () { updateRowPreview(row); });
+
+                    row.querySelector('.bom-remove').addEventListener('click', function () {
+                        row.remove();
+                        if (!tbody.querySelector('tr')) {
+                            addRow(null);
+                            return;
+                        }
+                        reindex();
+                    });
+
+                    tbody.appendChild(row);
+                    updateRowPreview(row);
                     reindex();
-                });
+                }
 
-                tbody.appendChild(row);
-                updateUom(row);
-                reindex();
-            }
+                if (finishedSelect) finishedSelect.addEventListener('change', updateBatchHeader);
+                if (outputQtyInput) outputQtyInput.addEventListener('input', updateBatchHeader);
+                if (addBtn) addBtn.addEventListener('click', function () { addRow(null); });
 
-            if (addBtn) {
-                addBtn.addEventListener('click', function () { addRow(null); });
-            }
-
-            if (initialLines.length > 0) {
-                initialLines.forEach(addRow);
-            } else {
-                addRow(null);
-            }
-        })();
-    </script>
+                if (initialLines.length > 0) {
+                    initialLines.forEach(addRow);
+                } else {
+                    addRow(null);
+                }
+                updateBatchHeader();
+            })();
+        </script>
+    }
 }

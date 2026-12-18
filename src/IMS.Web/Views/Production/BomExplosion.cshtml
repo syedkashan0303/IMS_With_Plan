@@ -1,40 +1,102 @@
 @model BomExplosionViewModel
+@using IMS.Core.Enums
+@{
+    static string TypeBadgeClass(ItemType type) => type switch
+    {
+        ItemType.RawMaterial => "text-bg-primary",
+        ItemType.SemiFinished => "text-bg-warning",
+        ItemType.Packaging => "text-bg-info",
+        ItemType.Consumable => "text-bg-secondary",
+        _ => "text-bg-dark"
+    };
 
-<div class="card">
-    <div class="card-header d-flex align-items-center">
-        <h3 class="card-title mb-0"><i class="bi bi-bezier2 me-2"></i>Multi-level BOM explosion</h3>
-        <div class="ms-auto">
-            <a asp-action="Bom" class="btn btn-sm btn-outline-secondary">
+    static string TypeIcon(ItemType type) => type switch
+    {
+        ItemType.RawMaterial => "bi-layers",
+        ItemType.SemiFinished => "bi-gear-wide-connected",
+        ItemType.Packaging => "bi-box-seam",
+        ItemType.Consumable => "bi-droplet",
+        _ => "bi-circle"
+    };
+
+    static string TypeLabel(ItemType type) => type switch
+    {
+        ItemType.RawMaterial => "Raw Material",
+        ItemType.SemiFinished => "Semi-Finished",
+        ItemType.Finished => "Finished",
+        ItemType.Packaging => "Packaging",
+        ItemType.Consumable => "Consumable",
+        _ => type.ToString()
+    };
+}
+
+<div class="card ims-bom-hero shadow-sm mb-3">
+    <div class="card-body py-3">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="ims-kpi-icon bg-info-subtle text-info">
+                    <i class="bi bi-bezier2"></i>
+                </div>
+                <div>
+                    <h4 class="mb-0 fw-semibold">Multi-Level BOM Explosion</h4>
+                    <div class="text-body-secondary small">
+                        Enter any target production quantity to visualize the full component tree, scrap wastage, and raw material stock readiness.
+                    </div>
+                </div>
+            </div>
+            <a asp-action="Bom" class="btn btn-sm btn-outline-secondary ms-auto">
                 <i class="bi bi-arrow-left me-1"></i>Back to BOMs
             </a>
         </div>
-    </div>
-    <div class="card-body">
-        <form asp-action="BomExplosion" method="get" class="row g-3 align-items-end">
-            <div class="col-md-6">
-                <label class="form-label" for="finishedItemId">Finished / semi-finished item</label>
-                <select id="finishedItemId" name="finishedItemId" class="form-select">
-                    <option value="">Select item...</option>
-                    @foreach (var item in Model.FinishedItems)
-                    {
-                        <option value="@item.Id" selected="@(Model.FinishedItemId == item.Id ? "selected" : null)">
-                            @item.Code — @item.Name (@item.BaseUom)
-                        </option>
-                    }
-                </select>
+
+        @if (Model.FinishedItems.Count == 0)
+        {
+            <div class="alert alert-warning mb-0 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <span><i class="bi bi-exclamation-triangle me-2"></i>No active BOMs found yet. Create an active BOM first to explode requirements.</span>
+                <a asp-action="BomCreate" class="btn btn-sm btn-primary" ims-permission="Production.Manage">
+                    <i class="bi bi-plus-lg me-1"></i>New BOM
+                </a>
             </div>
-            <div class="col-md-3">
-                <label class="form-label" for="targetQtyBase">Target quantity (base UoM)</label>
-                <input id="targetQtyBase" name="targetQtyBase" type="number" min="0.0001" step="0.0001"
-                       value="@Model.TargetQtyBase.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)"
-                       class="form-control text-end" />
-            </div>
-            <div class="col-md-3">
-                <button type="submit" class="btn btn-primary w-100">
-                    <i class="bi bi-calculator me-1"></i>Calculate requirements
-                </button>
-            </div>
-        </form>
+        }
+        else
+        {
+            <form asp-action="BomExplosion" method="get" class="row g-3 align-items-end">
+                <div class="col-lg-5 col-md-6">
+                    <label class="form-label fw-semibold" for="finishedItemId">Product (with Active BOM)</label>
+                    <select id="finishedItemId" name="finishedItemId" class="form-select">
+                        <option value="">Select product...</option>
+                        @foreach (var item in Model.FinishedItems)
+                        {
+                            <option value="@item.Id" selected="@(Model.FinishedItemId == item.Id ? "selected" : null)">
+                                @item.Code — @item.Name (@item.BaseUom)
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-lg-4 col-md-3">
+                    <label class="form-label fw-semibold" for="targetQtyBase">Target Quantity (base UoM)</label>
+                    <input id="targetQtyBase" name="targetQtyBase" type="number" min="0.0001" step="0.0001"
+                           value="@Model.TargetQtyBase.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)"
+                           class="form-control text-end fw-semibold" />
+                    <div class="d-flex flex-wrap gap-1 mt-1">
+                        @foreach (var preset in new[] { 100m, 1000m, 10000m, 100000m })
+                        {
+                            <button type="button"
+                                    class="btn btn-outline-secondary ims-preset-btn bom-preset-qty"
+                                    data-qty="@preset.ToString("0", System.Globalization.CultureInfo.InvariantCulture)">
+                                @preset.ToString("#,##0")
+                            </button>
+                        }
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-3">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-calculator me-1"></i>Calculate Requirements
+                    </button>
+                    <div class="form-text text-center">Includes all sub-assemblies &amp; scrap %.</div>
+                </div>
+            </form>
+        }
     </div>
 </div>
 
@@ -42,73 +104,187 @@
 
 @if (Model.Result is { } r)
 {
-    <div class="card">
-        <div class="card-header">
-            <h3 class="card-title mb-0">
-                <i class="bi bi-diagram-3 me-2"></i>BOM tree — @r.FinishedItemCode (@r.TargetQtyBase.ToString("#,##0.####") @r.BaseUom via @r.RootBomCode v@r.RootBomVersion)
-            </h3>
+    var shortageCount = r.RawMaterials.Count(m => m.ShortageQtyBase > 0m);
+    var maxDepth = r.Tree.Count > 0 ? r.Tree.Max(n => n.Level) : 0;
+    var subAssemblies = r.Tree.Count(n => n.IsSubAssembly);
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-3 col-sm-6">
+            <div class="card ims-kpi-card h-100 mb-0">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="ims-kpi-icon bg-primary-subtle text-primary">
+                        <i class="bi bi-bullseye"></i>
+                    </div>
+                    <div>
+                        <div class="text-body-secondary small">Target Quantity</div>
+                        <div class="ims-kpi-value">@r.TargetQtyBase.ToString("#,##0.####")</div>
+                        <div class="ims-kpi-sub text-body-secondary">@r.BaseUom via @r.RootBomCode (v@r.RootBomVersion)</div>
+                    </div>
+                </div>
+            </div>
         </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-sm table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th scope="col" style="width: 80px;">Level</th>
-                            <th scope="col">Component</th>
-                            <th scope="col" style="width: 140px;">Type</th>
-                            <th scope="col" class="text-end" style="width: 140px;">Required (incl. scrap)</th>
-                            <th scope="col" class="text-end" style="width: 100px;">Scrap %</th>
-                            <th scope="col" style="width: 170px;">Sub-BOM</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var node in r.Tree)
-                        {
-                            <tr>
-                                <td><span class="badge text-bg-secondary">L@node.Level</span></td>
-                                <td style="padding-left: @((node.Level - 1) * 20 + 8)px;">
-                                    <span class="fw-semibold">@node.Code</span> — @node.Name
-                                </td>
-                                <td>@node.ItemType</td>
-                                <td class="text-end fw-semibold">@node.QtyRequiredBase.ToString("#,##0.####") @node.BaseUom</td>
-                                <td class="text-end">@node.ScrapPercent.ToString("#,##0.##")%</td>
-                                <td>@(node.IsSubAssembly ? $"{node.BomCode} (v{node.BomVersion})" : "Leaf material")</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
+        <div class="col-md-3 col-sm-6">
+            <div class="card ims-kpi-card h-100 mb-0">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="ims-kpi-icon bg-info-subtle text-info">
+                        <i class="bi bi-diagram-3"></i>
+                    </div>
+                    <div>
+                        <div class="text-body-secondary small">BOM Hierarchy</div>
+                        <div class="ims-kpi-value">@r.Tree.Count Nodes</div>
+                        <div class="ims-kpi-sub text-body-secondary">Max depth L@maxDepth · @subAssemblies sub-BOM(s)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card ims-kpi-card h-100 mb-0">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="ims-kpi-icon bg-secondary-subtle text-secondary">
+                        <i class="bi bi-boxes"></i>
+                    </div>
+                    <div>
+                        <div class="text-body-secondary small">Raw Materials</div>
+                        <div class="ims-kpi-value">@r.RawMaterials.Count</div>
+                        <div class="ims-kpi-sub text-body-secondary">Unique leaf materials</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card ims-kpi-card h-100 mb-0">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="ims-kpi-icon @(shortageCount > 0 ? "bg-danger-subtle text-danger" : "bg-success-subtle text-success")">
+                        <i class="bi @(shortageCount > 0 ? "bi-exclamation-octagon" : "bi-check2-all")"></i>
+                    </div>
+                    <div>
+                        <div class="text-body-secondary small">Stock Readiness</div>
+                        <div class="ims-kpi-value @(shortageCount > 0 ? "text-danger" : "text-success")">
+                            @(shortageCount > 0 ? $"{shortageCount} Short" : "Ready")
+                        </div>
+                        <div class="ims-kpi-sub text-body-secondary">
+                            @(shortageCount > 0 ? "Purchase or replenish before run" : "All materials in stock")
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
-    <div class="card">
-        <div class="card-header">
-            <h3 class="card-title mb-0"><i class="bi bi-boxes me-2"></i>Aggregated raw material requirements &amp; stock check</h3>
+    <div class="card shadow-sm mb-3">
+        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 ims-no-clearfix">
+            <h3 class="card-title mb-0">
+                <i class="bi bi-diagram-3 me-2"></i>Visual Component Tree — <strong>@r.FinishedItemCode</strong>
+            </h3>
+            <div class="d-flex flex-wrap gap-2 ms-auto">
+                <a asp-action="BomDetails" asp-route-id="@r.RootBomId" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-file-earmark-text me-1"></i>View @r.RootBomCode
+                </a>
+                <a asp-action="OrderCreate"
+                   asp-route-finishedItemId="@r.FinishedItemId"
+                   asp-route-plannedQtyBase="@r.TargetQtyBase"
+                   class="btn btn-sm btn-success"
+                   ims-permission="Production.Manage">
+                    <i class="bi bi-gear-wide-connected me-1"></i>Create Production Order
+                </a>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="d-flex align-items-center gap-2 p-2 rounded bg-body-tertiary border mb-2">
+                <span class="badge text-bg-dark">ROOT</span>
+                <i class="bi bi-box-seam-fill text-primary"></i>
+                <span class="fw-bold">@r.FinishedItemCode</span>
+                <span class="text-body-secondary">— @r.FinishedItemName</span>
+                <span class="ms-auto fw-bold text-primary">@r.TargetQtyBase.ToString("#,##0.####") @r.BaseUom</span>
+            </div>
+
+            @foreach (var node in r.Tree)
+            {
+                <div class="ims-bom-tree-node d-flex flex-wrap align-items-center justify-content-between gap-2"
+                     style="margin-left: @((node.Level - 1) * 28 + 12)px;">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="badge @(node.IsSubAssembly ? "text-bg-warning" : "text-bg-secondary")">L@node.Level</span>
+                        <i class="bi @TypeIcon(node.ItemType) text-body-secondary"></i>
+                        <span class="fw-semibold">@node.Code</span>
+                        <span class="text-body-secondary">— @node.Name</span>
+                        <span class="badge @TypeBadgeClass(node.ItemType)">@TypeLabel(node.ItemType)</span>
+                        @if (node.ScrapPercent > 0m)
+                        {
+                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle">+@node.ScrapPercent.ToString("#,##0.##")% scrap</span>
+                        }
+                    </div>
+                    <div class="d-flex align-items-center gap-3">
+                        @if (node.IsSubAssembly && node.BomId.HasValue)
+                        {
+                            <a asp-action="BomDetails" asp-route-id="@node.BomId.Value" class="badge text-bg-light border text-decoration-none">
+                                <i class="bi bi-link-45deg me-1"></i>@node.BomCode v@node.BomVersion
+                            </a>
+                        }
+                        <span class="fw-bold text-end" style="min-width: 120px;">
+                            @node.QtyRequiredBase.ToString("#,##0.####")
+                            <span class="fw-normal text-body-secondary small">@node.BaseUom</span>
+                        </span>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 ims-no-clearfix">
+            <h3 class="card-title mb-0"><i class="bi bi-boxes me-2"></i>Raw Material Requirements &amp; Stock Check</h3>
+            <span class="badge ms-auto @(shortageCount > 0 ? "text-bg-danger" : "text-bg-success")">
+                @(shortageCount > 0 ? $"{shortageCount} shortage(s)" : "100% covered")
+            </span>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-sm table-striped align-middle mb-0">
+                <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th scope="col" style="width: 150px;">Code</th>
+                            <th scope="col" style="width: 145px;">Code</th>
                             <th scope="col">Material</th>
-                            <th scope="col" class="text-center" style="width: 90px;">Base UoM</th>
-                            <th scope="col" class="text-end" style="width: 130px;">Total required</th>
-                            <th scope="col" class="text-end" style="width: 130px;">On hand (all)</th>
-                            <th scope="col" class="text-end" style="width: 130px;">Shortage</th>
+                            <th scope="col" style="width: 125px;">Type</th>
+                            <th scope="col" class="text-end" style="width: 135px;">Total Required</th>
+                            <th scope="col" class="text-end" style="width: 135px;">On Hand (All)</th>
+                            <th scope="col" style="width: 165px;">Stock Coverage</th>
+                            <th scope="col" class="text-end" style="width: 140px;">Status / Shortage</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var raw in r.RawMaterials)
                         {
+                            var coverage = raw.TotalRequiredQtyBase > 0m
+                                ? Math.Min(100m, decimal.Round((Math.Max(0m, raw.AvailableQtyBase) / raw.TotalRequiredQtyBase) * 100m, 1))
+                                : 100m;
+                            var barClass = raw.ShortageQtyBase <= 0m
+                                ? "bg-success"
+                                : coverage >= 50m ? "bg-warning" : "bg-danger";
                             <tr>
                                 <td class="fw-semibold">@raw.Code</td>
                                 <td>@raw.Name</td>
-                                <td class="text-center">@raw.BaseUom</td>
-                                <td class="text-end fw-semibold">@raw.TotalRequiredQtyBase.ToString("#,##0.####")</td>
-                                <td class="text-end">@raw.AvailableQtyBase.ToString("#,##0.####")</td>
-                                <td class="text-end @(raw.ShortageQtyBase > 0 ? "text-danger fw-bold" : "text-success")">
-                                    @(raw.ShortageQtyBase > 0 ? raw.ShortageQtyBase.ToString("#,##0.####") : "OK")
+                                <td><span class="badge @TypeBadgeClass(raw.ItemType)">@TypeLabel(raw.ItemType)</span></td>
+                                <td class="text-end fw-semibold">@raw.TotalRequiredQtyBase.ToString("#,##0.####") <span class="text-body-secondary small">@raw.BaseUom</span></td>
+                                <td class="text-end">@raw.AvailableQtyBase.ToString("#,##0.####") <span class="text-body-secondary small">@raw.BaseUom</span></td>
+                                <td>
+                                    <div class="progress ims-bom-progress" role="progressbar" aria-valuenow="@coverage" aria-valuemin="0" aria-valuemax="100">
+                                        <div class="progress-bar @barClass" style="width: @coverage.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                                    </div>
+                                    <div class="small text-body-secondary mt-1">@coverage.ToString("0.#")% available</div>
+                                </td>
+                                <td class="text-end">
+                                    @if (raw.ShortageQtyBase > 0m)
+                                    {
+                                        <span class="badge text-bg-danger">
+                                            Short: @raw.ShortageQtyBase.ToString("#,##0.####") @raw.BaseUom
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge text-bg-success">
+                                            <i class="bi bi-check-lg me-1"></i>In Stock
+                                        </span>
+                                    }
                                 </td>
                             </tr>
                         }
@@ -117,4 +293,20 @@
             </div>
         </div>
     </div>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var qtyInput = document.getElementById('targetQtyBase');
+            if (!qtyInput) return;
+
+            document.querySelectorAll('.bom-preset-qty').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    qtyInput.value = btn.getAttribute('data-qty') || '1000';
+                    qtyInput.focus();
+                });
+            });
+        })();
+    </script>
 }

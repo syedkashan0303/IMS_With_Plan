@@ -1,14 +1,56 @@
 @model BomDetailsViewModel
+@using IMS.Core.Enums
 @{
     var d = Model.Details;
+    var totalEffectiveScrap = d.Lines.Count > 0 ? d.Lines.Average(l => l.ScrapPercent) : 0m;
+    var subAssemblyCount = d.Lines.Count(l => l.ComponentType == ItemType.SemiFinished);
+
+    static string TypeBadgeClass(ItemType type) => type switch
+    {
+        ItemType.RawMaterial => "text-bg-primary",
+        ItemType.SemiFinished => "text-bg-warning",
+        ItemType.Packaging => "text-bg-info",
+        ItemType.Consumable => "text-bg-secondary",
+        _ => "text-bg-dark"
+    };
+
+    static string TypeLabel(ItemType type) => type switch
+    {
+        ItemType.RawMaterial => "Raw Material",
+        ItemType.SemiFinished => "Semi-Finished",
+        ItemType.Finished => "Finished",
+        ItemType.Packaging => "Packaging",
+        ItemType.Consumable => "Consumable",
+        _ => type.ToString()
+    };
 }
 
-<div class="card">
-    <div class="card-header d-flex flex-wrap align-items-center gap-2">
-        <h3 class="card-title mb-0"><i class="bi bi-diagram-3 me-2"></i>@d.BomCode (v@d.Version)</h3>
-        <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
-            <span class="badge text-bg-@(d.IsActive ? "success" : "secondary")">@(d.IsActive ? "Active" : "Inactive")</span>
-
+<div class="card ims-bom-hero shadow-sm mb-3">
+    <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3 py-3">
+        <div class="d-flex align-items-center gap-3">
+            <div class="ims-kpi-icon bg-primary-subtle text-primary">
+                <i class="bi bi-diagram-3-fill"></i>
+            </div>
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <h4 class="mb-0 fw-semibold">@d.BomCode</h4>
+                    <span class="badge text-bg-light border">v@d.Version</span>
+                    <span class="badge text-bg-@(d.IsActive ? "success" : "secondary")">
+                        <i class="bi @(d.IsActive ? "bi-check-circle" : "bi-pause-circle") me-1"></i>@(d.IsActive ? "Active" : "Inactive")
+                    </span>
+                    @if (d.IsUsedInProduction)
+                    {
+                        <span class="badge text-bg-warning">
+                            <i class="bi bi-lock-fill me-1"></i>Locked (Used)
+                        </span>
+                    }
+                </div>
+                <div class="text-body-secondary small mt-1">
+                    <strong>@d.FinishedItemCode</strong> — @d.FinishedItemName
+                </div>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center justify-content-end gap-2 ms-auto">
             @if (!d.IsUsedInProduction)
             {
                 <a asp-action="BomEdit" asp-route-id="@d.Id" class="btn btn-sm btn-outline-primary" ims-permission="Production.Manage">
@@ -33,51 +75,99 @@
                 </form>
             }
 
-            <a asp-action="BomExplosion" asp-route-finishedItemId="@d.FinishedItemId" asp-route-targetQtyBase="@d.OutputQtyBase"
+            <a asp-action="BomExplosion"
+               asp-route-finishedItemId="@d.FinishedItemId"
+               asp-route-targetQtyBase="@d.OutputQtyBase"
                class="btn btn-sm btn-outline-info">
                 <i class="bi bi-bezier2 me-1"></i>Explode
             </a>
 
+            <a asp-action="OrderCreate"
+               asp-route-finishedItemId="@d.FinishedItemId"
+               asp-route-plannedQtyBase="@d.OutputQtyBase"
+               class="btn btn-sm btn-success"
+               ims-permission="Production.Manage">
+                <i class="bi bi-gear-wide-connected me-1"></i>Produce
+            </a>
+
             <a asp-action="Bom" class="btn btn-sm btn-outline-secondary">
-                <i class="bi bi-arrow-left me-1"></i>Back to list
+                <i class="bi bi-arrow-left me-1"></i>Back
             </a>
         </div>
     </div>
-    <div class="card-body">
-        <dl class="row mb-0">
-            <dt class="col-sm-3">Finished item</dt>
-            <dd class="col-sm-9">@d.FinishedItemCode — @d.FinishedItemName</dd>
+</div>
 
-            <dt class="col-sm-3">Batch output qty</dt>
-            <dd class="col-sm-9">@d.OutputQtyBase.ToString("#,##0.####") @d.BaseUom</dd>
-
-            <dt class="col-sm-3">Effective from</dt>
-            <dd class="col-sm-9">@d.EffectiveFrom.ToString("dd MMM yyyy")</dd>
-
-            <dt class="col-sm-3">Used in production</dt>
-            <dd class="col-sm-9">@(d.IsUsedInProduction ? "Yes (recipe locked — create a new version to change)" : "No")</dd>
-
-            <dt class="col-sm-3">Notes</dt>
-            <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(d.Notes) ? "—" : d.Notes)</dd>
-        </dl>
+<div class="row g-3 mb-3">
+    <div class="col-md-3 col-sm-6">
+        <div class="ims-bom-stat">
+            <div class="text-body-secondary small mb-1"><i class="bi bi-box-seam me-1"></i>Batch Output</div>
+            <div class="fs-5 fw-bold">@d.OutputQtyBase.ToString("#,##0.####") <span class="fs-6 fw-normal text-body-secondary">@d.BaseUom</span></div>
+            <div class="small text-body-secondary">Recipe base quantity</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+        <div class="ims-bom-stat">
+            <div class="text-body-secondary small mb-1"><i class="bi bi-list-check me-1"></i>Components</div>
+            <div class="fs-5 fw-bold">@d.Lines.Count</div>
+            <div class="small text-body-secondary">
+                @(subAssemblyCount > 0 ? $"{subAssemblyCount} sub-assembly item(s)" : "Direct leaf materials")
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+        <div class="ims-bom-stat">
+            <div class="text-body-secondary small mb-1"><i class="bi bi-percent me-1"></i>Avg. Scrap %</div>
+            <div class="fs-5 fw-bold">@totalEffectiveScrap.ToString("#,##0.##")%</div>
+            <div class="small text-body-secondary">Expected process wastage</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+        <div class="ims-bom-stat">
+            <div class="text-body-secondary small mb-1"><i class="bi bi-calendar-event me-1"></i>Effective From</div>
+            <div class="fs-5 fw-bold">@d.EffectiveFrom.ToString("dd MMM yyyy")</div>
+            <div class="small text-body-secondary">
+                @(d.IsUsedInProduction ? "Locked — use New Version" : "Editable until used")
+            </div>
+        </div>
     </div>
 </div>
 
-<div class="card">
-    <div class="card-header">
-        <h3 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Components (for @d.OutputQtyBase.ToString("#,##0.####") @d.BaseUom)</h3>
+@if (!string.IsNullOrWhiteSpace(d.Notes))
+{
+    <div class="alert alert-light border d-flex align-items-start gap-2 mb-3">
+        <i class="bi bi-sticky text-primary mt-1"></i>
+        <div>
+            <div class="fw-semibold small">Recipe Notes</div>
+            <div class="small">@d.Notes</div>
+        </div>
+    </div>
+}
+
+<div class="card shadow-sm">
+    <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 ims-no-clearfix">
+        <h3 class="card-title mb-0">
+            <i class="bi bi-layers me-2"></i>Components for @d.OutputQtyBase.ToString("#,##0.####") @d.BaseUom
+        </h3>
+        <a asp-action="BomExplosion"
+           asp-route-finishedItemId="@d.FinishedItemId"
+           asp-route-targetQtyBase="@d.OutputQtyBase"
+           class="btn btn-sm btn-outline-primary ms-auto">
+            <i class="bi bi-calculator me-1"></i>Calculate for larger qty
+        </a>
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">
-            <table class="table table-sm table-striped align-middle mb-0">
+            <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th scope="col" style="width: 150px;">Code</th>
+                        <th scope="col" style="width: 145px;">Code</th>
                         <th scope="col">Component</th>
-                        <th scope="col" class="text-center" style="width: 90px;">Base UoM</th>
-                        <th scope="col" class="text-end" style="width: 120px;">Qty</th>
-                        <th scope="col" class="text-end" style="width: 100px;">Scrap %</th>
-                        <th scope="col" class="text-end" style="width: 140px;">Effective qty</th>
+                        <th scope="col" style="width: 135px;">Type</th>
+                        <th scope="col" class="text-center" style="width: 85px;">UoM</th>
+                        <th scope="col" class="text-end" style="width: 120px;">Batch Qty</th>
+                        <th scope="col" class="text-end" style="width: 95px;">Scrap %</th>
+                        <th scope="col" class="text-end" style="width: 135px;">Effective Qty</th>
+                        <th scope="col" class="text-end" style="width: 135px;">Per 1 @d.BaseUom</th>
                         <th scope="col">Remarks</th>
                     </tr>
                 </thead>
@@ -85,14 +175,26 @@
                     @foreach (var line in d.Lines)
                     {
                         var eff = decimal.Round(line.QtyBase * (1m + (line.ScrapPercent / 100m)), 4);
+                        var perUnit = d.OutputQtyBase > 0m ? decimal.Round(eff / d.OutputQtyBase, 6) : 0m;
                         <tr>
                             <td class="fw-semibold">@line.ComponentCode</td>
                             <td>@line.ComponentName</td>
+                            <td><span class="badge @TypeBadgeClass(line.ComponentType)">@TypeLabel(line.ComponentType)</span></td>
                             <td class="text-center">@line.BaseUom</td>
                             <td class="text-end">@line.QtyBase.ToString("#,##0.####")</td>
-                            <td class="text-end">@line.ScrapPercent.ToString("#,##0.##")%</td>
-                            <td class="text-end fw-semibold">@eff.ToString("#,##0.####")</td>
-                            <td>@(string.IsNullOrWhiteSpace(line.Remarks) ? "—" : line.Remarks)</td>
+                            <td class="text-end">
+                                @if (line.ScrapPercent > 0m)
+                                {
+                                    <span class="badge text-bg-warning">@line.ScrapPercent.ToString("#,##0.##")%</span>
+                                }
+                                else
+                                {
+                                    <span class="text-body-secondary">0%</span>
+                                }
+                            </td>
+                            <td class="text-end fw-bold text-primary">@eff.ToString("#,##0.####")</td>
+                            <td class="text-end text-body-secondary small">@perUnit.ToString("0.######") @line.BaseUom</td>
+                            <td class="small">@(string.IsNullOrWhiteSpace(line.Remarks) ? "—" : line.Remarks)</td>
                         </tr>
                     }
                 </tbody>

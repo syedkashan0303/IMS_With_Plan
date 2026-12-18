@@ -415,6 +415,78 @@ body.ims-busy {
     padding-left: 0.5rem;
 }
 
+/* BOM & BOM Explosion visual components (light/dark theme friendly) */
+.ims-bom-hero {
+    border: 1px solid var(--bs-border-color-translucent);
+    border-left: 4px solid var(--bs-primary);
+    background: var(--bs-body-bg);
+}
+
+.ims-bom-step-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.55rem;
+    height: 1.55rem;
+    border-radius: 50%;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: var(--bs-primary);
+    color: #fff;
+    flex-shrink: 0;
+}
+
+.ims-bom-stat {
+    border: 1px solid var(--bs-border-color-translucent);
+    background: var(--bs-tertiary-bg);
+    border-radius: 0.6rem;
+    padding: 0.85rem 1rem;
+    height: 100%;
+}
+
+.ims-bom-tree-node {
+    position: relative;
+    border-left: 2px solid var(--bs-border-color);
+    margin-left: 0.5rem;
+    padding-left: 1rem;
+    padding-top: 0.65rem;
+    padding-bottom: 0.65rem;
+    transition: background-color 0.15s ease;
+}
+
+.ims-bom-tree-node:hover {
+    background-color: var(--bs-tertiary-bg);
+}
+
+.ims-bom-tree-node::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 1.5rem;
+    width: 0.75rem;
+    height: 2px;
+    background: var(--bs-border-color);
+}
+
+/* AdminLTE adds ::after clearfix pseudo-elements to .card-header/.card-body/.card-footer,
+   which act as a phantom trailing flex item and push right-aligned buttons toward the center. */
+.ims-no-clearfix::after,
+.ims-bom-hero > .card-body::after {
+    display: none !important;
+    content: none !important;
+}
+
+.ims-bom-progress {
+    height: 0.45rem;
+    min-width: 110px;
+}
+
+.ims-preset-btn {
+    border-radius: 999px;
+    font-size: 0.78rem;
+    padding: 0.2rem 0.65rem;
+}
+
 @keyframes ims-skeleton-shimmer {
     0% {
         background-position: 200% 0;

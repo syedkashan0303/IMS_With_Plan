@@ -26,6 +26,11 @@ public sealed record BomItemOption(
     ItemType ItemType,
     string BaseUom);
 
+public sealed record BomSummary(
+    int ActiveBoms,
+    int TotalVersions,
+    int ItemsWithoutBom);
+
 public sealed record BomListRow(
     int Id,
     string BomCode,
@@ -153,6 +158,14 @@ public interface IBomService
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<BomItemOption>> GetFinishedItemOptionsAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<BomItemOption>> GetAvailableFinishedItemOptionsAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<BomItemOption>> GetItemsWithActiveBomOptionsAsync(CancellationToken cancellationToken = default);
+
+    Task<bool> HasAnyBomAsync(int finishedItemId, CancellationToken cancellationToken = default);
+
+    Task<BomSummary> GetSummaryAsync(CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<BomItemOption>> GetComponentItemOptionsAsync(CancellationToken cancellationToken = default);
 }
@@ -659,6 +672,67 @@ public class BomService : IBomService
                 i.ItemType,
                 i.BaseUom != null ? i.BaseUom.Name : string.Empty))
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<BomItemOption>> GetAvailableFinishedItemOptionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Items
+            .AsNoTracking()
+            .Where(i => i.IsActive
+                        && (i.ItemType == ItemType.Finished || i.ItemType == ItemType.SemiFinished)
+                        && !_dbContext.BillOfMaterials.Any(b => b.FinishedItemId == i.Id))
+            .OrderBy(i => i.Code)
+            .Select(i => new BomItemOption(
+                i.Id,
+                i.Code,
+                i.Name,
+                i.ItemType,
+                i.BaseUom != null ? i.BaseUom.Name : string.Empty))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<BomItemOption>> GetItemsWithActiveBomOptionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Items
+            .AsNoTracking()
+            .Where(i => i.IsActive
+                        && (i.ItemType == ItemType.Finished || i.ItemType == ItemType.SemiFinished)
+                        && _dbContext.BillOfMaterials.Any(b => b.FinishedItemId == i.Id && b.IsActive))
+            .OrderBy(i => i.Code)
+            .Select(i => new BomItemOption(
+                i.Id,
+                i.Code,
+                i.Name,
+                i.ItemType,
+                i.BaseUom != null ? i.BaseUom.Name : string.Empty))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<bool> HasAnyBomAsync(int finishedItemId, CancellationToken cancellationToken = default) =>
+        await _dbContext.BillOfMaterials
+            .AsNoTracking()
+            .AnyAsync(b => b.FinishedItemId == finishedItemId, cancellationToken);
+
+    public async Task<BomSummary> GetSummaryAsync(CancellationToken cancellationToken = default)
+    {
+        var activeBoms = await _dbContext.BillOfMaterials
+            .AsNoTracking()
+            .CountAsync(b => b.IsActive, cancellationToken);
+
+        var totalVersions = await _dbContext.BillOfMaterials
+            .AsNoTracking()
+            .CountAsync(cancellationToken);
+
+        var itemsWithoutBom = await _dbContext.Items
+            .AsNoTracking()
+            .CountAsync(i => i.IsActive
+                             && (i.ItemType == ItemType.Finished || i.ItemType == ItemType.SemiFinished)
+                             && !_dbContext.BillOfMaterials.Any(b => b.FinishedItemId == i.Id),
+                cancellationToken);
+
+        return new BomSummary(activeBoms, totalVersions, itemsWithoutBom);
     }
 
     public async Task<IReadOnlyList<BomItemOption>> GetComponentItemOptionsAsync(
