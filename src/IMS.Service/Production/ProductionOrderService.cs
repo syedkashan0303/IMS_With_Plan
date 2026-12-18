@@ -126,7 +126,11 @@ public interface IProductionOrderService
         string? remarks = null,
         CancellationToken cancellationToken = default);
 
-    Task ReleaseAsync(int id, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Moves a planned production order to InProgress after verifying that the source warehouse
+    /// has enough stock for every required BOM component.
+    /// </summary>
+    Task StartAsync(int id, CancellationToken cancellationToken = default);
 
     Task IssueMaterialAsync(
         int id,
@@ -152,8 +156,6 @@ public interface IProductionOrderService
         string? remarks = null,
         CancellationToken cancellationToken = default);
 
-    Task CancelAsync(int id, CancellationToken cancellationToken = default);
-
     Task<ProductionOrderDetails?> GetAsync(int id, CancellationToken cancellationToken = default);
 
     Task<IPagedList<ProductionOrderListRow>> SearchAsync(
@@ -162,10 +164,10 @@ public interface IProductionOrderService
 }
 
 /// <summary>
-/// Production orders (plan §8.6): Planned → Released → InProgress → Completed (or Cancelled before
-/// any material is issued). Material issues and returns move stock out of/into the source warehouse
-/// via <see cref="IStockService"/>; completion absorbs scrap cost into the good unit cost and posts
-/// finished output to the output warehouse.
+/// Production orders (simplified 3-state workflow): Planned → InProgress → Completed.
+/// Moving from Planned to InProgress verifies BOM raw material stock in the source warehouse.
+/// Material issues and returns move stock via <see cref="IStockService"/>; completion absorbs
+/// scrap cost into the good unit cost and posts finished output to the output warehouse.
 /// </summary>
 public class ProductionOrderService : IProductionOrderService
 {
@@ -325,9 +327,10 @@ public class ProductionOrderService : IProductionOrderService
         }
     }
 
-    public async Task ReleaseAsync(int id, CancellationToken cancellationToken = default)
+    public async Task StartAsync(int id, CancellationToken cancellationToken = default)
     {
         var order = await _dbContext.ProductionOrders
+            .Include(p => p.Materials)
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
 
         if (order is null)
@@ -337,10 +340,55 @@ public class ProductionOrderService : IProductionOrderService
 
         if (order.Status != ProductionOrderStatus.Planned)
         {
-            throw new BusinessException("Only a planned production order can be released.");
+            throw new BusinessException("Only a planned production order can be moved to In Progress.");
         }
 
-        order.Status = ProductionOrderStatus.Released;
+        var compIds = order.Materials.Select(m => m.ItemId).Distinct().ToArray();
+
+        var stockByItem = await _dbContext.StockBalances
+            .AsNoTracking()
+            .Where(b => b.WarehouseId == order.SourceWarehouseId && compIds.Contains(b.ItemId))
+            .ToDictionaryAsync(b => b.ItemId, b => b.QtyOnHand, cancellationToken);
+
+        var items = await _dbContext.Items
+            .AsNoTracking()
+            .Where(i => compIds.Contains(i.Id))
+            .Select(i => new
+            {
+                i.Id,
+                i.Code,
+                BaseUom = i.BaseUom != null ? i.BaseUom.Name : string.Empty
+            })
+            .ToDictionaryAsync(i => i.Id, cancellationToken);
+
+        var shortages = new List<string>();
+        foreach (var material in order.Materials.OrderBy(m => m.Id))
+        {
+            var netIssued = Math.Max(0m, material.IssuedQtyBase - material.ReturnedQtyBase);
+            var remainingReq = Math.Max(0m, material.RequiredQtyBase - netIssued);
+            var available = Math.Max(0m, stockByItem.GetValueOrDefault(material.ItemId));
+            var shortage = decimal.Round(Math.Max(0m, remainingReq - available), 4);
+
+            if (shortage > 0m)
+            {
+                items.TryGetValue(material.ItemId, out var item);
+                var code = item?.Code ?? material.ItemId.ToString();
+                var uom = item?.BaseUom ?? string.Empty;
+                var suffix = string.IsNullOrEmpty(uom) ? string.Empty : $" {uom}";
+                shortages.Add(
+                    $"{code} (need {remainingReq:0.####}{suffix}, available {available:0.####}{suffix}, short {shortage:0.####}{suffix})");
+            }
+        }
+
+        if (shortages.Count > 0)
+        {
+            throw new BusinessException(
+                "Insufficient BOM raw material stock in the source warehouse to start production: "
+                + string.Join("; ", shortages)
+                + ". Replenish stock first.");
+        }
+
+        order.Status = ProductionOrderStatus.InProgress;
         order.ReleasedAtUtc = DateTime.UtcNow;
 
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -388,10 +436,10 @@ public class ProductionOrderService : IProductionOrderService
                 throw new BusinessException("The production order was not found.");
             }
 
-            if (order.Status is not (ProductionOrderStatus.Released or ProductionOrderStatus.InProgress))
+            if (order.Status != ProductionOrderStatus.InProgress)
             {
                 throw new BusinessException(
-                    "Material can only be issued to a released or in-progress production order.");
+                    "Material can only be issued to an in-progress production order. Start production first.");
             }
 
             var materialsByItem = order.Materials.ToDictionary(m => m.ItemId);
@@ -685,33 +733,6 @@ public class ProductionOrderService : IProductionOrderService
             await transaction.RollbackAsync(cancellationToken);
             throw;
         }
-    }
-
-    public async Task CancelAsync(int id, CancellationToken cancellationToken = default)
-    {
-        var order = await _dbContext.ProductionOrders
-            .Include(p => p.Materials)
-            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
-
-        if (order is null)
-        {
-            throw new BusinessException("The production order was not found.");
-        }
-
-        if (order.Status is not (ProductionOrderStatus.Planned or ProductionOrderStatus.Released))
-        {
-            throw new BusinessException("Only a planned or released production order can be cancelled.");
-        }
-
-        if (order.Materials.Any(m => m.IssuedQtyBase > 0m))
-        {
-            throw new BusinessException(
-                "This production order already has material issued and cannot be cancelled.");
-        }
-
-        order.Status = ProductionOrderStatus.Cancelled;
-
-        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<ProductionOrderDetails?> GetAsync(int id, CancellationToken cancellationToken = default)

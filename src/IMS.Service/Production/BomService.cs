@@ -285,7 +285,7 @@ public class BomService : IBomService
         }
 
         var isUsed = await _dbContext.ProductionOrders
-            .AnyAsync(p => p.BomId == id && p.Status != ProductionOrderStatus.Cancelled, cancellationToken);
+            .AnyAsync(p => p.BomId == id, cancellationToken);
 
         if (isUsed)
         {
@@ -786,7 +786,7 @@ public class BomService : IBomService
             .ToDictionaryAsync(i => i.Id, cancellationToken);
 
         var isUsed = await _dbContext.ProductionOrders
-            .AnyAsync(p => p.BomId == header.Id && p.Status != ProductionOrderStatus.Cancelled, cancellationToken);
+            .AnyAsync(p => p.BomId == header.Id, cancellationToken);
 
         var lines = lineData
             .Select(l =>

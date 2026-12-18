@@ -64,10 +64,8 @@ public static class EnumDisplayNames
     public static string DisplayName(this ProductionOrderStatus status) => status switch
     {
         ProductionOrderStatus.Planned => "Planned",
-        ProductionOrderStatus.Released => "Released",
         ProductionOrderStatus.InProgress => "In progress",
         ProductionOrderStatus.Completed => "Completed",
-        ProductionOrderStatus.Cancelled => "Cancelled",
         _ => status.ToString()
     };
 

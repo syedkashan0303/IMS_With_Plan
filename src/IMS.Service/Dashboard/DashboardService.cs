@@ -553,10 +553,7 @@ public class DashboardService : IDashboardService
 
         var activeOrdersCount = await _dbContext.ProductionOrders
             .AsNoTracking()
-            .CountAsync(
-                p => p.Status == ProductionOrderStatus.Released
-                     || p.Status == ProductionOrderStatus.InProgress,
-                cancellationToken);
+            .CountAsync(p => p.Status == ProductionOrderStatus.InProgress, cancellationToken);
 
         var lookup = monthlyProduction.ToDictionary(x => (x.Year, x.Month));
 

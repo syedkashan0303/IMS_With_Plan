@@ -25,14 +25,20 @@ An Inventory Management System (IMS) for a button manufacturing company. The com
 - **Master Data:** Units of Measure (UoM), hierarchical Item Categories, Warehouses (`RawMaterialStore`, `WIP`, `FinishedGoods`, `Scrap`), Items with per-item UoM conversion factors, Suppliers, Customers, and Excel bulk import (ClosedXML).
 - **Inventory Core:** Append-only `StockMovements`, `StockBalances` with Weighted Average Cost (WAC) and optimistic concurrency (`Version`), Opening Stock, Stock Adjustments, Stock Transfers, Stock on Hand, Stock Ledger, Low Stock alerts, Finished/Raw Material separation.
 - **Purchasing:** Purchase Orders (draft, approve, partial/full receive, close, cancel, print), Goods Receipt Notes (GRN) with over-receipt tolerance and freight/expense landed-cost distribution, Expense Types, PO Payments, Supplier Payments & Ledger, dual/foreign currency support.
-- **Production:** Versioned BOMs (single active BOM per finished item, immutable once used, recursive multi-level BOM explosion with scrap % and cycle detection), Production Orders (release, material issue/return, completion with scrap-absorbed unit cost, yield/variance).
-- **Sales:** Sales Orders (credit limit & FG shortfall checks, foreign currency support, direct Produce shortcut), Deliveries (`CostAtSale` capture), 1-click Invoices, Customer Payments & Ledger.
+- **Production:** Versioned BOMs (single active BOM per finished item, immutable once used, unique-product filter on BOM create, recursive multi-level BOM explosion with scrap % and cycle detection, visual BOM & Explosion UI), Production Orders (simplified 3-state workflow: `Planned` → `InProgress` with BOM raw material stock validation in source warehouse → `Completed` with scrap-absorbed unit cost, yield/variance).
+- **Sales:** Sales Orders (credit limit & FG shortfall checks, foreign currency support, readonly creation `OrderDate`, live UoM-based price auto-recalculation, direct Produce shortcut), Deliveries (`CostAtSale` capture), 1-click Invoices, parent-invoice / child-payment partial installments (with note & optional `NextPaymentDate` follow-up) directly on `InvoiceDetails`, Customer Payments & Ledger.
 - **Dashboard:** Dynamic interactive dashboard with async widgets, KPIs, and Chart.js visualizations.
 - **Remaining Planned Scope (not yet implemented):**
   - Purchase & Sales Returns (standalone return documents/UI).
   - 11 Core Reports (`/Reports`, `/Reports/Profit`) with Excel (ClosedXML) & PDF (QuestPDF) exports.
   - Admin Settings UI (`/Admin/Settings`) and Stock Consistency Check tool.
   - Production deployment (Docker/IIS HTTPS), automated backup/restore verification, and UAT.
+
+### Current Status Snapshot (2026-12-19)
+- **Build & Tests:** Solution builds cleanly (0 errors); **134/134** automated tests passing across **18** test files (`IMSDB_Tests`).
+- **Database:** **15** EF Core migrations in `src/IMS.Service/Data/Migrations`, all applied through `20261218190927_AddCustomerPaymentNextPaymentDate`. *(Note: `ProductionOrders.Status` is stored as string; if any legacy dev DB row still has `Released` or `Cancelled`, migrate it to `Planned` before viewing.)*
+- **UI & Shell:** Sidebar includes a single desktop hamburger toggle (`sidebar-mini sidebar-without-hover`), 2-second delayed hover-open (`site.js` line 1205), `localStorage` persistence, and per-view Bootstrap Icons (`MenuService.cs`).
+- **Next Up (for next session):** Choose from **Reports & Exports (`/Reports`)**, **Admin Settings UI (`/Admin/Settings`) & Stock Consistency Check**, or **Purchase/Sales Returns**.
 
 ### Out of Scope
 - Full double-entry accounting (General Ledger, journal entries, trial balance). Receivables/Payables are tracked at sub-ledger level only.
@@ -123,19 +129,19 @@ An Inventory Management System (IMS) for a button manufacturing company. The com
 - **Dependencies:** `StockService`, `Masters` (Suppliers, Items, Warehouses), `DocumentSequenceService`.
 
 ### 6. Production (BOM & Manufacturing)
-- **Purpose:** Manage versioned Bills of Materials, multi-level BOM explosion with scrap % and cycle detection, and Production Orders (material issue/return, completion with scrap-absorbed unit cost).
+- **Purpose:** Manage versioned Bills of Materials (with unique-product filtering on create), multi-level BOM explosion with visual component tree, scrap %, cycle detection, and stock coverage bars, and Production Orders (`Planned` → `InProgress` with BOM raw material stock check → `Completed` with material issue/return and scrap-absorbed unit cost).
 - **Key files:**
   - Entities: `src/IMS.Core/Domain/Production/{BillOfMaterials,BomLine,ProductionOrder,ProductionOrderMaterial}.cs`
   - Services: `src/IMS.Service/Production/{Bom,ProductionOrder}Service.cs`
-  - Web: `src/IMS.Web/Controllers/ProductionController.cs`
+  - Web: `src/IMS.Web/Controllers/ProductionController.cs`, `src/IMS.Web/Views/Production/{Bom,BomForm,BomDetails,BomExplosion,OrderDetails}.cshtml`
 - **Dependencies:** `StockService`, `Masters` (Items, Warehouses), `DocumentSequenceService`.
 
 ### 7. Sales (Order-to-Cash)
-- **Purpose:** Manage Sales Orders (credit limit & FG shortfall checks, foreign currency), Deliveries (`CostAtSale` capture), 1-click Invoices, Customer Payments, and Customer Ledger.
+- **Purpose:** Manage Sales Orders (credit limit & FG shortfall checks, foreign currency, locked `OrderDate`, UoM auto-pricing), Deliveries (`CostAtSale` capture), 1-click Invoices, parent-invoice / child-payment partial installments (with note & optional `NextPaymentDate`), Customer Payments, and Customer Ledger.
 - **Key files:**
   - Entities: `src/IMS.Core/Domain/Sales/{SalesOrder,SalesOrderLine,Delivery,DeliveryLine,Invoice,InvoiceLine,CustomerPayment,CustomerPaymentAllocation}.cs`
   - Services: `src/IMS.Service/Sales/{SalesOrder,Delivery,Invoice,CustomerPayment}Service.cs`
-  - Web: `src/IMS.Web/Controllers/SalesController.cs`
+  - Web: `src/IMS.Web/Controllers/SalesController.cs`, `src/IMS.Web/Views/Sales/{OrderForm,InvoiceDetails,PaymentCreate,PaymentDetails}.cshtml`
 - **Dependencies:** `StockService`, `Masters` (Customers, Items, Warehouses), `Production` (shortfall produce shortcut), `DocumentSequenceService`.
 
 ### 8. Dashboard & Reports
@@ -150,7 +156,7 @@ An Inventory Management System (IMS) for a button manufacturing company. The com
 ## Conventions and Rules
 
 - **Build settings:** `Directory.Build.props` sets `net8.0`, `Nullable=enable`, `ImplicitUsings=enable`, `AnalysisLevel=latest`, `TreatWarningsAsErrors=false`.
-- **EF Core mappings:** Plain entity classes in `IMS.Core` without data-annotation EF attributes; all table/column/relationship configs live in `IEntityTypeConfiguration<T>` classes under `src/IMS.Service/Data/Configuration/`.
+- **EF Core mappings:** Plain entity classes in `IMS.Core` without data-annotation EF attributes; all table/column/relationship configs live in `IEntityTypeConfiguration<T>` classes under `src/IMS.Service/Data/Configurations/`.
 - **Service boundaries:** Services return DTO records; Razor views do not receive EF entities directly.
 - **Precision:** Quantities `decimal(18,4)`, unit costs/rates `decimal(18,4)`, money totals `decimal(18,2)`.
 - **Security:** Global `AutoValidateAntiforgeryTokenAttribute`, HTTP-only `SameSite=Lax` auth cookies (8h sliding), Data Protection keys persisted to `App_Data/keys`.
@@ -160,6 +166,7 @@ An Inventory Management System (IMS) for a button manufacturing company. The com
 
 ## Change Log
 
+- **2026-12-19:** Simplified `ProductionOrderStatus` from 5 states to 3 (`Planned` → `InProgress` → `Completed`, removing `Released` and `Cancelled`). Added `StartAsync` in `ProductionOrderService.cs` that validates full BOM raw material availability in the source warehouse before moving `Planned → InProgress`, replaced `OrderRelease`/`OrderCancel` with `OrderStart` in `ProductionController.cs`, added a 3-step progress bar + **Start Production (In Progress)** button in `OrderDetails.cshtml`, updated `BomService.cs`, `DashboardService.cs`, `site.js`, and `ProductionTests.cs` (134/134 tests passing).
 - **2026-12-19:** Fixed right-corner button alignment across `Bom.cshtml`, `BomDetails.cshtml`, `BomForm.cshtml`, and `BomExplosion.cshtml` by removing AdminLTE's trailing `::after` clearfix pseudo-element on flex `.card-header`/`.card-body`/`.card-footer` containers (`.ims-no-clearfix` and `.ims-bom-hero > .card-body::after` in `site.css`, plus `ms-auto` on button groups).
 - **2026-12-19:** Redesigned BOM & BOM Explosion views (`Bom.cshtml`, `BomDetails.cshtml`, `BomForm.cshtml`, `BomExplosion.cshtml`, `site.css`) with KPI cards, visual component tree connectors, stock coverage progress bars, preset qty buttons, and live effective qty calculation; filtered `/Production/BomCreate` dropdown (plus server-side check) to exclude products that already have a BOM, and `/Production/BomExplosion` to show only products with active BOMs (`BomService.cs`, `ProductionController.cs`, `ProductionViewModels.cs`, `ProductionTests.cs`).
 - **2026-12-19:** Added parent-invoice / child-payment partial installment workflow for Sales (`CustomerPayment.NextPaymentDate` + migration `20261218190927_AddCustomerPaymentNextPaymentDate`, `CustomerPaymentService` validation & details, `InvoiceService` installment history & latest `NextPaymentDate`, inline partial/full payment form + note + history table on `InvoiceDetails.cshtml`, `PaymentCreate.cshtml` & `PaymentDetails.cshtml` updates, `SalesController.InvoiceAddPayment` / `InvoiceCancelPayment`, `MenuService` active prefix, and `CustomerPaymentTests`). Tests: 133/133 passing.

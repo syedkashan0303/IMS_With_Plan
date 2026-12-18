@@ -256,7 +256,6 @@
                 PartiallyPaid: 'info',
                 Pending: 'warning',
                 Planned: 'secondary',
-                Released: 'primary',
                 InProgress: 'warning',
                 'In progress': 'warning',
                 Completed: 'success'

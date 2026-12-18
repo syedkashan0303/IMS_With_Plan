@@ -196,7 +196,13 @@ public class ProductionTests
         await Assert.ThrowsAsync<BusinessException>(() => bomService.UpdateAsync(
             bom.Id, 1000m, DateTime.Today, true, null, new[] { new BomLineInput(resin.Id, 12m, 0m) }));
 
-        await prodService.ReleaseAsync(created.Id);
+        // Material cannot be issued before starting the order (Planned -> InProgress).
+        await Assert.ThrowsAsync<BusinessException>(() => prodService.IssueMaterialAsync(
+            created.Id,
+            new DateTime(2034, 5, 2),
+            new[] { new ProductionMaterialIssueInput(resin.Id, 10m) }));
+
+        await prodService.StartAsync(created.Id);
 
         // Excess issue (> 110% of 20 = 22) without remarks is rejected
         await Assert.ThrowsAsync<BusinessException>(() => prodService.IssueMaterialAsync(
@@ -214,9 +220,6 @@ public class ProductionTests
                 new ProductionMaterialIssueInput(dye.Id, 2m)
             },
             remarks: "Extra resin for mould purge");
-
-        // Cannot cancel after material has been issued
-        await Assert.ThrowsAsync<BusinessException>(() => prodService.CancelAsync(created.Id));
 
         // Return 3 kg unused resin -> net resin = 22 kg * 200 = 4,400; net material cost = 4,400 + 1,000 = 5,400
         await prodService.ReturnMaterialAsync(
@@ -264,7 +267,7 @@ public class ProductionTests
     }
 
     [Fact]
-    public async Task Planned_or_released_order_can_be_cancelled_before_material_issue()
+    public async Task Start_order_checks_bom_material_availability_and_blocks_shortage()
     {
         using var db = _database.CreateContext();
         var rawStore = await StockTestData.CreateWarehouseAsync(db);
@@ -272,9 +275,11 @@ public class ProductionTests
         var resin = await StockTestData.CreateItemAsync(db, itemType: ItemType.RawMaterial);
         var button = await StockTestData.CreateItemAsync(db, itemType: ItemType.Finished);
 
+        var stock = CreateStockService(db);
         var bomService = CreateBomService(db);
         var prodService = CreateProductionService(db);
 
+        // BOM for 1000 Pcs needs 10 kg resin. Order for 500 Pcs needs 5 kg resin.
         await bomService.CreateAsync(
             button.Id,
             1000m,
@@ -286,11 +291,45 @@ public class ProductionTests
         var order = await prodService.CreateAsync(
             button.Id, 500m, DateTime.Today, rawStore.Id, fgStore.Id, null, null);
 
-        await prodService.ReleaseAsync(order.Id);
-        await prodService.CancelAsync(order.Id);
+        // Only 2 kg resin on hand (short by 3 kg) -> StartAsync must fail and keep status Planned.
+        await stock.PostAsync(new StockPostingRequest
+        {
+            ItemId = resin.Id,
+            WarehouseId = rawStore.Id,
+            Type = MovementType.OpeningStock,
+            QtyBase = 2m,
+            UnitCost = 100m,
+            Date = DateTime.Today,
+            ReferenceType = "OPEN",
+            ReferenceId = 1,
+            ReferenceNo = "OPEN-PARTIAL"
+        });
+        await db.SaveChangesAsync();
 
-        var cancelled = await prodService.GetAsync(order.Id);
-        Assert.Equal(ProductionOrderStatus.Cancelled, cancelled!.Status);
+        var ex = await Assert.ThrowsAsync<BusinessException>(() => prodService.StartAsync(order.Id));
+        Assert.Contains(resin.Code, ex.Message);
+        Assert.Equal(ProductionOrderStatus.Planned, (await prodService.GetAsync(order.Id))!.Status);
+
+        // Add remaining 3 kg (total 5 kg available) -> StartAsync succeeds and moves to InProgress.
+        await stock.PostAsync(new StockPostingRequest
+        {
+            ItemId = resin.Id,
+            WarehouseId = rawStore.Id,
+            Type = MovementType.AdjustmentIn,
+            QtyBase = 3m,
+            UnitCost = 100m,
+            Date = DateTime.Today,
+            ReferenceType = "ADJ",
+            ReferenceId = 1,
+            ReferenceNo = "ADJ-REPLENISH"
+        });
+        await db.SaveChangesAsync();
+
+        await prodService.StartAsync(order.Id);
+
+        var started = await prodService.GetAsync(order.Id);
+        Assert.Equal(ProductionOrderStatus.InProgress, started!.Status);
+        Assert.NotNull(started.ReleasedAtUtc);
     }
 
     [Fact]

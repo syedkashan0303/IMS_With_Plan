@@ -2,63 +2,67 @@
 @{
     var d = Model.Details;
     var isPlanned = d.Status == ProductionOrderStatus.Planned;
-    var canIssue = d.Status is ProductionOrderStatus.Released or ProductionOrderStatus.InProgress;
-    var canReturnOrComplete = d.Status == ProductionOrderStatus.InProgress;
-    var canCancel = d.Status is ProductionOrderStatus.Planned or ProductionOrderStatus.Released
-                    && d.Materials.All(m => m.IssuedQtyBase <= 0m);
+    var isInProgress = d.Status == ProductionOrderStatus.InProgress;
+    var isCompleted = d.Status == ProductionOrderStatus.Completed;
 
     var statusVariant = d.Status switch
     {
         ProductionOrderStatus.Planned => "secondary",
-        ProductionOrderStatus.Released => "primary",
         ProductionOrderStatus.InProgress => "warning",
         ProductionOrderStatus.Completed => "success",
-        ProductionOrderStatus.Cancelled => "danger",
         _ => "secondary"
     };
 }
 
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+            <div class="d-flex align-items-center gap-2 @(isPlanned ? "fw-bold text-primary" : "text-success")">
+                <span class="badge rounded-pill @(isPlanned ? "text-bg-primary" : "text-bg-success")">1</span>
+                <span>Planned</span>
+            </div>
+            <i class="bi bi-arrow-right text-body-secondary"></i>
+            <div class="d-flex align-items-center gap-2 @(isInProgress ? "fw-bold text-warning" : isCompleted ? "text-success" : "text-body-secondary")">
+                <span class="badge rounded-pill @(isInProgress ? "text-bg-warning" : isCompleted ? "text-bg-success" : "text-bg-secondary")">2</span>
+                <span>In Progress</span>
+            </div>
+            <i class="bi bi-arrow-right text-body-secondary"></i>
+            <div class="d-flex align-items-center gap-2 @(isCompleted ? "fw-bold text-success" : "text-body-secondary")">
+                <span class="badge rounded-pill @(isCompleted ? "text-bg-success" : "text-bg-secondary")">3</span>
+                <span>Completed</span>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="card">
-    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+    <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 ims-no-clearfix">
         <h3 class="card-title mb-0"><i class="bi bi-gear-wide-connected me-2"></i>@d.ProdNo</h3>
-        <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
+        <div class="ms-auto d-flex flex-wrap align-items-center justify-content-end gap-2">
             <partial name="_StatusBadge" model="new StatusBadgeModel(d.Status.DisplayName(), statusVariant)" />
 
             @if (isPlanned)
             {
-                <form asp-action="OrderRelease" asp-route-id="@d.Id" method="post" class="d-inline"
-                      data-confirm="Release this production order to the shop floor?">
+                <form asp-action="OrderStart" asp-route-id="@d.Id" method="post" class="d-inline"
+                      data-loading-text="Checking BOM stock…"
+                      data-confirm="Check BOM raw material stock and move this production order to In Progress?">
                     <button type="submit" class="btn btn-sm btn-primary" ims-permission="Production.Manage">
-                        <i class="bi bi-play-circle me-1"></i>Release
+                        <i class="bi bi-play-circle me-1"></i>Start Production (In Progress)
                     </button>
                 </form>
             }
 
-            @if (canIssue)
+            @if (isInProgress)
             {
                 <a asp-action="OrderIssue" asp-route-id="@d.Id" class="btn btn-sm btn-warning" ims-permission="Production.Issue">
                     <i class="bi bi-box-arrow-right me-1"></i>Issue material
                 </a>
-            }
-
-            @if (canReturnOrComplete)
-            {
                 <a asp-action="OrderReturn" asp-route-id="@d.Id" class="btn btn-sm btn-outline-secondary" ims-permission="Production.Issue">
                     <i class="bi bi-arrow-return-left me-1"></i>Return material
                 </a>
                 <a asp-action="OrderComplete" asp-route-id="@d.Id" class="btn btn-sm btn-success" ims-permission="Production.Complete">
                     <i class="bi bi-check2-circle me-1"></i>Complete production
                 </a>
-            }
-
-            @if (canCancel)
-            {
-                <form asp-action="OrderCancel" asp-route-id="@d.Id" method="post" class="d-inline"
-                      data-confirm="Cancel this production order?">
-                    <button type="submit" class="btn btn-sm btn-outline-danger" ims-permission="Production.Manage">
-                        <i class="bi bi-x-circle me-1"></i>Cancel
-                    </button>
-                </form>
             }
 
             <a asp-action="Orders" class="btn btn-sm btn-outline-secondary">
@@ -133,7 +137,7 @@
     </div>
 </div>
 
-@if (d.HasMaterialShortage && d.Status is ProductionOrderStatus.Planned or ProductionOrderStatus.Released)
+@if (d.HasMaterialShortage && d.Status == ProductionOrderStatus.Planned)
 {
     <div class="alert alert-warning d-flex align-items-center justify-content-between gap-2">
         <div>

@@ -31,7 +31,7 @@ All versions below are verified from `global.json`, `Directory.Build.props`, `.c
   - `src/IMS.Core/IMS.Core.csproj` — Domain entities, enums, constants, exceptions, interfaces, `PagedList`.
   - `src/IMS.Service/IMS.Service.csproj` — `AppDbContext`, EF configurations, migrations, seeders, business services.
   - `src/IMS.Web/IMS.Web.csproj` — MVC controllers, Admin area, Razor views, view models, filters, tag helpers, static assets.
-  - `tests/IMS.Tests/IMS.Tests.csproj` — Unit and PostgreSQL integration tests (132 tests across 16 test files).
+  - `tests/IMS.Tests/IMS.Tests.csproj` — Unit and PostgreSQL integration tests (134 tests across 18 test files).
 
 ---
 

@@ -1,11 +1,9 @@
 namespace IMS.Core.Enums;
 
-/// <summary>Lifecycle of a production order (plan §8.6).</summary>
+/// <summary>Simplified 3-state production order lifecycle: Planned → InProgress → Completed.</summary>
 public enum ProductionOrderStatus
 {
     Planned = 1,
-    Released = 2,
-    InProgress = 3,
-    Completed = 4,
-    Cancelled = 5
+    InProgress = 2,
+    Completed = 3
 }

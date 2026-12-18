@@ -17,7 +17,7 @@ namespace IMS.Web.Controllers;
 
 /// <summary>
 /// Production module (plan §8.6, D11–D12): Bill of Materials (versioning, multi-level explosion)
-/// and Production Orders (Planned → Released → InProgress → Completed / Cancelled).
+/// and Production Orders (Planned → InProgress → Completed).
 /// </summary>
 [Authorize]
 public class ProductionController : Controller
@@ -449,34 +449,15 @@ public class ProductionController : Controller
     }
 
     [HttpPost]
-    [Route("Production/OrderRelease/{id:int}")]
+    [Route("Production/OrderStart/{id:int}")]
     [ValidateAntiForgeryToken]
     [HasPermission(PermissionNames.ProductionManage)]
-    public async Task<IActionResult> OrderRelease(int id)
+    public async Task<IActionResult> OrderStart(int id)
     {
         try
         {
-            await _orderService.ReleaseAsync(id);
-            TempData.ToastSuccess("Production order was released to the shop floor.");
-        }
-        catch (BusinessException exception)
-        {
-            TempData.ToastError(exception.Message);
-        }
-
-        return RedirectToAction(nameof(OrderDetails), new { id });
-    }
-
-    [HttpPost]
-    [Route("Production/OrderCancel/{id:int}")]
-    [ValidateAntiForgeryToken]
-    [HasPermission(PermissionNames.ProductionManage)]
-    public async Task<IActionResult> OrderCancel(int id)
-    {
-        try
-        {
-            await _orderService.CancelAsync(id);
-            TempData.ToastSuccess("Production order was cancelled.");
+            await _orderService.StartAsync(id);
+            TempData.ToastSuccess("BOM raw material stock verified. Production order is now In Progress.");
         }
         catch (BusinessException exception)
         {
@@ -497,9 +478,9 @@ public class ProductionController : Controller
             return NotFound();
         }
 
-        if (order.Status is not (ProductionOrderStatus.Released or ProductionOrderStatus.InProgress))
+        if (order.Status != ProductionOrderStatus.InProgress)
         {
-            TempData.ToastError("Materials can only be issued to a released or in-progress order.");
+            TempData.ToastError("Materials can only be issued to an in-progress order. Start production first.");
             return RedirectToAction(nameof(OrderDetails), new { id });
         }
 
