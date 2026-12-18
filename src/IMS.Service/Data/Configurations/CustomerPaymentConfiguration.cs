@@ -15,6 +15,7 @@ public class CustomerPaymentConfiguration : IEntityTypeConfiguration<CustomerPay
         builder.Property(p => p.Amount).HasPrecision(18, 2);
         builder.Property(p => p.Method).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(p => p.RefNo).HasMaxLength(50);
+        builder.Property(p => p.NextPaymentDate).HasColumnType("date");
         builder.Property(p => p.Remarks).HasMaxLength(500);
 
         builder.HasOne(p => p.Customer)

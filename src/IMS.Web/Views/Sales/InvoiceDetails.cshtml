@@ -1,4 +1,5 @@
 @model InvoiceDetailsViewModel
+@using System.Globalization
 @{
     var details = Model.Details;
     var statusVariant = details.Status switch
@@ -9,6 +10,7 @@
         _ => "secondary"
     };
     var canCancel = details.Status != InvoiceStatus.Cancelled && details.PaidAmount <= 0m;
+    var canPay = details.Status != InvoiceStatus.Cancelled && details.Outstanding > 0m;
     var grossProfit = details.GrossProfit;
 }
 
@@ -75,11 +77,34 @@
 
             <dt class="col-sm-3">Paid / outstanding</dt>
             <dd class="col-sm-9">
-                <span class="fw-semibold">@details.PaidAmount.ToString("#,##0.00")</span>
+                <span class="fw-semibold text-success">@details.PaidAmount.ToString("#,##0.00")</span>
                 <span class="text-body-secondary">paid ·</span>
-                <span class="fw-semibold">@details.Outstanding.ToString("#,##0.00")</span>
+                <span class="fw-semibold @(details.Outstanding > 0m ? "text-danger" : "text-success")">@details.Outstanding.ToString("#,##0.00")</span>
                 <span class="text-body-secondary">outstanding</span>
+                @if (details.ActivePaymentCount > 0)
+                {
+                    <span class="badge text-bg-info ms-2">@details.ActivePaymentCount installment(s)</span>
+                }
             </dd>
+
+            @if (details.NextPaymentDate.HasValue)
+            {
+                var nextDue = details.NextPaymentDate.Value.Date;
+                <dt class="col-sm-3">Next payment due</dt>
+                <dd class="col-sm-9">
+                    <span class="fw-semibold">@nextDue.ToString("dd MMM yyyy")</span>
+                    @if (nextDue < DateTime.Today)
+                    {
+                        <span class="badge text-bg-danger ms-2">
+                            @(DateTime.Today.Subtract(nextDue).Days) day(s) overdue
+                        </span>
+                    }
+                    else if (nextDue == DateTime.Today)
+                    {
+                        <span class="badge text-bg-warning ms-2">Due today</span>
+                    }
+                </dd>
+            }
 
             @if (details.PostedAtUtc.HasValue)
             {
@@ -172,3 +197,209 @@
         </div>
     </div>
 </div>
+
+@if (canPay)
+{
+    <div class="card mt-3" ims-permission="Payments.Manage">
+        <div class="card-header">
+            <h3 class="card-title mb-0"><i class="bi bi-plus-circle me-2"></i>Add partial / full payment</h3>
+        </div>
+        <form asp-action="InvoiceAddPayment" asp-route-id="@details.Id" method="post"
+              data-loading-text="Recording payment…">
+            <div class="card-body">
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div asp-validation-summary="All" class="alert alert-danger py-2 small mb-3"></div>
+                }
+
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label" asp-for="NewPayment.Date">Payment date <span class="text-danger">*</span></label>
+                        <input asp-for="NewPayment.Date" type="date" class="form-control" />
+                        <span asp-validation-for="NewPayment.Date" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" asp-for="NewPayment.Amount">Amount <span class="text-danger">*</span></label>
+                        <input asp-for="NewPayment.Amount" id="inv-pay-amount" type="number" step="0.01" min="0.01"
+                               max="@details.Outstanding.ToString("0.00", CultureInfo.InvariantCulture)"
+                               data-outstanding="@details.Outstanding.ToString("0.00", CultureInfo.InvariantCulture)"
+                               inputmode="decimal" class="form-control text-end" />
+                        <div class="form-text">Max remaining: @details.Outstanding.ToString("#,##0.00")</div>
+                        <span asp-validation-for="NewPayment.Amount" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" asp-for="NewPayment.Method">Method <span class="text-danger">*</span></label>
+                        <select asp-for="NewPayment.Method" class="form-select">
+                            @foreach (var method in Enum.GetValues<PaymentMethod>())
+                            {
+                                <option value="@method">@method.DisplayName()</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" asp-for="NewPayment.RefNo">Cheque / Reference no.</label>
+                        <input asp-for="NewPayment.RefNo" maxlength="50" class="form-control" placeholder="Optional..." />
+                        <span asp-validation-for="NewPayment.RefNo" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" asp-for="NewPayment.NextPaymentDate">Next payment due date</label>
+                        <input asp-for="NewPayment.NextPaymentDate" id="inv-pay-next-date" type="date" class="form-control" />
+                        <div class="form-text" id="inv-pay-next-hint">Optional follow-up date for remaining balance.</div>
+                        <span asp-validation-for="NewPayment.NextPaymentDate" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label" asp-for="NewPayment.Remarks">Note / Remarks</label>
+                        <input asp-for="NewPayment.Remarks" maxlength="500" class="form-control"
+                               placeholder="e.g., 500k received, remaining promised in 1 week..." />
+                        <span asp-validation-for="NewPayment.Remarks" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <span class="text-body-secondary small" id="inv-pay-remaining-preview"></span>
+                <button type="submit" class="btn btn-success">
+                    <i class="bi bi-check2-circle me-1"></i>Record payment
+                </button>
+            </div>
+        </form>
+    </div>
+}
+
+<div class="card mt-3">
+    <div class="card-header d-flex align-items-center">
+        <h3 class="card-title mb-0"><i class="bi bi-clock-history me-2"></i>Payment history (child installments)</h3>
+        <span class="badge text-bg-secondary ms-2">@details.Payments.Count</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col" style="width: 155px;">Payment No</th>
+                        <th scope="col" style="width: 120px;">Date</th>
+                        <th scope="col" style="width: 130px;">Method</th>
+                        <th scope="col" style="width: 140px;">Reference</th>
+                        <th scope="col">Note / Remarks</th>
+                        <th scope="col" style="width: 125px;">Next due</th>
+                        <th scope="col" class="text-end" style="width: 135px;">Amount</th>
+                        <th scope="col" class="text-center" style="width: 105px;">Status</th>
+                        <th scope="col" class="text-end" style="width: 90px;" ims-permission="Payments.Manage">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (details.Payments.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center text-body-secondary py-4">
+                                No payments recorded yet for this invoice.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var payment in details.Payments)
+                        {
+                            <tr>
+                                <td class="fw-semibold">
+                                    <a asp-action="PaymentDetails" asp-route-id="@payment.PaymentId"
+                                       ims-permission="Payments.Manage">@payment.PayNo</a>
+                                </td>
+                                <td>@payment.Date.ToString("dd MMM yyyy")</td>
+                                <td>@payment.Method.DisplayName()</td>
+                                <td>@(string.IsNullOrWhiteSpace(payment.RefNo) ? "—" : payment.RefNo)</td>
+                                <td>@(string.IsNullOrWhiteSpace(payment.Remarks) ? "—" : payment.Remarks)</td>
+                                <td>@(payment.NextPaymentDate.HasValue ? payment.NextPaymentDate.Value.ToString("dd MMM yyyy") : "—")</td>
+                                <td class="text-end fw-semibold @(payment.IsCancelled ? "text-decoration-line-through text-body-secondary" : "")">
+                                    @payment.Amount.ToString("#,##0.00")
+                                </td>
+                                <td class="text-center">
+                                    @if (payment.IsCancelled)
+                                    {
+                                        <span class="badge text-bg-danger">Cancelled</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge text-bg-success">Posted</span>
+                                    }
+                                </td>
+                                <td class="text-end" ims-permission="Payments.Manage">
+                                    @if (!payment.IsCancelled)
+                                    {
+                                        <form asp-action="InvoiceCancelPayment"
+                                              asp-route-paymentId="@payment.PaymentId"
+                                              asp-route-invoiceId="@details.Id"
+                                              method="post"
+                                              class="d-inline"
+                                              data-loading-text="Cancelling payment…"
+                                              data-confirm="Cancel payment @payment.PayNo (@payment.Amount.ToString("#,##0.00"))? The remaining invoice balance will be restored.">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Cancel payment">
+                                                <i class="bi bi-x-lg"></i>
+                                            </button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+                <tfoot class="table-light">
+                    <tr>
+                        <th colspan="6" class="text-end">Total paid</th>
+                        <th class="text-end text-success">@details.PaidAmount.ToString("#,##0.00")</th>
+                        <th colspan="2"></th>
+                    </tr>
+                    <tr>
+                        <th colspan="6" class="text-end">Remaining balance</th>
+                        <th class="text-end @(details.Outstanding > 0m ? "text-danger" : "text-success")">@details.Outstanding.ToString("#,##0.00")</th>
+                        <th colspan="2"></th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+
+@if (canPay)
+{
+    @section Scripts {
+        <script>
+            (function () {
+                var amountInput = document.getElementById('inv-pay-amount');
+                var hint = document.getElementById('inv-pay-next-hint');
+                var preview = document.getElementById('inv-pay-remaining-preview');
+                if (!amountInput || !preview) {
+                    return;
+                }
+
+                var outstanding = parseFloat(amountInput.getAttribute('data-outstanding') || '0') || 0;
+
+                function updatePreview() {
+                    var value = parseFloat(amountInput.value || '0');
+                    if (isNaN(value) || value <= 0) {
+                        preview.textContent = '';
+                        return;
+                    }
+
+                    var remaining = Math.round((outstanding - value) * 100) / 100;
+                    if (remaining > 0) {
+                        preview.innerHTML = 'Partial payment · Remaining balance after saving: <strong>' + ims.formatMoney(remaining) + '</strong>';
+                        if (hint) {
+                            hint.textContent = 'Set promised date for remaining ' + ims.formatMoney(remaining) + ' (optional).';
+                        }
+                    } else if (remaining === 0) {
+                        preview.innerHTML = '<span class="text-success fw-semibold">Full payment · Invoice will be marked Paid.</span>';
+                        if (hint) {
+                            hint.textContent = 'Not needed for full payment.';
+                        }
+                    } else {
+                        preview.innerHTML = '<span class="text-danger fw-semibold">Amount exceeds remaining balance (' + ims.formatMoney(outstanding) + ').</span>';
+                    }
+                }
+
+                amountInput.addEventListener('input', updatePreview);
+                amountInput.addEventListener('change', updatePreview);
+                updatePreview();
+            })();
+        </script>
+    }
+}

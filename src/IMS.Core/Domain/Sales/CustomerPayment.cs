@@ -22,6 +22,9 @@ public class CustomerPayment : BaseEntity
     /// <summary>Cheque number, bank reference or transfer id.</summary>
     public string? RefNo { get; set; }
 
+    /// <summary>Optional promised date for the next installment when this is a partial payment.</summary>
+    public DateTime? NextPaymentDate { get; set; }
+
     public string? Remarks { get; set; }
 
     /// <summary>Cancelled payments stay in the ledger history but no longer reduce the receivable.</summary>

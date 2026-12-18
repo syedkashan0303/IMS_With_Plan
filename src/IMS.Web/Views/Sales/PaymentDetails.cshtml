@@ -45,6 +45,12 @@
             <dt class="col-sm-3">Reference</dt>
             <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(details.RefNo) ? "—" : details.RefNo)</dd>
 
+            @if (details.NextPaymentDate.HasValue)
+            {
+                <dt class="col-sm-3">Next payment due</dt>
+                <dd class="col-sm-9">@details.NextPaymentDate.Value.ToString("dd MMM yyyy")</dd>
+            }
+
             <dt class="col-sm-3">Remarks</dt>
             <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(details.Remarks) ? "—" : details.Remarks)</dd>
 
@@ -76,7 +82,10 @@
                     @foreach (var allocation in details.Allocations)
                     {
                         <tr>
-                            <td class="fw-semibold">@allocation.InvoiceNo</td>
+                            <td class="fw-semibold">
+                                <a asp-action="InvoiceDetails" asp-route-id="@allocation.InvoiceId"
+                                   ims-permission="Sales.View">@allocation.InvoiceNo</a>
+                            </td>
                             <td>@allocation.InvoiceDate.ToString("dd MMM yyyy")</td>
                             <td class="text-end">@allocation.InvoiceTotal.ToString("#,##0.00")</td>
                             <td class="text-end">@allocation.Amount.ToString("#,##0.00")</td>

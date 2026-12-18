@@ -42,6 +42,7 @@ public sealed record CustomerPaymentDetails(
     decimal Amount,
     PaymentMethod Method,
     string? RefNo,
+    DateTime? NextPaymentDate,
     string? Remarks,
     bool IsCancelled,
     DateTime? CancelledAtUtc,
@@ -118,7 +119,8 @@ public interface ICustomerPaymentService
         string? refNo,
         string? remarks,
         IReadOnlyList<CustomerPaymentAllocationInput> allocations,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        DateTime? nextPaymentDate = null);
 
     Task CancelAsync(int id, CancellationToken cancellationToken = default);
 
@@ -201,7 +203,8 @@ public class CustomerPaymentService : ICustomerPaymentService
         string? refNo,
         string? remarks,
         IReadOnlyList<CustomerPaymentAllocationInput> allocations,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        DateTime? nextPaymentDate = null)
     {
         if (customerId <= 0)
         {
@@ -211,6 +214,11 @@ public class CustomerPaymentService : ICustomerPaymentService
         if (date == default)
         {
             date = DateTime.Today;
+        }
+
+        if (nextPaymentDate.HasValue && nextPaymentDate.Value.Date < date.Date)
+        {
+            throw new BusinessException("The next payment date cannot be before the payment date.");
         }
 
         amount = decimal.Round(amount, 2);
@@ -311,6 +319,7 @@ public class CustomerPaymentService : ICustomerPaymentService
                 Amount = amount,
                 Method = method,
                 RefNo = Trim(refNo, 50),
+                NextPaymentDate = nextPaymentDate?.Date,
                 Remarks = Trim(remarks, 500)
             };
 
@@ -463,6 +472,7 @@ public class CustomerPaymentService : ICustomerPaymentService
             payment.Amount,
             payment.Method,
             payment.RefNo,
+            payment.NextPaymentDate,
             payment.Remarks,
             payment.IsCancelled,
             payment.CancelledAtUtc,

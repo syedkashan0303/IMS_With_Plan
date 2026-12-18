@@ -160,6 +160,7 @@ An Inventory Management System (IMS) for a button manufacturing company. The com
 
 ## Change Log
 
+- **2026-12-19:** Added parent-invoice / child-payment partial installment workflow for Sales (`CustomerPayment.NextPaymentDate` + migration `20261218190927_AddCustomerPaymentNextPaymentDate`, `CustomerPaymentService` validation & details, `InvoiceService` installment history & latest `NextPaymentDate`, inline partial/full payment form + note + history table on `InvoiceDetails.cshtml`, `PaymentCreate.cshtml` & `PaymentDetails.cshtml` updates, `SalesController.InvoiceAddPayment` / `InvoiceCancelPayment`, `MenuService` active prefix, and `CustomerPaymentTests`). Tests: 133/133 passing.
 - **2026-12-18:** Assigned dedicated Bootstrap Icons to every child item in `MenuService.cs` matching each view instead of generic `bi-circle`.
 - **2026-12-18:** Added hamburger toggle button inside the sidebar header (`_Layout.cshtml`, `site.css`, `site.js`), enabled AdminLTE `sidebar-mini sidebar-without-hover` click collapse with a 2-second delayed hover-open (`ims-sidebar-hover-open`) when collapsed, added icon tooltips in `Sidebar/Default.cshtml`, and persisted desktop collapse state in `localStorage`.
 - **2026-12-18:** Locked `OrderDate` on Sales Orders and Purchase Orders (`OrderForm.cshtml` `readonly`, `SalesController` and `PurchaseController` enforce `DateTime.Today` on create and preserve original `OrderDate` on edit).

@@ -2110,6 +2110,9 @@ namespace IMS.Service.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<DateTime?>("NextPaymentDate")
+                        .HasColumnType("date");
+
                     b.Property<string>("PayNo")
                         .IsRequired()
                         .HasMaxLength(30)

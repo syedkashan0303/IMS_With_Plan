@@ -174,7 +174,7 @@ public class MenuService : IMenuService
             {
                 new() { Title = "Sales Orders", Icon = "bi-cart-check", Url = "/Sales/Orders", ActivePrefixes = new[] { "/Sales/OrderCreate", "/Sales/OrderEdit", "/Sales/OrderDetails", "/Sales/OrderPrint" }, Permission = PermissionNames.SalesView },
                 new() { Title = "Deliveries", Icon = "bi-box-arrow-up-right", Url = "/Sales/Deliveries", ActivePrefixes = new[] { "/Sales/DeliveryCreate", "/Sales/DeliveryDetails", "/Sales/OrderDeliver" }, Permission = PermissionNames.SalesView },
-                new() { Title = "Invoices", Icon = "bi-receipt-cutoff", Url = "/Sales/Invoices", ActivePrefixes = new[] { "/Sales/InvoiceCreate", "/Sales/InvoiceFromDelivery", "/Sales/InvoiceDetails" }, Permission = PermissionNames.SalesView },
+                new() { Title = "Invoices", Icon = "bi-receipt-cutoff", Url = "/Sales/Invoices", ActivePrefixes = new[] { "/Sales/InvoiceCreate", "/Sales/InvoiceFromDelivery", "/Sales/InvoiceDetails", "/Sales/InvoiceAddPayment" }, Permission = PermissionNames.SalesView },
                 new() { Title = "Customer Payments", Icon = "bi-cash-coin", Url = "/Sales/Payments", ActivePrefixes = new[] { "/Sales/PaymentCreate", "/Sales/PaymentDetails", "/Sales/CustomerLedger" }, Permission = PermissionNames.PaymentsManage }
             }
         },

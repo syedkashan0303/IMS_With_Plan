@@ -151,11 +151,31 @@ public sealed class InvoiceCreateViewModel
         Array.Empty<InvoiceableDeliveryOption>();
 }
 
+public sealed class InvoiceInstallmentInputViewModel
+{
+    public DateTime Date { get; set; } = DateTime.Today;
+
+    [Range(0.01, 1000000000d, ErrorMessage = "The payment amount must be more than zero and not more than 1,000,000,000.")]
+    public decimal Amount { get; set; }
+
+    public PaymentMethod Method { get; set; } = PaymentMethod.Cash;
+
+    [StringLength(50, ErrorMessage = "Reference cannot be longer than 50 characters.")]
+    public string? RefNo { get; set; }
+
+    public DateTime? NextPaymentDate { get; set; }
+
+    [StringLength(500, ErrorMessage = "Remarks cannot be longer than 500 characters.")]
+    public string? Remarks { get; set; }
+}
+
 public sealed class InvoiceDetailsViewModel
 {
     public InvoiceDetails Details { get; init; } = null!;
 
     public bool ShowCost { get; init; }
+
+    public InvoiceInstallmentInputViewModel NewPayment { get; set; } = new();
 }
 
 /// <summary>Customer payment grid.</summary>
@@ -179,6 +199,8 @@ public sealed class CustomerPaymentEditorViewModel
 
     [StringLength(50, ErrorMessage = "Reference cannot be longer than 50 characters.")]
     public string? RefNo { get; set; }
+
+    public DateTime? NextPaymentDate { get; set; }
 
     [StringLength(500, ErrorMessage = "Remarks cannot be longer than 500 characters.")]
     public string? Remarks { get; set; }

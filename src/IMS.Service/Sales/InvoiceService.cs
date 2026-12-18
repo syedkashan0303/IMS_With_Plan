@@ -36,6 +36,18 @@ public sealed record InvoiceLineDetails(
     decimal CostAtSale,
     decimal LineCost);
 
+public sealed record InvoicePaymentInstallment(
+    int PaymentId,
+    string PayNo,
+    DateTime Date,
+    decimal Amount,
+    PaymentMethod Method,
+    string? RefNo,
+    DateTime? NextPaymentDate,
+    string? Remarks,
+    bool IsCancelled,
+    DateTime? CancelledAtUtc);
+
 public sealed record InvoiceDetails(
     int Id,
     string InvoiceNo,
@@ -54,13 +66,26 @@ public sealed record InvoiceDetails(
     decimal PaidAmount,
     string? Remarks,
     DateTime? PostedAtUtc,
-    IReadOnlyList<InvoiceLineDetails> Lines)
+    IReadOnlyList<InvoiceLineDetails> Lines,
+    IReadOnlyList<InvoicePaymentInstallment> Payments)
 {
     public decimal Outstanding => decimal.Round(Total - PaidAmount, 2);
 
     public decimal TotalCost => Lines.Sum(l => l.LineCost);
 
     public decimal GrossProfit => decimal.Round(SubTotal - TotalCost, 2);
+
+    public int ActivePaymentCount => Payments.Count(p => !p.IsCancelled);
+
+    public DateTime? NextPaymentDate =>
+        Status != InvoiceStatus.Cancelled && Outstanding > 0m
+            ? Payments
+                .Where(p => !p.IsCancelled && p.NextPaymentDate.HasValue)
+                .OrderByDescending(p => p.Date)
+                .ThenByDescending(p => p.PaymentId)
+                .Select(p => p.NextPaymentDate)
+                .FirstOrDefault()
+            : null;
 }
 
 public sealed record InvoiceListRow(
@@ -505,6 +530,24 @@ public class InvoiceService : IInvoiceService
             })
             .ToList();
 
+        var payments = await (
+                from a in _dbContext.CustomerPaymentAllocations.AsNoTracking()
+                join p in _dbContext.CustomerPayments.AsNoTracking() on a.PaymentId equals p.Id
+                where a.InvoiceId == id
+                orderby p.Date, p.Id
+                select new InvoicePaymentInstallment(
+                    p.Id,
+                    p.PayNo,
+                    p.Date,
+                    a.Amount,
+                    p.Method,
+                    p.RefNo,
+                    p.NextPaymentDate,
+                    p.Remarks,
+                    p.IsCancelled,
+                    p.CancelledAtUtc))
+            .ToListAsync(cancellationToken);
+
         return new InvoiceDetails(
             header.Id,
             header.InvoiceNo,
@@ -523,7 +566,8 @@ public class InvoiceService : IInvoiceService
             header.PaidAmount,
             header.Remarks,
             header.PostedAtUtc,
-            lines);
+            lines,
+            payments);
     }
 
     public async Task<IPagedList<InvoiceListRow>> SearchAsync(

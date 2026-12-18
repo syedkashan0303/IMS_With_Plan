@@ -712,8 +712,91 @@ public class SalesController : Controller
         return View(new InvoiceDetailsViewModel
         {
             Details = details,
-            ShowCost = await CanViewCostAsync()
+            ShowCost = await CanViewCostAsync(),
+            NewPayment = new InvoiceInstallmentInputViewModel
+            {
+                Date = DateTime.Today,
+                Amount = details.Outstanding > 0m ? details.Outstanding : 0m
+            }
         });
+    }
+
+    [HttpPost]
+    [Route("Sales/InvoiceAddPayment/{id:int}")]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.PaymentsManage)]
+    public async Task<IActionResult> InvoiceAddPayment(
+        int id,
+        [Bind(Prefix = "NewPayment")] InvoiceInstallmentInputViewModel newPayment)
+    {
+        var details = await _invoiceService.GetAsync(id);
+        if (details is null)
+        {
+            return NotFound();
+        }
+
+        if (!ModelState.IsValid)
+        {
+            SetHeader($"Invoice {details.InvoiceNo}");
+            return View("InvoiceDetails", new InvoiceDetailsViewModel
+            {
+                Details = details,
+                ShowCost = await CanViewCostAsync(),
+                NewPayment = newPayment
+            });
+        }
+
+        try
+        {
+            var result = await _paymentService.CreateAsync(
+                details.CustomerId,
+                newPayment.Date,
+                newPayment.Amount,
+                newPayment.Method,
+                newPayment.RefNo,
+                newPayment.Remarks,
+                new[] { new CustomerPaymentAllocationInput(details.Id, newPayment.Amount) },
+                HttpContext.RequestAborted,
+                newPayment.NextPaymentDate);
+
+            var remaining = decimal.Round(details.Outstanding - result.Amount, 2);
+            var message = remaining > 0m
+                ? $"Partial payment {result.PayNo} ({result.Amount:#,##0.00}) recorded. Remaining balance: {remaining:#,##0.00}."
+                : $"Payment {result.PayNo} ({result.Amount:#,##0.00}) recorded. Invoice {details.InvoiceNo} is now paid.";
+            TempData.ToastSuccess(message);
+
+            return RedirectToAction(nameof(InvoiceDetails), new { id });
+        }
+        catch (BusinessException exception)
+        {
+            ModelState.AddModelError(string.Empty, exception.Message);
+            SetHeader($"Invoice {details.InvoiceNo}");
+            return View("InvoiceDetails", new InvoiceDetailsViewModel
+            {
+                Details = details,
+                ShowCost = await CanViewCostAsync(),
+                NewPayment = newPayment
+            });
+        }
+    }
+
+    [HttpPost]
+    [Route("Sales/InvoiceCancelPayment/{paymentId:int}")]
+    [ValidateAntiForgeryToken]
+    [HasPermission(PermissionNames.PaymentsManage)]
+    public async Task<IActionResult> InvoiceCancelPayment(int paymentId, int invoiceId)
+    {
+        try
+        {
+            await _paymentService.CancelAsync(paymentId);
+            TempData.ToastSuccess("The payment installment was cancelled and the invoice balance was restored.");
+        }
+        catch (BusinessException exception)
+        {
+            TempData.ToastError(exception.Message);
+        }
+
+        return RedirectToAction(nameof(InvoiceDetails), new { id = invoiceId });
     }
 
     [HttpPost]
@@ -862,7 +945,9 @@ public class SalesController : Controller
                 model.Allocations
                     .Where(a => a.InvoiceId > 0 && a.Amount > 0m)
                     .Select(a => new CustomerPaymentAllocationInput(a.InvoiceId, a.Amount))
-                    .ToList());
+                    .ToList(),
+                HttpContext.RequestAborted,
+                model.NextPaymentDate);
 
             TempData.ToastSuccess($"Customer payment {result.PayNo} was saved.");
             return RedirectToAction(nameof(PaymentDetails), new { id = result.Id });
