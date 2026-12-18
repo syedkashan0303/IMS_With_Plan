@@ -147,6 +147,7 @@ public class PurchaseController : Controller
     public async Task<IActionResult> OrderCreate(PurchaseOrderEditorViewModel model)
     {
         SetHeader("New purchase order");
+        model.OrderDate = DateTime.Today;
 
         if (!ModelState.IsValid)
         {
@@ -237,6 +238,15 @@ public class PurchaseController : Controller
         SetHeader("Edit purchase order");
 
         model.Id = id;
+
+        var existing = await _orderService.GetAsync(id);
+        if (existing is null)
+        {
+            return NotFound();
+        }
+
+        // OrderDate is locked to the original creation date and cannot be modified.
+        model.OrderDate = existing.OrderDate;
 
         if (!ModelState.IsValid)
         {

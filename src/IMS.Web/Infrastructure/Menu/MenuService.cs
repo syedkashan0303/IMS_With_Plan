@@ -131,14 +131,14 @@ public class MenuService : IMenuService
             Icon = "bi-box-seam",
             Children = new List<MenuItem>
             {
-                new() { Title = "Items", Icon = "bi-circle", Url = "/Masters/Items", ActivePrefixes = new[] { "/Masters/ItemCreate", "/Masters/ItemEdit" }, Permission = PermissionNames.MastersView },
-                new() { Title = "Raw Materials", Icon = "bi-circle", Url = "/Masters/RawMaterials", Permission = PermissionNames.MastersView },
-                new() { Title = "Units of Measure", Icon = "bi-circle", Url = "/Masters/Uoms", ActivePrefixes = new[] { "/Masters/UomCreate", "/Masters/UomEdit" }, Permission = PermissionNames.MastersView },
-                new() { Title = "Item Categories", Icon = "bi-circle", Url = "/Masters/Categories", ActivePrefixes = new[] { "/Masters/CategoryCreate", "/Masters/CategoryEdit" }, Permission = PermissionNames.MastersView },
-                new() { Title = "Suppliers", Icon = "bi-circle", Url = "/Masters/Suppliers", ActivePrefixes = new[] { "/Masters/SupplierCreate", "/Masters/SupplierEdit" }, Permission = PermissionNames.SuppliersManage },
-                new() { Title = "Customers", Icon = "bi-circle", Url = "/Masters/Customers", ActivePrefixes = new[] { "/Masters/CustomerCreate", "/Masters/CustomerEdit" }, Permission = PermissionNames.CustomersManage },
-                new() { Title = "Warehouses", Icon = "bi-circle", Url = "/Masters/Warehouses", ActivePrefixes = new[] { "/Masters/WarehouseCreate", "/Masters/WarehouseEdit" }, Permission = PermissionNames.MastersManage },
-                new() { Title = "Import master data", Icon = "bi-circle", Url = "/Masters/Import", Permission = PermissionNames.MastersManage }
+                new() { Title = "Items", Icon = "bi-tag", Url = "/Masters/Items", ActivePrefixes = new[] { "/Masters/ItemCreate", "/Masters/ItemEdit" }, Permission = PermissionNames.MastersView },
+                new() { Title = "Raw Materials", Icon = "bi-layers", Url = "/Masters/RawMaterials", Permission = PermissionNames.MastersView },
+                new() { Title = "Units of Measure", Icon = "bi-rulers", Url = "/Masters/Uoms", ActivePrefixes = new[] { "/Masters/UomCreate", "/Masters/UomEdit" }, Permission = PermissionNames.MastersView },
+                new() { Title = "Item Categories", Icon = "bi-diagram-3", Url = "/Masters/Categories", ActivePrefixes = new[] { "/Masters/CategoryCreate", "/Masters/CategoryEdit" }, Permission = PermissionNames.MastersView },
+                new() { Title = "Suppliers", Icon = "bi-truck", Url = "/Masters/Suppliers", ActivePrefixes = new[] { "/Masters/SupplierCreate", "/Masters/SupplierEdit" }, Permission = PermissionNames.SuppliersManage },
+                new() { Title = "Customers", Icon = "bi-people", Url = "/Masters/Customers", ActivePrefixes = new[] { "/Masters/CustomerCreate", "/Masters/CustomerEdit" }, Permission = PermissionNames.CustomersManage },
+                new() { Title = "Warehouses", Icon = "bi-building", Url = "/Masters/Warehouses", ActivePrefixes = new[] { "/Masters/WarehouseCreate", "/Masters/WarehouseEdit" }, Permission = PermissionNames.MastersManage },
+                new() { Title = "Import master data", Icon = "bi-file-earmark-arrow-up", Url = "/Masters/Import", Permission = PermissionNames.MastersManage }
             }
         },
         new MenuItem
@@ -147,11 +147,11 @@ public class MenuService : IMenuService
             Icon = "bi-boxes",
             Children = new List<MenuItem>
             {
-                new() { Title = "Stock on Hand", Icon = "bi-circle", Url = "/Inventory/StockOnHand", ActivePrefixes = new[] { "/Inventory/OpeningStock" }, Permission = PermissionNames.InventoryView },
-                new() { Title = "Stock Ledger", Icon = "bi-circle", Url = "/Inventory/StockLedger", Permission = PermissionNames.InventoryView },
-                new() { Title = "Stock Transfers", Icon = "bi-circle", Url = "/Inventory/Transfers", ActivePrefixes = new[] { "/Inventory/TransferCreate", "/Inventory/TransferDetails" }, Permission = PermissionNames.InventoryTransfer },
-                new() { Title = "Stock Adjustments", Icon = "bi-circle", Url = "/Inventory/Adjustments", ActivePrefixes = new[] { "/Inventory/AdjustmentCreate", "/Inventory/AdjustmentDetails" }, Permission = PermissionNames.InventoryAdjust },
-                new() { Title = "Low Stock", Icon = "bi-circle", Url = "/Inventory/LowStock", Permission = PermissionNames.InventoryView }
+                new() { Title = "Stock on Hand", Icon = "bi-clipboard-check", Url = "/Inventory/StockOnHand", ActivePrefixes = new[] { "/Inventory/OpeningStock" }, Permission = PermissionNames.InventoryView },
+                new() { Title = "Stock Ledger", Icon = "bi-journal-text", Url = "/Inventory/StockLedger", Permission = PermissionNames.InventoryView },
+                new() { Title = "Stock Transfers", Icon = "bi-arrow-left-right", Url = "/Inventory/Transfers", ActivePrefixes = new[] { "/Inventory/TransferCreate", "/Inventory/TransferDetails" }, Permission = PermissionNames.InventoryTransfer },
+                new() { Title = "Stock Adjustments", Icon = "bi-sliders", Url = "/Inventory/Adjustments", ActivePrefixes = new[] { "/Inventory/AdjustmentCreate", "/Inventory/AdjustmentDetails" }, Permission = PermissionNames.InventoryAdjust },
+                new() { Title = "Low Stock", Icon = "bi-exclamation-triangle", Url = "/Inventory/LowStock", Permission = PermissionNames.InventoryView }
             }
         },
         new MenuItem
@@ -160,10 +160,10 @@ public class MenuService : IMenuService
             Icon = "bi-cart-plus",
             Children = new List<MenuItem>
             {
-                new() { Title = "Purchase Orders", Icon = "bi-circle", Url = "/Purchase/Orders", ActivePrefixes = new[] { "/Purchase/OrderCreate", "/Purchase/OrderEdit", "/Purchase/OrderDetails", "/Purchase/OrderPrint" }, Permission = PermissionNames.PurchaseView },
-                new() { Title = "Goods Receipts", Icon = "bi-circle", Url = "/Purchase/Receipts", ActivePrefixes = new[] { "/Purchase/ReceiptCreate", "/Purchase/ReceiptDetails", "/Purchase/OrderReceive" }, Permission = PermissionNames.PurchaseReceive },
-                new() { Title = "Supplier Payments", Icon = "bi-circle", Url = "/Purchase/Payments", ActivePrefixes = new[] { "/Purchase/PaymentCreate", "/Purchase/PaymentDetails", "/Purchase/PaymentAddInstallment" }, Permission = PermissionNames.PaymentsManage },
-                new() { Title = "Supplier Ledger", Icon = "bi-circle", Url = "/Purchase/SupplierLedger", Permission = PermissionNames.PaymentsManage }
+                new() { Title = "Purchase Orders", Icon = "bi-bag-plus", Url = "/Purchase/Orders", ActivePrefixes = new[] { "/Purchase/OrderCreate", "/Purchase/OrderEdit", "/Purchase/OrderDetails", "/Purchase/OrderPrint" }, Permission = PermissionNames.PurchaseView },
+                new() { Title = "Goods Receipts", Icon = "bi-box-arrow-in-down", Url = "/Purchase/Receipts", ActivePrefixes = new[] { "/Purchase/ReceiptCreate", "/Purchase/ReceiptDetails", "/Purchase/OrderReceive" }, Permission = PermissionNames.PurchaseReceive },
+                new() { Title = "Supplier Payments", Icon = "bi-cash-stack", Url = "/Purchase/Payments", ActivePrefixes = new[] { "/Purchase/PaymentCreate", "/Purchase/PaymentDetails", "/Purchase/PaymentAddInstallment" }, Permission = PermissionNames.PaymentsManage },
+                new() { Title = "Supplier Ledger", Icon = "bi-journal-bookmark", Url = "/Purchase/SupplierLedger", Permission = PermissionNames.PaymentsManage }
             }
         },
         new MenuItem
@@ -172,10 +172,10 @@ public class MenuService : IMenuService
             Icon = "bi-receipt",
             Children = new List<MenuItem>
             {
-                new() { Title = "Sales Orders", Icon = "bi-circle", Url = "/Sales/Orders", ActivePrefixes = new[] { "/Sales/OrderCreate", "/Sales/OrderEdit", "/Sales/OrderDetails", "/Sales/OrderPrint" }, Permission = PermissionNames.SalesView },
-                new() { Title = "Deliveries", Icon = "bi-circle", Url = "/Sales/Deliveries", ActivePrefixes = new[] { "/Sales/DeliveryCreate", "/Sales/DeliveryDetails", "/Sales/OrderDeliver" }, Permission = PermissionNames.SalesView },
-                new() { Title = "Invoices", Icon = "bi-circle", Url = "/Sales/Invoices", ActivePrefixes = new[] { "/Sales/InvoiceCreate", "/Sales/InvoiceFromDelivery", "/Sales/InvoiceDetails" }, Permission = PermissionNames.SalesView },
-                new() { Title = "Customer Payments", Icon = "bi-circle", Url = "/Sales/Payments", ActivePrefixes = new[] { "/Sales/PaymentCreate", "/Sales/PaymentDetails", "/Sales/CustomerLedger" }, Permission = PermissionNames.PaymentsManage }
+                new() { Title = "Sales Orders", Icon = "bi-cart-check", Url = "/Sales/Orders", ActivePrefixes = new[] { "/Sales/OrderCreate", "/Sales/OrderEdit", "/Sales/OrderDetails", "/Sales/OrderPrint" }, Permission = PermissionNames.SalesView },
+                new() { Title = "Deliveries", Icon = "bi-box-arrow-up-right", Url = "/Sales/Deliveries", ActivePrefixes = new[] { "/Sales/DeliveryCreate", "/Sales/DeliveryDetails", "/Sales/OrderDeliver" }, Permission = PermissionNames.SalesView },
+                new() { Title = "Invoices", Icon = "bi-receipt-cutoff", Url = "/Sales/Invoices", ActivePrefixes = new[] { "/Sales/InvoiceCreate", "/Sales/InvoiceFromDelivery", "/Sales/InvoiceDetails" }, Permission = PermissionNames.SalesView },
+                new() { Title = "Customer Payments", Icon = "bi-cash-coin", Url = "/Sales/Payments", ActivePrefixes = new[] { "/Sales/PaymentCreate", "/Sales/PaymentDetails", "/Sales/CustomerLedger" }, Permission = PermissionNames.PaymentsManage }
             }
         },
         new MenuItem
@@ -184,9 +184,9 @@ public class MenuService : IMenuService
             Icon = "bi-gear-wide-connected",
             Children = new List<MenuItem>
             {
-                new() { Title = "Bill of Materials", Icon = "bi-circle", Url = "/Production/Bom", ActivePrefixes = new[] { "/Production/BomCreate", "/Production/BomEdit", "/Production/BomDetails" }, Permission = PermissionNames.ProductionView },
-                new() { Title = "BOM Explosion", Icon = "bi-circle", Url = "/Production/BomExplosion", Permission = PermissionNames.ProductionView },
-                new() { Title = "Production Orders", Icon = "bi-circle", Url = "/Production/Orders", ActivePrefixes = new[] { "/Production/OrderCreate", "/Production/OrderDetails", "/Production/OrderIssue", "/Production/OrderReturn", "/Production/OrderComplete" }, Permission = PermissionNames.ProductionView }
+                new() { Title = "Bill of Materials", Icon = "bi-list-check", Url = "/Production/Bom", ActivePrefixes = new[] { "/Production/BomCreate", "/Production/BomEdit", "/Production/BomDetails" }, Permission = PermissionNames.ProductionView },
+                new() { Title = "BOM Explosion", Icon = "bi-diagram-2", Url = "/Production/BomExplosion", Permission = PermissionNames.ProductionView },
+                new() { Title = "Production Orders", Icon = "bi-tools", Url = "/Production/Orders", ActivePrefixes = new[] { "/Production/OrderCreate", "/Production/OrderDetails", "/Production/OrderIssue", "/Production/OrderReturn", "/Production/OrderComplete" }, Permission = PermissionNames.ProductionView }
             }
         },
         new MenuItem
@@ -195,8 +195,8 @@ public class MenuService : IMenuService
             Icon = "bi-bar-chart-line",
             Children = new List<MenuItem>
             {
-                new() { Title = "All Reports", Icon = "bi-circle", Url = "/Reports", ExactMatchOnly = true, Permission = PermissionNames.ReportsView },
-                new() { Title = "Cost & Profit", Icon = "bi-circle", Url = "/Reports/Profit", Permission = PermissionNames.ReportsViewCost }
+                new() { Title = "All Reports", Icon = "bi-file-earmark-bar-graph", Url = "/Reports", ExactMatchOnly = true, Permission = PermissionNames.ReportsView },
+                new() { Title = "Cost & Profit", Icon = "bi-graph-up-arrow", Url = "/Reports/Profit", Permission = PermissionNames.ReportsViewCost }
             }
         },
         new MenuItem
@@ -205,11 +205,11 @@ public class MenuService : IMenuService
             Icon = "bi-shield-lock",
             Children = new List<MenuItem>
             {
-                new() { Title = "Users", Icon = "bi-circle", Url = "/Admin/Users", Permission = PermissionNames.UsersManage },
-                new() { Title = "Roles & Permissions", Icon = "bi-circle", Url = "/Admin/Roles", Permission = PermissionNames.RolesManage },
-                new() { Title = "Login History", Icon = "bi-circle", Url = "/Admin/LoginHistory", Permission = PermissionNames.LoginHistoryView },
-                new() { Title = "Audit Log", Icon = "bi-circle", Url = "/Admin/AuditLog", Permission = PermissionNames.AuditView },
-                new() { Title = "Settings", Icon = "bi-circle", Url = "/Admin/Settings", Permission = PermissionNames.SettingsManage }
+                new() { Title = "Users", Icon = "bi-person-gear", Url = "/Admin/Users", Permission = PermissionNames.UsersManage },
+                new() { Title = "Roles & Permissions", Icon = "bi-key", Url = "/Admin/Roles", Permission = PermissionNames.RolesManage },
+                new() { Title = "Login History", Icon = "bi-clock-history", Url = "/Admin/LoginHistory", Permission = PermissionNames.LoginHistoryView },
+                new() { Title = "Audit Log", Icon = "bi-shield-check", Url = "/Admin/AuditLog", Permission = PermissionNames.AuditView },
+                new() { Title = "Settings", Icon = "bi-gear", Url = "/Admin/Settings", Permission = PermissionNames.SettingsManage }
             }
         }
     };

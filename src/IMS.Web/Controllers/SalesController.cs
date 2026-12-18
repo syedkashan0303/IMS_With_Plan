@@ -126,6 +126,7 @@ public class SalesController : Controller
     public async Task<IActionResult> OrderCreate(SalesOrderEditorViewModel model)
     {
         SetHeader("New sales order");
+        model.OrderDate = DateTime.Today;
 
         if (!ModelState.IsValid)
         {
@@ -221,6 +222,15 @@ public class SalesController : Controller
         SetHeader("Edit sales order");
 
         model.Id = id;
+
+        var existing = await _orderService.GetAsync(id);
+        if (existing is null)
+        {
+            return NotFound();
+        }
+
+        // OrderDate is locked to the original creation date and cannot be modified.
+        model.OrderDate = existing.OrderDate;
 
         if (!ModelState.IsValid)
         {

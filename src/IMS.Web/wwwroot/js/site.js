@@ -1178,8 +1178,66 @@
         });
     }
 
+    function initSidebarState() {
+        var sidebar = document.querySelector('.app-sidebar');
+        var hoverTimer = null;
+
+        var clearHoverOpen = function () {
+            if (hoverTimer) {
+                clearTimeout(hoverTimer);
+                hoverTimer = null;
+            }
+            document.body.classList.remove('ims-sidebar-hover-open');
+        };
+
+        if (sidebar) {
+            sidebar.addEventListener('mouseenter', function () {
+                if (window.innerWidth < 992 || !document.body.classList.contains('sidebar-collapse')) {
+                    return;
+                }
+                if (hoverTimer) {
+                    clearTimeout(hoverTimer);
+                }
+                hoverTimer = setTimeout(function () {
+                    if (window.innerWidth >= 992 && document.body.classList.contains('sidebar-collapse')) {
+                        document.body.classList.add('ims-sidebar-hover-open');
+                    }
+                }, 500);
+            });
+
+            sidebar.addEventListener('mouseleave', clearHoverOpen);
+        }
+
+        document.querySelectorAll('[data-lte-toggle="sidebar"]').forEach(function (btn) {
+            btn.addEventListener('click', clearHoverOpen);
+        });
+
+        var saveState = function () {
+            if (window.innerWidth < 992) {
+                return;
+            }
+            try {
+                var collapsed = document.body.classList.contains('sidebar-collapse');
+                localStorage.setItem('ims-sidebar-collapsed', collapsed ? 'true' : 'false');
+            } catch (e) { }
+        };
+
+        if (typeof MutationObserver !== 'undefined') {
+            var observer = new MutationObserver(function (mutations) {
+                for (var i = 0; i < mutations.length; i++) {
+                    if (mutations[i].attributeName === 'class') {
+                        saveState();
+                        break;
+                    }
+                }
+            });
+            observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+        }
+    }
+
     function init() {
         initThemeToggle();
+        initSidebarState();
         initToasts();
         initConfirmations();
         initRequestLoader();

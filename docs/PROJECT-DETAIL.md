@@ -160,6 +160,10 @@ An Inventory Management System (IMS) for a button manufacturing company. The com
 
 ## Change Log
 
+- **2026-12-18:** Assigned dedicated Bootstrap Icons to every child item in `MenuService.cs` matching each view instead of generic `bi-circle`.
+- **2026-12-18:** Added hamburger toggle button inside the sidebar header (`_Layout.cshtml`, `site.css`, `site.js`), enabled AdminLTE `sidebar-mini sidebar-without-hover` click collapse with a 2-second delayed hover-open (`ims-sidebar-hover-open`) when collapsed, added icon tooltips in `Sidebar/Default.cshtml`, and persisted desktop collapse state in `localStorage`.
+- **2026-12-18:** Locked `OrderDate` on Sales Orders and Purchase Orders (`OrderForm.cshtml` `readonly`, `SalesController` and `PurchaseController` enforce `DateTime.Today` on create and preserve original `OrderDate` on edit).
+- **2026-12-17:** Updated Sales Order line form (`src/IMS.Web/Views/Sales/OrderForm.cshtml`) so `UnitPrice` (or `UnitPricePkr` in international currency mode) automatically recalculates from `item.salePrice * uom.factorToBase` whenever the selected item or UoM changes, and immediately triggers `recalc()`.
 - **2026-12-17:** Created `docs/PROJECT-DETAIL.md` and `docs/STACK.md` from verified codebase, configs, migrations, and test results (`dotnet build` 0 warnings/0 errors; `dotnet test` 132/132 passing). Affected files: `docs/PROJECT-DETAIL.md`, `docs/STACK.md`.
 - **Prior (recent git history on `main`):**
   - `28df68e`: Added dynamic, interactive dashboard with async widgets (`DashboardController`, `DashboardService`, `DashboardTests`).

@@ -38,7 +38,7 @@
                 </div>
                 <div class="col-md-3">
                     <label class="form-label" asp-for="OrderDate">Order date</label>
-                    <input asp-for="OrderDate" type="date" class="form-control" />
+                    <input asp-for="OrderDate" type="date" class="form-control" readonly />
                     <span asp-validation-for="OrderDate" class="text-danger small"></span>
                 </div>
                 <div class="col-md-3">
@@ -385,24 +385,43 @@
                 discInput.value = line && line.discountPercent !== undefined ? line.discountPercent : 0;
                 taxInput.value = line && line.taxPercent !== undefined ? line.taxPercent : defaultTax;
 
+                function updateDefaultPrice() {
+                    var item = itemById(itemSelect.value);
+                    if (!item) {
+                        if (!isInternationalCurrency()) {
+                            priceInput.value = '';
+                        } else {
+                            pricePkrInput.value = '';
+                        }
+                        return;
+                    }
+
+                    var uomId = uomSelect.value;
+                    var uom = item.uoms.filter(function (candidate) {
+                        return String(candidate.id) === String(uomId);
+                    })[0];
+
+                    if (uom) {
+                        var computedPrice = (parseFloat(item.salePrice || 0) * (parseFloat(uom.factorToBase) || 0)).toFixed(4);
+                        if (!isInternationalCurrency()) {
+                            priceInput.value = computedPrice;
+                        } else {
+                            pricePkrInput.value = computedPrice;
+                        }
+                    }
+                }
+
                 itemSelect.addEventListener('change', function () {
                     var item = itemById(itemSelect.value);
                     fillUoms(uomSelect, item, '');
-
-                    if (item && !parseFloat(priceInput.value || '0') && !isInternationalCurrency()) {
-                        var uomId = uomSelect.value;
-                        var uom = item.uoms.filter(function (candidate) {
-                            return String(candidate.id) === String(uomId);
-                        })[0];
-                        if (uom) {
-                            priceInput.value = (parseFloat(item.salePrice || 0) * (parseFloat(uom.factorToBase) || 0)).toFixed(4);
-                        }
-                    }
-
+                    updateDefaultPrice();
                     recalc();
                 });
 
-                uomSelect.addEventListener('change', recalc);
+                uomSelect.addEventListener('change', function () {
+                    updateDefaultPrice();
+                    recalc();
+                });
 
                 row.querySelector('.so-remove').addEventListener('click', function () {
                     row.remove();

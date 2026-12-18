@@ -334,6 +334,87 @@ body.ims-busy {
     width: 55%;
 }
 
+/* Sidebar hamburger toggle inside .sidebar-brand */
+.ims-sidebar-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.375rem;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.ims-sidebar-toggle:hover {
+    background-color: var(--bs-tertiary-bg);
+    color: var(--bs-body-color) !important;
+}
+
+.sidebar-mini.sidebar-collapse:not(.ims-sidebar-hover-open) .app-sidebar .sidebar-brand {
+    justify-content: center !important;
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+}
+
+.sidebar-mini.sidebar-collapse:not(.ims-sidebar-hover-open) .app-sidebar .brand-link {
+    display: none !important;
+}
+
+.sidebar-mini.sidebar-collapse:not(.ims-sidebar-hover-open) .sidebar-menu .nav-link {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.sidebar-mini.sidebar-collapse:not(.ims-sidebar-hover-open) .sidebar-menu .nav-link p {
+    padding-left: 0;
+}
+
+/* Delayed (> 2s) hover expansion for collapsed sidebar */
+.sidebar-mini.sidebar-collapse.ims-sidebar-hover-open .app-sidebar {
+    min-width: var(--lte-sidebar-width);
+    max-width: var(--lte-sidebar-width);
+}
+
+.sidebar-mini.sidebar-collapse.ims-sidebar-hover-open .sidebar-menu .nav-header {
+    display: inline;
+}
+
+.sidebar-mini.sidebar-collapse.ims-sidebar-hover-open .sidebar-menu .nav-link {
+    width: auto;
+    justify-content: flex-start;
+}
+
+.sidebar-mini.sidebar-collapse.ims-sidebar-hover-open .brand-text,
+.sidebar-mini.sidebar-collapse.ims-sidebar-hover-open .logo-xl,
+.sidebar-mini.sidebar-collapse.ims-sidebar-hover-open .sidebar-menu .nav-link p {
+    visibility: visible;
+    width: auto;
+    margin-left: 0;
+    animation-name: fadeIn;
+    animation-duration: 0.3s;
+    animation-fill-mode: both;
+}
+
+.sidebar-mini.sidebar-collapse.ims-sidebar-hover-open .brand-text {
+    display: inline;
+    max-width: inherit;
+    margin-left: 0.5rem;
+}
+
+.sidebar-mini.sidebar-collapse.ims-sidebar-hover-open .nav-arrow,
+.sidebar-mini.sidebar-collapse.ims-sidebar-hover-open .nav-badge {
+    display: inline-block;
+    visibility: visible;
+    animation-name: fadeIn;
+    animation-duration: 0.3s;
+    animation-delay: 0.2s;
+    animation-fill-mode: both;
+}
+
+.sidebar-mini.sidebar-collapse.ims-sidebar-hover-open .sidebar-menu .nav-link p {
+    padding-left: 0.5rem;
+}
+
 @keyframes ims-skeleton-shimmer {
     0% {
         background-position: 200% 0;
